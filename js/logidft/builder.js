@@ -17,6 +17,22 @@
     const ELEMENT_COLORS = { H: '#ffffff', C: '#8f8f8f', N: '#2f54eb', O: '#e5261f', B: '#f4a3b8', Ni: '#3cb043', F: '#7ed957', Cl: '#2fbf2f', Br: '#a62929', I: '#7a1fa2', S: '#f2d02c', P: '#ff8c1a', Si: '#e0b48c', Fe: '#e06633', Co: '#f090a0', Cu: '#c88033', Zn: '#7d80b0', Pd: '#006985', Pt: '#d0d0e0', Li: '#b27cf5' };
     const BALL_RADIUS = { H: 0.22, C: 0.32, N: 0.34, O: 0.34, B: 0.34, Ni: 0.48, default: 0.4 };
     const HIGHLIGHT = '#facc15';
+    // Functional groups: [label, SMILES with the attachment atom first, category]
+    const GROUPS = [
+        ['Me', 'C', 'Alkyl'], ['Et', 'CC', 'Alkyl'], ['iPr', 'C(C)C', 'Alkyl'], ['tBu', 'C(C)(C)C', 'Alkyl'], ['Cy', 'C1CCCCC1', 'Alkyl'],
+        ['CF₃', 'C(F)(F)F', 'Alkyl'], ['Vinyl', 'C=C', 'Alkyl'], ['Allyl', 'CC=C', 'Alkyl'], ['Ethynyl', 'C#C', 'Alkyl'],
+        ['Ph', 'c1ccccc1', 'Aryl'], ['Bn', 'Cc1ccccc1', 'Aryl'], ['p-Tol', 'c1ccc(C)cc1', 'Aryl'], ['p-Anisyl (PMP)', 'c1ccc(OC)cc1', 'Aryl'],
+        ['Mes', 'c1c(C)cc(C)cc1C', 'Aryl'], ['C₆F₅', 'c1c(F)c(F)c(F)c(F)c1F', 'Aryl'], ['2-Pyridyl', 'c1ccccn1', 'Aryl'],
+        ['OH', 'O', 'Heteroatom'], ['OMe', 'OC', 'Heteroatom'], ['OPh', 'Oc1ccccc1', 'Heteroatom'], ['NH₂', 'N', 'Heteroatom'], ['NMe₂', 'N(C)C', 'Heteroatom'],
+        ['NHAc', 'NC(C)=O', 'Heteroatom'], ['NO₂', '[N+](=O)[O-]', 'Heteroatom'], ['CN', 'C#N', 'Heteroatom'], ['SMe', 'SC', 'Heteroatom'],
+        ['CHO', 'C=O', 'Carbonyl'], ['Ac', 'C(C)=O', 'Carbonyl'], ['CO₂H', 'C(=O)O', 'Carbonyl'], ['CO₂Me', 'C(=O)OC', 'Carbonyl'], ['CO₂Et', 'C(=O)OCC', 'Carbonyl'],
+        ['CONMe₂', 'C(=O)N(C)C', 'Carbonyl'], ['OAc', 'OC(C)=O', 'Carbonyl'], ['Bz', 'C(=O)c1ccccc1', 'Carbonyl'],
+        ['Boc', 'C(=O)OC(C)(C)C', 'Protecting / leaving'], ['Cbz', 'C(=O)OCc1ccccc1', 'Protecting / leaving'], ['Ts', 'S(=O)(=O)c1ccc(C)cc1', 'Protecting / leaving'],
+        ['Ms', 'S(=O)(=O)C', 'Protecting / leaving'], ['OTf', 'OS(=O)(=O)C(F)(F)F', 'Protecting / leaving'], ['TMS', '[Si](C)(C)C', 'Protecting / leaving'],
+        ['TBS', '[Si](C)(C)C(C)(C)C', 'Protecting / leaving'], ['TIPS', '[Si](C(C)C)(C(C)C)C(C)C', 'Protecting / leaving'], ['MOM', 'COC', 'Protecting / leaving'],
+        ['Bpin', 'B1OC(C)(C)C(C)(C)O1', 'B, Si, P'], ['B(OH)₂', 'B(O)O', 'B, Si, P'], ['PPh₃', 'P(c1ccccc1)(c1ccccc1)c1ccccc1', 'B, Si, P'],
+        ['PMe₃', 'P(C)(C)C', 'B, Si, P'], ['PCy₃', 'P(C1CCCCC1)(C1CCCCC1)C1CCCCC1', 'B, Si, P'], ['P(OMe)₃', 'P(OC)(OC)OC', 'B, Si, P']
+    ];
     const RINGS = [[3, 'Cyclopropane', 0], [4, 'Cyclobutane', 0], [5, 'Cyclopentane', 0], [6, 'Cyclohexane', 0], [7, 'Cycloheptane', 0], [6, 'Benzene', 1]];
 
     const B = {
@@ -24,7 +40,8 @@
         g: null, x: null, x0: null, confs: [], confIdx: 0, hist: [], editBase: null,
         source: 'sketch', dirty3d: false, sel: [], side: 'end', relax: false,
         view: { style: 'ballstick', labels: 'none', hideH: false, bg: 'dark', spin: false },
-        exp: { program: 'gaussian', job: 'optfreq', functional: 'b3lyp', basis: 'def2svp', reference: 'auto', dispersion: 'd3bj', dispTouched: false, brokenSym: false, solvent: 'none', solvModel: 'smd', charge: 0, mult: 1, nproc: 8, memGB: 16, name: 'molecule', step: 10, n: 36, multTouched: false, chargeTouched: false },
+        exp: { program: 'gaussian', job: 'optfreq', functional: 'b3lyp', basis: 'def2svp', reference: 'auto', dispersion: 'd3bj', dispTouched: false, brokenSym: false, solvent: 'none', solvModel: 'smd', charge: 0, mult: 1, nproc: 8, memGB: 16, name: 'molecule', step: 10, n: 36, multTouched: false, chargeTouched: false,
+               ecp: 'none', nstates: 10, ircPoints: 50, nbo: false, extra: '', spOn: false, spFn: 'm062x', spBasis: 'def2tzvp', spSolv: 'same' },
         stale: false, importCharge: 0, regenTimer: 0, seed: 1
     };
 
@@ -60,6 +77,11 @@
     const heavyCount = g => g.atoms.filter(a => a.heavy).length;
 
     // ------------------------------------------------------------------ markup
+    function groupOpts() {
+        const cats = [];
+        GROUPS.forEach(g => { if (!cats.includes(g[2])) cats.push(g[2]); });
+        return cats.map(c => `<optgroup label="${esc(c)}">${GROUPS.map((g, i) => (g[2] === c ? `<option value="${i}"${g[0] === 'tBu' ? ' selected' : ''}>${esc(g[0])}</option>` : '')).join('')}</optgroup>`).join('');
+    }
     function markup() {
         const tools = [
             ['bond', 'Single bond (click a bond to cycle 1-2-3)', '<path d="M5 19L19 5"/>'],
@@ -99,6 +121,8 @@
 <button type="button" class="bt2" id="bPtBtn" data-b="ptable" title="Periodic table: pick any element" aria-label="Periodic table"><svg class="ic" viewBox="0 0 24 24"><path d="M3 4h18v16H3zM3 9h18M3 14h18M8 4v16M13 4v16M18 4v16"/></svg></button></div>
       <div class="brow"><button type="button" class="bt2 wide" data-tool="ring" id="bRingBtn" title="Place a ring (click empty space, an atom or a bond)"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3l8 4.600v9.200L12 21l-8-4.200V7.600z"/></svg>Ring</button>
         <select id="bRing" class="bsel" aria-label="Ring type">${RINGS.map((r, i) => `<option value="${i}"${i === 5 ? ' selected' : ''}>${r[1]}</option>`).join('')}</select>
+        <button type="button" class="bt2 wide" data-tool="group" id="bGroupBtn" title="Attach a functional group: click an atom to bond the group to it, or empty space to place it on its own"><svg class="ic" viewBox="0 0 24 24"><path d="M4 18l5-3 5 3 5-3M9 15V8M9 8l-3-3M9 8l3-3"/></svg>Group</button>
+        <select id="bGroup" class="bsel" aria-label="Functional group">${groupOpts()}</select>
         <span class="bsep"></span>
         <button type="button" class="bt2 wide" data-b="cleanup2d" title="Tidy the 2D drawing">${ic('clean')}Clean-up</button>
         <button type="button" class="bt2 wide" data-b="fit2d" title="Fit the drawing to the window (double-click empty space)">${ic('fit')}Fit</button></div>
@@ -147,13 +171,29 @@
       <div class="bf2"><label class="bf">Restricted / unrestricted<select id="bxRef">${refOpts}</select></label><label class="bf">Dispersion<select id="bxDisp">${dispOpts}</select></label></div>
       <label class="bf bfc" id="bxBSrow" hidden><input type="checkbox" id="bxBS"> Broken-symmetry guess for an unrestricted singlet (guess=mix)</label>
       <div class="bf2"><label class="bf">Solvent<select id="bxSolv">${solOpts}</select></label><label class="bf">Model<select id="bxModel"><option value="smd">SMD</option><option value="cpcm">CPCM</option></select></label></div>
+      <label class="bf" id="bxEcpRow" hidden>Basis for <span id="bxEcpEls"></span><select id="bxEcp">${Object.keys(I.ECPS).map(k => `<option value="${k}">${esc(I.ECPS[k][0])}</option>`).join('')}</select></label>
+      <div class="bf2" id="bxJobOpt" hidden><label class="bf" id="bxNsRow">Excited states<input type="number" id="bxNs" min="1" step="1" value="10"></label><label class="bf" id="bxIrcRow">IRC points per direction<input type="number" id="bxIrc" min="5" step="1" value="50"></label></div>
       <div class="bf2"><label class="bf">Charge<input type="number" id="bxCharge" step="1" value="0"></label><label class="bf">Multiplicity<input type="number" id="bxMult" step="1" min="1" value="1"></label></div>
       <div class="bf2"><label class="bf">Cores<input type="number" id="bxCores" min="1" step="1" value="8"></label><label class="bf">Memory (GB)<input type="number" id="bxMem" min="1" step="1" value="16"></label></div>
+      <label class="bf">Extra keywords<input type="text" id="bxExtra" placeholder="added to the route / ! line, e.g. scf=xqc" autocomplete="off" spellcheck="false"></label>
+      <label class="bf bfc"><input type="checkbox" id="bxNbo"> NBO population analysis</label>
+      <label class="bf bfc" id="bxSpRow"><input type="checkbox" id="bxSpOn"><span>Also write a single point on the optimised geometry (<i>name</i>_sp)</span></label>
+      <div id="bxSp" hidden>
+        <div class="bf2"><label class="bf">SP method<select id="bxSpFn">${fnOpts}</select></label><label class="bf">SP basis<select id="bxSpBasis">${baOpts}</select></label></div>
+        <label class="bf">SP solvent<select id="bxSpSolv"><option value="same">Same as the optimisation</option>${solOpts}</select></label>
+      </div>
       <div class="bscan" id="bxScan" hidden></div>
       <label class="bf">Job name<input type="text" id="bxName" value="molecule" autocomplete="off" spellcheck="false"></label>
       <div class="bwarn" id="bxWarn" hidden></div>
       <pre class="bout" id="bxOut" tabindex="0" aria-label="Input file preview"></pre>
       <div class="brow"><button type="button" class="bt2 wide blue" data-b="copy-input">${ic('copy')}Copy</button><button type="button" class="bt2 wide gold" data-b="save">${ic('down')}Save as…</button></div>
+      <div id="bxSpOut" hidden>
+        <div class="bsubh"><b>Single-point file</b><small id="bxSpFile"></small></div>
+        <p class="bhint">Run it after the optimisation finishes: it reads the converged geometry from the optimisation's checkpoint (Gaussian) or .xyz file (ORCA). LogiDFT pairs <i>name</i>.log with <i>name</i>_sp.log in the Analyse workspace.</p>
+        <div class="bwarn" id="bxSpWarn" hidden></div>
+        <pre class="bout" id="bxSpPre" tabindex="0" aria-label="Single-point input preview"></pre>
+        <div class="brow"><button type="button" class="bt2 wide blue" data-b="copy-sp">${ic('copy')}Copy</button><button type="button" class="bt2 wide gold" data-b="save-sp">${ic('down')}Save</button></div>
+      </div>
     </div>
   </aside>
 </div>
@@ -426,7 +466,7 @@ ${plan && plan.ring ? '<div class="bhint">The rest of the molecule is relaxed au
 
     function inputOptions() {
         const e = B.exp;
-        return { program: e.program, job: e.job, functional: e.functional, basis: e.basis, dispersion: e.dispersion, solvent: e.solvent, solvModel: e.solvModel, charge: e.charge, mult: e.mult, nproc: e.nproc, memGB: e.memGB, name: e.name, reference: e.reference, brokenSym: e.brokenSym, title: (B.g ? C.formulaOf(B.g.atoms) : '') + ' | LogiDFT Builder', coord: exportCoord() };
+        return { program: e.program, job: e.job, functional: e.functional, basis: e.basis, dispersion: e.dispersion, solvent: e.solvent, solvModel: e.solvModel, charge: e.charge, mult: e.mult, nproc: e.nproc, memGB: e.memGB, name: e.name, reference: e.reference, brokenSym: e.brokenSym, ecp: e.ecp, nstates: e.nstates, ircPoints: e.ircPoints, nbo: e.nbo, extra: e.extra, title: (B.g ? C.formulaOf(B.g.atoms) : '') + ' | LogiDFT Builder', coord: exportCoord() };
     }
 
     function updateExport() {
@@ -439,6 +479,27 @@ ${plan && plan.ring ? '<div class="bhint">The rest of the molecule is relaxed au
         $('#bxFile').textContent = r.filename;
         warn.hidden = !r.warnings.length;
         warn.innerHTML = r.warnings.map(w => '⚠ ' + esc(w)).join('<br>');
+        // heavy-atom basis: only offered when the molecule has a transition metal or an element beyond Kr
+        const heavy = [...new Set(B.g.atoms.map(a => a.el))].filter(el => I.isHeavy(C.Z(el)));
+        $('#bxEcpRow').hidden = !heavy.length;
+        $('#bxEcpEls').textContent = heavy.join(', ');
+        const e = B.exp;
+        $('#bxJobOpt').hidden = !(e.job === 'td' || e.job === 'irc');
+        $('#bxNsRow').hidden = e.job !== 'td'; $('#bxIrcRow').hidden = e.job !== 'irc';
+        const spOk = ['opt', 'optfreq', 'tsopt'].includes(e.job);
+        $('#bxSpRow').hidden = !spOk;
+        $('#bxSp').hidden = !(spOk && e.spOn);
+        const spBox = $('#bxSpOut');
+        if (spOk && e.spOn) {
+            const s = I.buildSPInput(inputOptions(), modelAtoms(), { functional: e.spFn, basis: e.spBasis, solvent: e.spSolv });
+            B.lastSP = s;
+            spBox.hidden = false;
+            $('#bxSpPre').textContent = s.text;
+            $('#bxSpFile').textContent = s.filename;
+            const sw = $('#bxSpWarn');
+            sw.hidden = !s.warnings.length;
+            sw.innerHTML = s.warnings.map(w => '⚠ ' + esc(w)).join('<br>');
+        } else { B.lastSP = null; spBox.hidden = true; }
     }
 
     function syncExportForm() {
@@ -453,6 +514,12 @@ ${plan && plan.ring ? '<div class="bhint">The rest of the molecule is relaxed au
         Array.from($('#bxBasis').options).forEach(o => { o.disabled = bad(I.BASES, o.value); });
         if (bad(I.FUNCTIONALS, e.functional)) { e.functional = 'b3lyp'; $('#bxFn').value = 'b3lyp'; }
         if (bad(I.BASES, e.basis)) { e.basis = 'def2svp'; $('#bxBasis').value = 'def2svp'; }
+        Array.from($('#bxSpFn').options).forEach(o => { o.disabled = bad(I.FUNCTIONALS, o.value); });
+        Array.from($('#bxSpBasis').options).forEach(o => { o.disabled = bad(I.BASES, o.value); });
+        if (bad(I.FUNCTIONALS, e.spFn)) e.spFn = 'm062x';
+        if (bad(I.BASES, e.spBasis)) e.spBasis = 'def2tzvp';
+        $('#bxSpFn').value = e.spFn; $('#bxSpBasis').value = e.spBasis; $('#bxSpSolv').value = e.spSolv;
+        $('#bxEcp').value = e.ecp; $('#bxNs').value = e.nstates; $('#bxIrc').value = e.ircPoints; $('#bxNbo').checked = e.nbo; $('#bxExtra').value = e.extra; $('#bxSpOn').checked = e.spOn;
     }
 
     // ------------------------------------------------------------------ overall refresh
@@ -586,6 +653,8 @@ ${plan && plan.ring ? '<div class="bhint">The rest of the molecule is relaxed au
         'sel-dup': () => B.sk.duplicateSel(), 'sel-fliph': () => B.sk.flipSel('h'), 'sel-flipv': () => B.sk.flipSel('v'),
         'sel-rotl': () => B.sk.rotateSel(-15), 'sel-rotr': () => B.sk.rotateSel(15), 'sel-del': () => B.sk.deleteSel(), 'sel-none': () => B.sk.clearSel(),
         'copy-input': () => { if (!B.g) return toast('Draw a molecule first.', 'error'); updateExport(); copy(B.lastInput.text, 'Copied the input file'); },
+        'copy-sp': () => { updateExport(); if (B.lastSP) copy(B.lastSP.text, 'Copied the single-point input'); },
+        'save-sp': () => { updateExport(); if (B.lastSP) download(B.lastSP.text, B.lastSP.filename, 'text/plain'); },
         step: el => { const inp = $('#bVal'); if (!inp) return; const d = parseFloat(el.dataset.d); const v = parseFloat(inp.value) + d; inp.value = v.toFixed(selType() === 'bond' ? 3 : 1); applyValue(v, true); }
     };
 
@@ -709,6 +778,7 @@ ${plan && plan.ring ? '<div class="bhint">The rest of the molecule is relaxed au
             catch (err) { showSaveErr(err.message); }
         });
         $('#bRing').addEventListener('change', () => { selectTool($('#bRingBtn')); });
+        $('#bGroup').addEventListener('change', () => { selectTool($('#bGroupBtn')); });
         const edit = $('#bEdit');
         edit.addEventListener('input', e => {
             if (e.target.id === 'bRange') { const v = parseFloat(e.target.value); const n = $('#bVal'); if (n) n.value = v.toFixed(selType() === 'bond' ? 3 : 1); applyValue(v, false); }
@@ -732,6 +802,11 @@ ${plan && plan.ring ? '<div class="bhint">The rest of the molecule is relaxed au
         $('#bxDisp').addEventListener('change', e => { B.exp.dispersion = e.target.value; B.exp.dispTouched = true; updateExport(); });
         $('#bxBS').addEventListener('change', e => { B.exp.brokenSym = e.target.checked; updateExport(); });
         $('#bxName').addEventListener('input', e => { B.exp.name = e.target.value || 'molecule'; updateExport(); });
+        sel('#bxEcp', 'ecp'); sel('#bxSpFn', 'spFn'); sel('#bxSpBasis', 'spBasis'); sel('#bxSpSolv', 'spSolv');
+        num('#bxNs', 'nstates', true); num('#bxIrc', 'ircPoints', true);
+        $('#bxExtra').addEventListener('input', e => { B.exp.extra = e.target.value; updateExport(); });
+        $('#bxNbo').addEventListener('change', e => { B.exp.nbo = e.target.checked; updateExport(); });
+        $('#bxSpOn').addEventListener('change', e => { B.exp.spOn = e.target.checked; updateExport(); });
         $('#bxScan').addEventListener('input', e => {
             if (e.target.id === 'bxStep') { B.exp.step = parseFloat(e.target.value) || 0; }
             else if (e.target.id === 'bxN') { B.exp.n = Math.max(1, Math.floor(parseFloat(e.target.value) || 1)); }
@@ -782,6 +857,7 @@ ${plan && plan.ring ? '<div class="bhint">The rest of the molecule is relaxed au
         const tool = btn.dataset.tool;
         if (tool === 'atom') B.sk.setTool('atom', { element: btn.dataset.el });
         else if (tool === 'ring') { const r = RINGS[parseInt($('#bRing').value, 10)]; B.sk.setTool('ring', { ringN: r[0], arom: !!r[2] }); }
+        else if (tool === 'group') B.sk.setTool('group', { group: GROUPS[parseInt($('#bGroup').value, 10)][1] });
         else B.sk.setTool(tool);
     }
 

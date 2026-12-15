@@ -102,8 +102,21 @@
         freq:    'Frequencies only',
         tsopt:   'Transition-state optimisation + frequencies',
         freeze:  'Constrained optimisation (hold the selected coordinate)',
-        scan:    'Relaxed scan of the selected coordinate'
+        scan:    'Relaxed scan of the selected coordinate',
+        irc:     'IRC from a transition state (both directions)',
+        nmr:     'NMR shieldings (GIAO)',
+        td:      'TD-DFT excited states (UV-Vis)'
     };
+    // Basis set + ECP for transition metals and elements beyond Kr: [label, Gaussian name, ORCA basis, ORCA ECP, lowest Z with an ECP]
+    const ECPS = {
+        none:     ['Same as the main basis', null, null, null, 0],
+        lanl2dz:  ['LANL2DZ (Hay-Wadt ECP)', 'LANL2DZ', 'LANL2DZ', 'HayWadt', 11],
+        sdd:      ['SDD (Stuttgart-Dresden ECP)', 'SDD', null, null, 19],
+        def2svp:  ['def2-SVP (+ def2 ECP beyond Kr)', 'Def2SVP', 'def2-SVP', 'def2-ECP', 37],
+        def2tzvp: ['def2-TZVP (+ def2 ECP beyond Kr)', 'Def2TZVP', 'def2-TZVP', 'def2-ECP', 37]
+    };
+    /** Transition metals and anything heavier than Kr: the atoms a mixed basis / ECP is meant for. */
+    const isHeavy = z => (z >= 21 && z <= 30) || z > 36;
     // [label, Gaussian SMD/PCM name, ORCA CPCM name, ORCA SMD name]
     const SOLVENTS = {
         none:  ['Gas phase', null, null, null],
@@ -138,7 +151,9 @@
 
     /**
      * opts: {program, job, functional, basis, dispersion, solvent, solvModel, charge, mult, nproc, memGB, title, name,
-     *        coord:{type, atoms (0-based), value (current), step, n}}
+     *        coord:{type, atoms (0-based), value (current), step, n},
+ *        ecp (key of ECPS), nstates (TD-DFT), ircPoints, nbo (bool), extra (keywords appended to the route / ! line),
+ *        fromCheck: name of the optimisation job to read the geometry from (single point on a converged structure)}
      * atoms: [{el,x,y,z}]
      */
     function buildInput(opts, atoms) {
@@ -167,7 +182,16 @@
         const ne = C.electronCount(atoms, charge);
         if ((ne % 2 === 0) !== (mult % 2 === 1)) warnings.push(`Charge ${charge} and multiplicity ${mult} are inconsistent with ${ne} electrons.`);
         const heavyZ = Math.max(...atoms.map(a => C.Z(a.el)));
-        if (bs.pople && heavyZ > 36) warnings.push(`${bs.label} is not defined for elements beyond Kr; choose a def2 basis set.`);
+        const elems = [];
+        atoms.forEach(a => { if (!elems.includes(a.el)) elems.push(a.el); });
+        const heavyEls = elems.filter(e => isHeavy(C.Z(e)));
+        let ecp = ECPS[opts.ecp] && opts.ecp !== 'none' ? ECPS[opts.ecp] : null;
+        if (ecp && !heavyEls.length) ecp = null;
+        if (ecp && (bs.group === 'Karlsruhe def2' || fn.composite)) { warnings.push(`${fn.composite ? fn.label : bs.label} already covers every element (with its own ECPs beyond Kr), so no separate heavy-atom basis was written.`); ecp = null; }
+        if (ecp && opts.program === 'orca' && !ecp[2]) { warnings.push(`${ecp[0]} is not written for ORCA here; add a %basis block by hand or choose LANL2DZ or def2.`); ecp = null; }
+        const ecpEls = ecp ? heavyEls.filter(e => C.Z(e) >= ecp[4]) : [];
+        if (bs.pople && heavyZ > 36 && !ecp) warnings.push(`${bs.label} is not defined for elements beyond Kr; choose a def2 basis set, or a heavy-atom basis (LANL2DZ, SDD or def2) for ${heavyEls.filter(e => C.Z(e) > 36).join(', ')}.`);
+        if (!ecp && heavyEls.length && bs.pople && opts.program !== 'orca' && heavyZ <= 36) warnings.push(`${heavyEls.join(', ')} with ${bs.label}: many studies use LANL2DZ or SDD for the metal instead (Heavy atoms option).`);
         const pg = opts.program === 'gaussian';
         if (pg && (fn.orcaOnly || !fn.g)) warnings.push(`${fn.label} exists only in ORCA.`);
         if (!pg && (fn.gaussOnly || !fn.o)) warnings.push(`${fn.label} has no ORCA keyword in this tool; edit the ! line by hand.`);
@@ -179,6 +203,14 @@
         if (opts.brokenSym && opts.program === 'orca') warnings.push('Broken-symmetry starting guesses are not written for ORCA; add %scf FlipSpin / BrokenSym by hand.');
         if (job === 'tsopt') warnings.push('A TS search needs a starting geometry close to the saddle point; scan the reaction coordinate first.');
         if (job === 'scan' && co && (co.step === 0 || !co.n)) warnings.push('Give a non-zero step and number of steps for the scan.');
+        if (job === 'irc') warnings.push('Start the IRC from an optimised transition state (one imaginary frequency), at the same level of theory.');
+        if (job === 'nmr') warnings.push('Compute TMS (or your reference) at the same level; the Analysis tab converts shieldings to shifts.');
+        if (opts.program === 'orca' && /=/.test(String(opts.extra || ''))) warnings.push('The extra keywords look like Gaussian syntax (key=value); ORCA keywords on the ! line have no "=".');
+        if (opts.nbo && opts.program === 'orca') warnings.push('The NBO keyword needs a separate NBO 6/7 installation linked to ORCA.');
+        const nstates = Math.max(1, Math.floor(Number(opts.nstates) || 10));
+        const ircPts = Math.max(5, Math.floor(Number(opts.ircPoints) || 50));
+        const extra = String(opts.extra || '').replace(/[\r\n]+/g, ' ').trim();
+        const fromCheck = opts.fromCheck ? String(opts.fromCheck).replace(/[^A-Za-z0-9_.-]/g, '_') : '';
 
         let text;
         if (opts.program === 'orca') text = orcaText();
@@ -188,31 +220,47 @@
 
         function gaussianText() {
             const lines = [];
-            lines.push(`%nprocshared=${nproc}`, `%mem=${mem}GB`, `%chk=${name}.chk`);
+            lines.push(`%nprocshared=${nproc}`, `%mem=${mem}GB`);
+            if (fromCheck) lines.push(`%oldchk=${fromCheck}.chk`);
+            lines.push(`%chk=${name}.chk`);
             const route = ['#p'];
             const pre = { auto: '', r: 'r', u: 'u', ro: 'ro' }[ref];
-            route.push(`${pre}${fn.g || fn.label}/${bs.g || bs.label}`);
+            route.push(`${pre}${fn.g || fn.label}/${ecp ? (ecpEls.length ? 'genecp' : 'gen') : (bs.g || bs.label)}`);
             const kw = [];
             if (job === 'opt') kw.push('opt');
             else if (job === 'optfreq') kw.push('opt', 'freq');
             else if (job === 'freq') kw.push('freq');
             else if (job === 'tsopt') kw.push('opt=(ts,calcfc,noeigentest)', 'freq');
             else if (job === 'freeze' || job === 'scan') kw.push('opt=modredundant');
-            if (/freq|opt/.test(job) || job === 'freeze' || job === 'scan') { if (fn.ultrafine) kw.push('integral=ultrafine'); }
+            else if (job === 'irc') kw.push(`irc=(calcfc,maxpoints=${ircPts},stepsize=10)`);
+            else if (job === 'nmr') kw.push('nmr=giao');
+            else if (job === 'td') kw.push(`td=(nstates=${nstates})`);
+            if (/freq|opt/.test(job) || job === 'freeze' || job === 'scan' || job === 'irc') { if (fn.ultrafine) kw.push('integral=ultrafine'); }
+            if (fromCheck) kw.push('geom=check', 'guess=read');
+            if (opts.nbo) kw.push('pop=nbo');
             if (dispUsed === 'd3bj') kw.push('empiricaldispersion=gd3bj');
             else if (dispUsed === 'd3') kw.push('empiricaldispersion=gd3');
             if (opts.brokenSym && ref === 'u' && mult === 1) kw.push('guess=mix');
             if (solv[1]) kw.push(`scrf=(${opts.solvModel === 'cpcm' ? 'cpcm' : 'smd'},solvent=${solv[1]})`);
+            if (extra) kw.push(extra);
             if (!kw.length) kw.push('');
             route.push(kw.filter(Boolean).join(' '));
             lines.push(route.filter(Boolean).join(' '), '', title, '', `${charge} ${mult}`);
-            lines.push(...coordLines(atoms));
+            if (!fromCheck) lines.push(...coordLines(atoms));
             if (needsCoord && co && co.atoms && co.atoms.length) {
                 lines.push('');
                 const code = { bond: 'B', angle: 'A', dihedral: 'D' }[co.type];
                 const idx = coordSpec(co.type, co.atoms, 1);
                 if (job === 'freeze') lines.push(`${code} ${idx} F`);
                 else lines.push(`${code} ${idx} S ${co.n} ${co.step}`);
+            }
+            if (ecp) {
+                // gen basis: light elements, then the heavy atoms; then the ECP section
+                lines.push('');
+                const light = elems.filter(e => !heavyEls.includes(e));
+                if (light.length) lines.push(`${light.join(' ')} 0`, bs.g || bs.label, '****');
+                lines.push(`${heavyEls.join(' ')} 0`, ecp[1], '****');
+                if (ecpEls.length) lines.push('', `${ecpEls.join(' ')} 0`, ecp[1]);
             }
             lines.push('', '');
             return lines.join('\n');
@@ -232,13 +280,27 @@
             else if (job === 'optfreq') bang.push('Opt', 'Freq');
             else if (job === 'freq') bang.push('Freq');
             else if (job === 'tsopt') bang.push('OptTS', 'Freq');
+            else if (job === 'irc') bang.push('IRC');
+            else if (job === 'nmr') bang.push('NMR');
+            if (opts.nbo) bang.push('NBO');
             if (!fn.composite) bang.push('TightSCF');
             if (!fn.composite && !/^(HF|MP2)$/.test(fn.o || '')) bang.push('RIJCOSX', 'def2/J');
             if (solv[2] && opts.solvModel === 'cpcm') bang.push(`CPCM(${solv[2]})`);
             else if (solv[3]) bang.push('CPCM');
+            if (extra) bang.push(extra);
             lines.push(bang.join(' '));
             lines.push(`%pal nprocs ${nproc} end`, `%maxcore ${Math.max(500, Math.floor(mem * 1000 / nproc))}`);
             if (solv[3] && opts.solvModel !== 'cpcm') lines.push('%cpcm', '  smd true', `  SMDsolvent "${solv[3]}"`, 'end');
+            if (job === 'irc') lines.push('%irc', `  MaxIter ${ircPts}`, '  Direction both', 'end');
+            if (job === 'td') lines.push('%tddft', `  nroots ${nstates}`, 'end');
+            if (ecp) {
+                lines.push('%basis');
+                heavyEls.forEach(e => {
+                    lines.push(`  NewGTO ${e} "${ecp[2]}" end`);
+                    if (ecpEls.includes(e)) lines.push(`  NewECP ${e} "${ecp[3]}" end`);
+                });
+                lines.push('end');
+            }
             if (needsCoord && co && co.atoms && co.atoms.length) {
                 const code = { bond: 'B', angle: 'A', dihedral: 'D' }[co.type];
                 const idx = coordSpec(co.type, co.atoms, 0);
@@ -247,14 +309,35 @@
                 else lines.push('  Scan', `    ${code} ${idx} = ${fmtVal({ type: co.type, value: co.value })}, ${fmtVal({ type: co.type, value: co.value + co.step * co.n })}, ${co.n + 1}`, '  end');
                 lines.push('end');
             }
-            lines.push(`* xyz ${charge} ${mult}`);
-            lines.push(...coordLines(atoms));
-            lines.push('*', '');
+            if (fromCheck) lines.push(`* xyzfile ${charge} ${mult} ${fromCheck}.xyz`, '');
+            else {
+                lines.push(`* xyz ${charge} ${mult}`);
+                lines.push(...coordLines(atoms));
+                lines.push('*', '');
+            }
             return lines.join('\n');
         }
         function fmtVal(c) { return c.type === 'bond' ? c.value.toFixed(4) : c.value.toFixed(2); }
     }
 
-    NS.inputs = { FUNCTIONALS, BASES, JOBS, SOLVENTS, REFERENCES, DISPERSIONS, INPUT_FORMATS, buildInput };
+    /**
+     * Companion single point on the optimised structure: reads the geometry from <name>.chk (Gaussian) or
+     * <name>.xyz (ORCA) and is called <name>_sp, the pairing the Analyse workspace expects (name.log + name_sp.log).
+     * sp: {functional, basis, solvent}
+     */
+    function buildSPInput(opts, atoms, sp) {
+        const base = (opts.name || 'molecule').replace(/[^A-Za-z0-9_.-]/g, '_');
+        const o = Object.assign({}, opts, {
+            job: 'sp', functional: sp.functional, basis: sp.basis, solvent: sp.solvent === 'same' || !sp.solvent ? opts.solvent : sp.solvent,
+            name: base + '_sp', fromCheck: base, coord: null, nbo: false, extra: sp.extra || '', title: (opts.title || base) + ' | single point'
+        });
+        if (sp.functional === 'm062x' && o.dispersion === 'd3bj') o.dispersion = 'd3';
+        // a def2 (or composite) single point covers every element itself: no heavy-atom basis, and no note about it
+        const spBs = BASES[o.basis], spFn = FUNCTIONALS[o.functional];
+        if ((spBs && spBs.group === 'Karlsruhe def2') || (spFn && spFn.composite)) o.ecp = 'none';
+        return buildInput(o, atoms);
+    }
+
+    NS.inputs = { FUNCTIONALS, BASES, JOBS, SOLVENTS, REFERENCES, DISPERSIONS, INPUT_FORMATS, ECPS, isHeavy, buildInput, buildSPInput };
     if (typeof module !== 'undefined' && module.exports) module.exports = NS.inputs;
 })(typeof window !== 'undefined' ? window : globalThis);

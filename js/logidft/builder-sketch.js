@@ -1,7 +1,7 @@
 /*
  * LogiDFT Builder - 2D structure sketcher (canvas).
  *
- * Tools: single / double / triple / wedge / hash bonds, element atoms, ring templates, charge +/-,
+ * Tools: single / double / triple / wedge / hash bonds, element atoms, ring templates, functional groups, charge +/-,
  * move, erase, lasso (select part of a drawing: move, copy, delete, flip, rotate).  Keyboard while the pointer is over an atom or bond: C N O S F P B I L(Cl) R(Br) set the element,
  * 1 2 3 set the bond order, Delete removes, Ctrl+Z / Ctrl+Y undo / redo.
  * Coordinates are in "model units" (one bond = 1.0, y pointing down); the view scale is in pixels per unit.
@@ -149,7 +149,7 @@
             }
             return inside;
         }
-        setTool(t, o) { this.tool = t; if (o && o.element) this.element = o.element; if (o && o.ringN) { this.ringN = o.ringN; this.arom = !!o.arom; } this.cv.dataset.tool = t; }
+        setTool(t, o) { this.tool = t; if (o && o.element) this.element = o.element; if (o && o.ringN) { this.ringN = o.ringN; this.arom = !!o.arom; } if (o && o.group) this.group = o.group; this.cv.dataset.tool = t; }
 
         // ---------------------------------------------------------------- view
         resize() {
@@ -348,6 +348,39 @@
             }
         }
 
+        /**
+         * Places a functional group given as SMILES whose first atom is the attachment point: bonded to atom
+         * `hit` (pointing into the free space next to it), or on its own at (x, y) when hit < 0.
+         */
+        placeGroup(smiles, hit, x, y) {
+            // lay the group out with a placeholder atom (I) on the attachment bond, so the bond gets its own
+            // direction even in symmetric groups such as tBu or CF3
+            const full = C.parseSMILES('I' + smiles);
+            if (full.atoms.length < 2) return [];
+            NS.layout2D(full);
+            let sum = 0;
+            full.bonds.forEach(bd => { sum += Math.hypot(full.atoms[bd.a].x - full.atoms[bd.b].x, full.atoms[bd.a].y - full.atoms[bd.b].y); });
+            const k = sum > 0 ? full.bonds.length / sum : 1;
+            const D = full.atoms[0], A0 = full.atoms[1];
+            const own = Math.atan2(A0.y - D.y, A0.x - D.x);            // placeholder -> attachment atom
+            let ang = own, ox = x, oy = y;
+            if (hit >= 0) { const H = this.mol.atoms[hit]; ang = this.freeAngle(hit); ox = H.x + Math.cos(ang); oy = H.y + Math.sin(ang); }
+            const rot = ang - own, cr = Math.cos(rot), sr = Math.sin(rot);
+            const map = [];
+            full.atoms.forEach((a, i) => {
+                if (i === 0) return;
+                const rx = (a.x - A0.x) * k, ry = (a.y - A0.y) * k;
+                const id = this.addAtom(a.el, ox + rx * cr - ry * sr, oy + rx * sr + ry * cr);
+                const t = this.mol.atoms[id];
+                t.charge = a.charge || 0;
+                if (a.radical && i > 1) t.radical = a.radical;   // the open valence of the attachment atom is the bond, not a radical
+                map[i] = id;
+            });
+            full.bonds.forEach(bd => { if (bd.a !== 0 && bd.b !== 0) this.addBond(map[bd.a], map[bd.b], bd.order, 0); });
+            if (hit >= 0) this.addBond(hit, map[1], 1, 0);
+            return map.slice(1);
+        }
+
         // ---------------------------------------------------------------- events
         _bind() {
             const cv = this.cv;
@@ -402,6 +435,9 @@
             } else if (t === 'ring') {
                 this.ringAt(px, py);
                 this.commit('ring');
+                this.drag = { kind: 'none' };
+            } else if (t === 'group') {
+                if (this.group && bj < 0) { this.placeGroup(this.group, ai, this.mx(px), this.my(py)); this.commit('group'); }
                 this.drag = { kind: 'none' };
             } else if (t === 'radical') {
                 if (ai >= 0) { const at = this.mol.atoms[ai]; at.radical = e.shiftKey ? ((at.radical || 0) + 2) % 3 : ((at.radical || 0) + 1) % 3; this.commit('charge'); }
