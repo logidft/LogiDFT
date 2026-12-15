@@ -225,8 +225,8 @@
     // light from the upper right and a thin black outline, one dark bond colour, thinner bonds to metals,
     // and depth cueing (bonds and balls fade towards white with depth: black in front, light grey at the back).  Radii in A.
     const PUB_R = { H: 0.18, C: 0.35, N: 0.29, O: 0.28, B: 0.30, F: 0.27, Si: 0.42, P: 0.38, S: 0.38, Cl: 0.36, Br: 0.40, I: 0.45, metal: 0.48, default: 0.38 };
-    const PUB_COL = { H: '#e6e6e6', C: '#848484', N: '#3a52dc', O: '#e2262a', B: '#ecb2b3', F: '#8fd36a', Si: '#d8b28a', P: '#f08a2a', S: '#e8c33c', Cl: '#3fbf3f', Br: '#a5492a', I: '#8a3fa0', Ni: '#5dc25c', Pd: '#5b8fbf', Pt: '#a8a8b8', Cu: '#c88033', Fe: '#d9762b', Co: '#e88ba0', Rh: '#3a9a9a', Ir: '#2d6cb0', Ru: '#2b8f8f', Au: '#e0b030', Ag: '#b8b8c8', Zn: '#7d80b0', Mn: '#9c7ac7', Cr: '#8a99c7', Ti: '#a0a0a8', Li: '#c080ff', Na: '#ab5cf2', K: '#8f40d4', Mg: '#8aff00' };
-    const PUB_BOND = '#1a1a1a', PUB_BOND_R = 0.11;
+    const PUB_COL = { H: '#e6e6e6', C: '#888888', N: '#3a52dc', O: '#e2262a', B: '#ecb2b3', F: '#8fd36a', Si: '#d8b28a', P: '#f08a2a', S: '#e8c33c', Cl: '#3fbf3f', Br: '#a5492a', I: '#8a3fa0', Ni: '#5dc25c', Pd: '#5b8fbf', Pt: '#a8a8b8', Cu: '#c88033', Fe: '#d9762b', Co: '#e88ba0', Rh: '#3a9a9a', Ir: '#2d6cb0', Ru: '#2b8f8f', Au: '#e0b030', Ag: '#b8b8c8', Zn: '#7d80b0', Mn: '#9c7ac7', Cr: '#8a99c7', Ti: '#a0a0a8', Li: '#c080ff', Na: '#ab5cf2', K: '#8f40d4', Mg: '#8aff00' };
+    const PUB_BOND = '#181818', PUB_BOND_R = 0.11;
     const PUB_METAL = /^(Li|Be|Na|Mg|Al|K|Ca|Sc|Ti|V|Cr|Mn|Fe|Co|Ni|Cu|Zn|Ga|Rb|Sr|Y|Zr|Nb|Mo|Tc|Ru|Rh|Pd|Ag|Cd|In|Sn|Cs|Ba|La|Hf|Ta|W|Re|Os|Ir|Pt|Au|Hg|Tl|Pb|Bi)$/;
     const mixWhite = (hex, t) => { const n = parseInt(hex.slice(1), 16), c = [n >> 16, (n >> 8) & 255, n & 255].map(v => Math.round(v + (255 - v) * t)); return '#' + c.map(v => v.toString(16).padStart(2, '0')).join(''); };
 
@@ -277,7 +277,7 @@
         const id = 'sg' + (++svgSeq), used = {};
         const f = v => v.toFixed(1);
         const bw = style === 'wire' ? 1.6 : style === 'stick' ? Math.max(1.6, 0.4 * sc) : Math.max(1.4, 2 * bondR * sc);
-        // depth cueing for the publication look: none over the front 40 %, then up to 0.5 (towards white) at the back
+        // depth cueing for the publication look: grows with the square of the depth, to 0.5 (towards white) at the back
         let zF = -1e9, zB = 1e9;
         Q.forEach((p, i) => { if (keep[i]) { zF = Math.max(zF, p[2]); zB = Math.min(zB, p[2]); } });
         if (pub) {
@@ -301,7 +301,7 @@
                 }
             });
             it2.sort((p1, p2) => p1.z - p2.z);
-            const fog = z => { if (zF - zB < 1e-6) return 0; const t = Math.min(1, Math.max(0, (zF - z) / (zF - zB))); return Math.round(24 * 0.42 * Math.pow(t, 2.5)) / 24; };
+            const fog = z => { if (zF - zB < 1e-6) return 0; const t = Math.min(1, Math.max(0, (zF - z) / (zF - zB))); return Math.round(24 * 0.5 * t * t) / 24; };
             const body = it2.map(it => {
                 const fg = fog(it.z);
                 if (it.atom === undefined) {
@@ -311,11 +311,11 @@
                 const a = atoms[it.atom], p = Q[it.atom], key = a.symbol + '_' + Math.round(fg * 24);
                 used[key] = { sym: a.symbol, fog: fg };
                 const r = Math.max(2, rad(a) * sc * p[3]);
-                return `<circle cx="${f(X(p))}" cy="${f(Y(p))}" r="${r.toFixed(2)}" fill="url(#${id}${key})" stroke="${mixWhite('#111111', fg)}" stroke-width="${Math.max(0.5, 0.055 * r).toFixed(2)}"/>`;
+                return `<circle cx="${f(X(p))}" cy="${f(Y(p))}" r="${r.toFixed(2)}" fill="url(#${id}${key})" stroke="${mixWhite('#111111', fg)}" stroke-width="${Math.max(0.6, 0.045 * r).toFixed(2)}"/>`;
             }).join('');
             const defs = Object.keys(used).map(key => {
                 const { sym, fog: fg } = used[key], c = PUB_COL[sym] || colourOf(sym);
-                return `<radialGradient id="${id}${key}" cx="60%" cy="36%" r="78%"><stop offset="0" stop-color="${mixWhite(shade(c, 0.12), fg)}"/><stop offset="0.6" stop-color="${mixWhite(c, fg)}"/><stop offset="1" stop-color="${mixWhite(shade(c, -0.2), fg)}"/></radialGradient>`;
+                return `<radialGradient id="${id}${key}" cx="64%" cy="42%" r="72%"><stop offset="0" stop-color="${mixWhite(shade(c, 0.06), fg)}"/><stop offset="0.55" stop-color="${mixWhite(c, fg)}"/><stop offset="1" stop-color="${mixWhite(shade(c, -0.12), fg)}"/></radialGradient>`;
             }).join('');
             const size = opts.inches ? `width="${(+opts.inches.w).toFixed(2)}in" height="${(+opts.inches.h).toFixed(2)}in"` : `width="${W}" height="${H}"`;
             return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" ${size}><defs>${defs}</defs>${body}</svg>`;
