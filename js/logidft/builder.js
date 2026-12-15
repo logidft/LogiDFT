@@ -591,10 +591,34 @@ ${plan && plan.ring ? '<div class="bhint">The rest of the molecule is relaxed au
                 if (!hs) toast(`Loaded 2D structure from ${name}${note}`, 'success');
             } else {
                 import3D(r.atoms, r.bonds, r.title ? clean : null, r.charge);
-                if (r.mult) { B.exp.mult = r.mult; B.exp.multTouched = true; syncExportForm(); updateExport(); }
-                toast(`Loaded ${r.atoms.length} atoms from ${name}${note}`, 'success');
+                if (r.mult) { B.exp.mult = r.mult; B.exp.multTouched = true; }
+                const st = applyFileSettings(r.kind, text);
+                syncExportForm(); updateExport();
+                toast(`Loaded ${r.atoms.length} atoms from ${name}${note}` + (st ? `. Input settings read from the file: ${st}` : ''), 'success');
             }
         } catch (err) { toast('Could not read ' + name + ': ' + err.message, 'error'); }
+    }
+
+    /** Input files and logs carry the method, basis, job, solvent, cores and memory: put them in the Input File panel. */
+    function applyFileSettings(kind, text) {
+        const program = kind === 'gin' || kind === 'glog' ? 'gaussian' : kind === 'oin' || kind === 'oout' ? 'orca' : null;
+        if (!program || !I.readSettings) return '';
+        let res;
+        try { res = I.readSettings(text, program); } catch (e) { return ''; }
+        const v = res.values;
+        if (!v.program) return '';
+        const e = B.exp;
+        ['program', 'job', 'functional', 'basis', 'reference', 'solvent', 'solvModel', 'ecp', 'nstates', 'ircPoints', 'nbo', 'brokenSym'].forEach(k => { if (v[k] !== undefined) e[k] = v[k]; });
+        if (v.dispersion !== undefined) { e.dispersion = v.dispersion; e.dispTouched = true; }
+        if (v.nproc) e.nproc = Math.min(256, v.nproc);
+        if (v.memGB) e.memGB = Math.min(2048, v.memGB);
+        if (v.name) e.name = v.name;
+        e.extra = v.extra || '';
+        const parts = res.found.filter(Boolean);
+        if (v.extra) parts.push(`extra keywords "${v.extra}"`);
+        let msg = parts.join(', ');
+        if (res.unknown.length) msg += ` (not in the Builder's lists, kept as before: ${res.unknown.join(', ')})`;
+        return msg;
     }
 
     function stripHydrogens(mol) {

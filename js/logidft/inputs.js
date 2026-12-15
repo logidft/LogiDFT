@@ -339,6 +339,180 @@
         return buildInput(o, atoms);
     }
 
-    NS.inputs = { FUNCTIONALS, BASES, JOBS, SOLVENTS, REFERENCES, DISPERSIONS, INPUT_FORMATS, ECPS, isHeavy, buildInput, buildSPInput };
+
+    // ------------------------------------------------------------------ reading settings back from a file
+    // Normalised basis-set name, so 6-31G* = 6-31G(d), def2-SVP = def2svp, etc.
+    const normBasis = b => String(b || '').toLowerCase().replace(/^def2-/, 'def2').replace(/\*\*/, '(d,p)').replace(/\*/, '(d)').replace(/\s+/g, '');
+    const lookup = (D, field, name, norm) => {
+        const n = norm ? norm(name) : String(name || '').toLowerCase();
+        return Object.keys(D).find(k => D[k][field] && (norm ? norm(D[k][field]) : D[k][field].toLowerCase()) === n) || null;
+    };
+    const solventKey = (name, col) => {
+        const n = String(name || '').toLowerCase().replace(/^["']|["']$/g, '');
+        const alias = { ch2cl2: 'dcm', dichloromethane: 'dcm', dmso: 'dmso', dimethylsulfoxide: 'dmso', acetonitrile: 'mecn', mecn: 'mecn', ch3cn: 'mecn', thf: 'thf', tetrahydrofuran: 'thf', dmf: 'dmf', 'n,n-dimethylformamide': 'dmf', chcl3: 'chcl3', chloroform: 'chloroform', methanol: 'meoh', meoh: 'meoh', h2o: 'water' };
+        if (alias[n] && SOLVENTS[alias[n]]) return alias[n];
+        if (n === 'chloroform') return 'chcl3';
+        return Object.keys(SOLVENTS).find(k => SOLVENTS[k].slice(1).some(v => v && v.toLowerCase() === n)) || null;
+    };
+    const looksLikeBasis = t => /^(\d-\d+\+*g|def2|ma-def2|(aug-)?cc-p|sto-\d|pcs?e?g?-\d|x2c|lanl|sdd|tzvp|svp|qzvp|gen$|genecp$)/i.test(t);
+    // split a Gaussian route at spaces that are not inside parentheses
+    const routeTokens = r => { const out = []; let cur = '', depth = 0; for (const c of r) { if (c === '(') depth++; if (c === ')') depth = Math.max(0, depth - 1); if (/\s/.test(c) && !depth) { if (cur) out.push(cur); cur = ''; } else cur += c; } if (cur) out.push(cur); return out; };
+
+    /**
+     * Reads the calculation settings (program, method, basis, job, dispersion, solvent, cores, memory, ...) from a
+     * Gaussian input / log or an ORCA input / output, in the form of the Builder's export options.
+     * Returns { values, found: [labels], unknown: [tokens] }; values holds only what the file states.
+     */
+    function readSettings(text, program) {
+        const v = {}, found = [], unknown = [], extra = [];
+        const T = String(text || '').replace(/\r/g, '');
+        if (program === 'gaussian') {
+            const L = T.split('\n');
+            const isLog = /Entering Gaussian System|Gaussian, Inc\./.test(T);
+            let route = '', link0 = [];
+            if (isLog) {
+                // the last route echo (a Link1 log's final job), wrapped at a fixed width
+                let at = -1;
+                for (let i = 0; i < L.length; i++) if (/^ #/.test(L[i]) && /^ -{5,}/.test(L[i - 1] || '')) at = i;
+                if (at >= 0) { const parts = [L[at]]; for (let j = at + 1; j < L.length && !/^ -{5,}/.test(L[j]); j++) parts.push(L[j]); route = parts.map(x => x.replace(/^ /, '')).join(''); }
+                for (let i = 0; i < L.length && i < 400; i++) { const m = /^ (%\w+=\S+)/.exec(L[i]); if (m) link0.push(m[1]); }
+            } else {
+                let i = 0;
+                for (; i < L.length && (/^\s*%/.test(L[i]) || !L[i].trim()); i++) if (/^\s*%/.test(L[i])) link0.push(L[i].trim());
+                const parts = []; for (; i < L.length && L[i].trim(); i++) parts.push(L[i].trim());
+                route = parts.join(' ');
+            }
+            if (!route) return { values: v, found, unknown };
+            v.program = 'gaussian';
+            link0.forEach(l => {
+                let m;
+                if ((m = /^%nproc(?:shared)?=(\d+)/i.exec(l))) { v.nproc = parseInt(m[1], 10); found.push(`${v.nproc} cores`); }
+                else if ((m = /^%mem=(\d+(?:\.\d+)?)\s*(gb|mb|gw|mw|kb|kw)?/i.exec(l))) {
+                    const unit = (m[2] || 'mw').toLowerCase(), x = parseFloat(m[1]);
+                    const gb = unit === 'gb' ? x : unit === 'mb' ? x / 1024 : unit === 'gw' ? x * 8 : unit === 'mw' ? x * 8 / 1024 : unit === 'kw' ? x * 8 / 1048576 : x / 1048576;
+                    v.memGB = Math.max(1, Math.round(gb)); found.push(`${v.memGB} GB`);
+                } else if ((m = /^%chk=(.+)$/i.exec(l))) { const n = m[1].trim().split(/[\\/]/).pop().replace(/\.chk$/i, '').replace(/[^A-Za-z0-9_.-]+/g, '_'); if (n) v.name = n.slice(0, 40); }
+            });
+            const toks = routeTokens(route.replace(/^#[pPnNtT]?(?=\s|$)/, '').replace(/^#/, ''));
+            let opt = null, freq = false, job = null;
+            toks.forEach(raw => {
+                const t = raw.toLowerCase();
+                let m;
+                const asLevel = (meth, bas) => {
+                    let ref = null;
+                    const mm = /^(ro|r|u)(?=[a-z])/.exec(meth);
+                    if (mm && !/^(rev|rpbe|rpw)/.test(meth) && !lookup(FUNCTIONALS, 'g', meth)) { ref = mm[1]; meth = meth.slice(ref.length); }
+                    const fk = lookup(FUNCTIONALS, 'g', meth);
+                    if (!fk) return false;
+                    v.functional = fk; found.push(FUNCTIONALS[fk].label);
+                    if (ref) { v.reference = ref; found.push(REFERENCES[ref]); }
+                    if (bas) {
+                        if (/^gen(ecp)?$/.test(bas)) v._gen = bas;
+                        else { const bk = lookup(BASES, 'g', bas, normBasis); if (bk) { v.basis = bk; found.push(BASES[bk].label); } else unknown.push(bas); }
+                    }
+                    return true;
+                };
+                if (t.includes('/') && !/^(opt|freq|scrf|empiricaldispersion|geom|guess|irc|scan|pop|td|nmr|int|integral|scf|iop)\b/.test(t)) {
+                    const [a, b] = t.split('/');
+                    if (!asLevel(a, b)) unknown.push(raw);
+                } else if ((m = /^opt(?:=?\(?(.*?)\)?)?$/.exec(t))) opt = m[1] || '';
+                else if (/^freq\b/.test(t)) freq = true;
+                else if ((m = /^irc(?:=?\(?(.*?)\)?)?$/.exec(t))) { job = 'irc'; const mp = /maxpoints=(\d+)/.exec(m[1] || ''); if (mp) v.ircPoints = parseInt(mp[1], 10); }
+                else if (/^nmr\b/.test(t)) job = 'nmr';
+                else if ((m = /^td(?:dft)?(?:=?\(?(.*?)\)?)?$/.exec(t))) { job = 'td'; const ns = /nstates=(\d+)/.exec(m[1] || ''); if (ns) v.nstates = parseInt(ns[1], 10); }
+                else if ((m = /^empiricaldispersion=\(?(\w+)/.exec(t))) { v.dispersion = m[1] === 'gd3bj' ? 'd3bj' : m[1] === 'gd3' ? 'd3' : 'none'; found.push(DISPERSIONS[v.dispersion]); }
+                else if ((m = /^scrf(?:=?\(?(.*?)\)?)?$/.exec(t))) {
+                    m[1] = m[1] || '';
+                    const opts = m[1].split(',');
+                    v.solvModel = opts.includes('smd') ? 'smd' : 'cpcm';
+                    const sv = (opts.find(o => /^solvent=/.test(o)) || 'solvent=water').split('=')[1];
+                    const sk = solventKey(sv);
+                    if (sk) { v.solvent = sk; found.push(`${SOLVENTS[sk][0]} (${v.solvModel === 'smd' ? 'SMD' : 'PCM'})`); } else unknown.push(raw);
+                }
+                else if (/^pop=.*nbo/.test(t)) { v.nbo = true; found.push('NBO'); }
+                else if (/^guess=.*mix/.test(t)) { v.brokenSym = true; if (!/read/.test(t)) return; }
+                else if (/^(int|integral)=|^geom=(check|allcheck)|^guess=read$|^(sp|p|n|t)$/.test(t)) { /* the Builder writes these itself */ }
+                else if (!asLevel(t, null)) {
+                    const bk = lookup(BASES, 'g', t, normBasis);
+                    if (bk) { v.basis = bk; found.push(BASES[bk].label); } else if (looksLikeBasis(t)) unknown.push(raw); else extra.push(raw);
+                }
+            });
+            if (opt !== null) {
+                if (/\bts\b/.test(opt)) job = 'tsopt';
+                else if (/modredundant/.test(opt)) job = /^\s*[BADL](\s+\d+)+\s+S\s+\d+/m.test(T) ? 'scan' : 'freeze';
+                else job = freq ? 'optfreq' : 'opt';
+            } else if (!job) job = freq ? 'freq' : 'sp';
+            v.job = job; found.unshift(JOBS[job]);
+            if (v.dispersion === undefined && v.functional) v.dispersion = 'none';
+            // gen / genecp: the basis names written in the basis-set section
+            if (v._gen) {
+                const names = T.split('\n').map(l => l.trim()).filter(l => /^[A-Za-z0-9+*(),-]+$/.test(l) && !/^\*{4}$/.test(l) && !/^-?\d+(\s|$)/.test(l));
+                const bk = names.map(n => lookup(BASES, 'g', n, normBasis)).find(Boolean);
+                if (bk) { v.basis = bk; found.push(BASES[bk].label); }
+                const ek = Object.keys(ECPS).find(k => ECPS[k][1] && names.some(n => n.toLowerCase() === ECPS[k][1].toLowerCase()));
+                if (ek) { v.ecp = ek; found.push(ECPS[ek][0]); }
+                delete v._gen;
+            }
+        } else if (program === 'orca') {
+            // an output echoes its input as "|  12> ..." lines
+            const echo = T.split('\n').map(l => /^\|\s*\d+>\s?(.*)$/.exec(l)).filter(Boolean).map(m => m[1]);
+            const inp = /O\s+R\s+C\s+A|ORCA TERMINATED|Program Version/.test(T) && echo.length ? echo.join('\n') : T;
+            const bang = inp.split('\n').filter(l => /^\s*!/.test(l)).map(l => l.replace(/^\s*!/, '').replace(/#.*/, '')).join(' ');
+            if (!bang.trim()) return { values: v, found, unknown };
+            v.program = 'orca';
+            let opt = false, freq = false, job = null;
+            bang.split(/\s+/).filter(Boolean).forEach(raw => {
+                const t = raw.toLowerCase();
+                let m, fk, bk;
+                if ((fk = lookup(FUNCTIONALS, 'o', t))) { v.functional = fk; found.push(FUNCTIONALS[fk].label); }
+                else if ((bk = lookup(BASES, 'o', t, normBasis))) { v.basis = bk; found.push(BASES[bk].label); }
+                else if (/^(uks|uhf)$/.test(t)) { v.reference = 'u'; found.push(REFERENCES.u); }
+                else if (/^(rks|rhf)$/.test(t)) { v.reference = 'r'; found.push(REFERENCES.r); }
+                else if (/^(roks|rohf)$/.test(t)) { v.reference = 'ro'; found.push(REFERENCES.ro); }
+                else if (t === 'd3bj' || t === 'd3') { v.dispersion = 'd3bj'; found.push(DISPERSIONS.d3bj); }
+                else if (t === 'd3zero') { v.dispersion = 'd3'; found.push(DISPERSIONS.d3); }
+                else if (/^(opt|tightopt|looseopt|verytightopt|copt|zopt)$/.test(t)) opt = true;
+                else if (t === 'optts') { opt = true; job = 'tsopt'; }
+                else if (/^(freq|numfreq|anfreq)$/.test(t)) freq = true;
+                else if (t === 'irc') job = 'irc';
+                else if (t === 'nmr') job = 'nmr';
+                else if (t === 'nbo') { v.nbo = true; found.push('NBO'); }
+                else if ((m = /^(c?pcm|smd)\((.+)\)$/.exec(t))) {
+                    const sk = solventKey(m[2]);
+                    if (sk) { v.solvent = sk; v.solvModel = m[1] === 'smd' ? 'smd' : 'cpcm'; } else unknown.push(raw);
+                }
+                else if (/^(tightscf|verytightscf|rijcosx|rij|ri|def2\/j|def2\/jk|autoaux|normalprint|miniprint|largeprint|nopop|keepdens|moread|noautostart|sp|energy|cpcm|defgrid\d)$/.test(t)) { /* the Builder writes these itself */ }
+                else if (looksLikeBasis(t)) unknown.push(raw);
+                else extra.push(raw);
+            });
+            if (/%cpcm[\s\S]*?\bsmd\s+true/i.test(inp)) {
+                v.solvModel = 'smd';
+                const sm = /SMDsolvent\s+"([^"]+)"/i.exec(inp);
+                const sk = sm && solventKey(sm[1]);
+                if (sk) v.solvent = sk;
+            }
+            if (v.solvent) found.push(`${SOLVENTS[v.solvent][0]} (${v.solvModel === 'smd' ? 'SMD' : 'CPCM'})`);
+            let m;
+            if ((m = /%pal[\s\S]*?nprocs\s+(\d+)/i.exec(inp))) { v.nproc = parseInt(m[1], 10); found.push(`${v.nproc} cores`); }
+            if ((m = /%maxcore\s+(\d+)/i.exec(inp))) { v.memGB = Math.max(1, Math.round(parseInt(m[1], 10) * (v.nproc || 1) / (0.75 * 1024))); found.push(`${v.memGB} GB`); }
+            if ((m = /%tddft[\s\S]*?nroots\s+(\d+)/i.exec(inp))) { job = job || 'td'; v.nstates = parseInt(m[1], 10); }
+            if ((m = /%irc[\s\S]*?maxiter\s+(\d+)/i.exec(inp))) v.ircPoints = parseInt(m[1], 10);
+            if (/%geom[\s\S]*?\bscan\b/i.test(inp)) job = 'scan';
+            else if (/%geom[\s\S]*?\bconstraints\b/i.test(inp) && opt && !job) job = 'freeze';
+            const ecpLine = /NewECP\s+\w+\s+"([^"]+)"/i.exec(inp), gtoLine = /NewGTO\s+\w+\s+"([^"]+)"/i.exec(inp);
+            if (gtoLine) { const ek = Object.keys(ECPS).find(k => ECPS[k][2] && ECPS[k][2].toLowerCase() === gtoLine[1].toLowerCase() && (!ecpLine || (ECPS[k][3] || '').toLowerCase() === ecpLine[1].toLowerCase())); if (ek) { v.ecp = ek; found.push(ECPS[ek][0]); } }
+            if (!job) job = opt ? (freq ? 'optfreq' : 'opt') : (freq ? 'freq' : 'sp');
+            v.job = job; found.unshift(JOBS[job]);
+            if (v.dispersion === undefined && v.functional) v.dispersion = 'none';
+        }
+        if (v.program) {
+            if (v.solvent === undefined && !unknown.some(u => /scrf|pcm|smd/i.test(u))) v.solvent = 'none';   // gas phase
+            if (v.ecp === undefined) v.ecp = 'none';
+        }
+        if (extra.length) v.extra = extra.join(' ');
+        return { values: v, found, unknown };
+    }
+
+    NS.inputs = { FUNCTIONALS, BASES, JOBS, SOLVENTS, REFERENCES, DISPERSIONS, INPUT_FORMATS, ECPS, isHeavy, buildInput, buildSPInput, readSettings };
     if (typeof module !== 'undefined' && module.exports) module.exports = NS.inputs;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -236,6 +236,7 @@
             }
         }
         if (!res.title) res.title = base;
+        res.kind = kind;   // gin / oin / glog / oout tell the Builder to read the calculation settings too
         return res;
     }
 
