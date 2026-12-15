@@ -829,7 +829,8 @@ svg.ic.big{color:var(--gold)}
 .sid-sheet .sid-t th{font-weight:700;background:#dae9f7}
 .sid-sheet .sid-blk{margin-bottom:14pt}
 .sid-sheet .sid-nm{font-weight:700;text-align:center;background:#dae9f7;border-top:1px solid #7f7f7f;margin:12px 0 8pt;padding:1px 0}
-.sid-sheet .sid-r{display:flex;margin:0 0 8pt;line-height:13pt}.sid-sheet .sid-l{flex:none;width:3.6in}.sid-sheet .sid-l2{width:1.6in}
+.sid-sheet .sid-r{display:flex;margin:0 0 8pt;line-height:13pt}.sid-sheet .sid-st{float:right;width:1.7in;margin:0 0 0 8px}.sid-sheet .sid-st svg{width:100%;height:auto;display:block}.sid-sheet .sid-blk::after{content:'';display:block;clear:both}
+.sid-sheet .sid-l{flex:none;width:3.4in}.sid-sheet .sid-l2{width:1.6in}
 .sid-sheet .sid-i{display:block}
 .sid-sheet .sid-dots{overflow:hidden;white-space:nowrap;width:3.05in;margin:0 0 8pt;line-height:13pt}
 .sid-sheet .sid-cc{margin:0 0 8pt 0.68in;line-height:13pt}

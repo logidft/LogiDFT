@@ -13,7 +13,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap">
-<link rel="stylesheet" href="css/logidft2.css?v=21">
+<link rel="stylesheet" href="css/logidft2.css?v=22">
 <link rel="stylesheet" href="css/logidft-builder.css?v=18">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/3Dmol/3.0.0/3Dmol-min.js" integrity="sha384-im1q6KeE/I9CzisqKyDaaKEOraUbZkj2RCRtmq8lpMuZJTjPhLB1xXd8ZzMhxX3R" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 </head>
@@ -168,6 +168,7 @@
           <label class="chk"><input type="checkbox" id="sidFig" checked>Energy profile figure</label>
           <label>Figure caption<input class="fld" type="text" id="sidCaption"></label>
           <label class="chk"><input type="checkbox" id="sidSP" checked>Single-point energies table</label>
+          <label class="chk"><input type="checkbox" id="sidStruct" checked>Optimized 3D structure for each block</label>
           <label>First page number<span class="sid-row"><input class="fld" type="text" id="sidPrefix" value="S" maxlength="4" aria-label="Page prefix"><input class="fld" type="number" id="sidFirst" value="1" min="1" max="999" aria-label="First page number"></span></label>
           <button type="button" class="mini" data-do="si-reset-text">Reset text to defaults</button>
           <p class="sid-hint">Coordinates use the label format set under Properties. Energy lines follow the frequency job; the table lists the single-point energies.</p>
@@ -277,8 +278,8 @@
 <script src="js/logidft/formats.js?v=2"></script>
 <script src="js/logidft/builder-sketch.js?v=3"></script>
 <script src="js/logidft/gif.js?v=3"></script>
-<script src="js/logidft/sidoc.js?v=1"></script>
-<script src="js/logidft/blender.js?v=21"></script>
+<script src="js/logidft/sidoc.js?v=2"></script>
+<script src="js/logidft/blender.js?v=22"></script>
 <script src="js/logidft/builder.js?v=8"></script>
 </body>
 </html>

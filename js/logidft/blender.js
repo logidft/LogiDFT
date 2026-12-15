@@ -42,7 +42,7 @@
         logs: [], files: [], activeId: '', parents: {}, edgeStyles: {},
         settings: loadSettings(), viewer: null, tool: 'select', toastTimer: null,
         view: { style: 'ballstick', labels: 'none', hideH: false, bg: 'blender', spin: false, measure: false },
-        si: { heading: 'DFT Calculations', methods: '', methodsEdited: false, caption: '', captionEdited: false, fig: true, sp: true, first: 1, prefix: 'S' },
+        si: { heading: 'DFT Calculations', methods: '', methodsEdited: false, caption: '', captionEdited: false, fig: true, sp: true, struct: true, first: 1, prefix: 'S' },
         retry: 0, projName: '', tree: { pa: true, bal: true }, dock: 'table', collapsed: {}
     };
     state.view.style = state.settings.style;
@@ -194,11 +194,18 @@
         if (!si.captionEdited) si.caption = `Figure 1: Energy profile diagram. Relative energies are in ${unitInfo().label}.`;
     }
 
-    function siModel(figure) {
+    const structCache = new WeakMap();
+    function structSvg(file) {
+        if (!file.atoms || !file.atoms.length) return '';
+        if (!structCache.has(file.atoms)) structCache.set(file.atoms, NS.SIDoc.structureSVG(file.atoms));
+        return structCache.get(file.atoms);
+    }
+
+    function siModel(figure, structPngs) {
         const si = state.si;
         return NS.SIDoc.buildModel({
             files: state.files, heading: si.heading, methods: si.methods, caption: si.fig ? si.caption : '', figure: si.fig ? figure : null,
-            includeSP: si.sp, firstPage: si.first, prefix: si.prefix, opts: siOpts()
+            includeSP: si.sp, structSvgs: si.struct ? state.files.map(structSvg) : null, structPngs: si.struct ? structPngs : null, firstPage: si.first, prefix: si.prefix, opts: siOpts()
         });
     }
 
@@ -208,7 +215,7 @@
         siDefaults();
         if (syncForm) {
             $('#sidHeading').value = si.heading; $('#sidMethods').value = si.methods; $('#sidCaption').value = si.caption;
-            $('#sidFig').checked = si.fig; $('#sidSP').checked = si.sp; $('#sidFirst').value = si.first; $('#sidPrefix').value = si.prefix;
+            $('#sidFig').checked = si.fig; $('#sidSP').checked = si.sp; $('#sidStruct').checked = si.struct; $('#sidFirst').value = si.first; $('#sidPrefix').value = si.prefix;
         }
         $('#siDocNote').textContent = state.files.length ? `${state.files.length} structure${state.files.length === 1 ? '' : 's'}` : '';
         if (!state.files.length) { box.innerHTML = '<p class="sid-empty">Load frequency + single-point logs to build the SI document.</p>'; return; }
@@ -227,13 +234,23 @@
         return { png: new Uint8Array(await blob.arrayBuffer()), w: parseInt(vb[1], 10), h: parseInt(vb[2], 10) };
     }
 
+    async function siStructPngs() {
+        if (!state.si.struct) return null;
+        const out = [];
+        for (const f of state.files) {
+            const svg = structSvg(f), blob = svg && await NS.svgToPngBlob(svg, 3);
+            out.push(blob ? { png: new Uint8Array(await blob.arrayBuffer()) } : null);
+        }
+        return out;
+    }
+
     async function exportSI(kind) {
         if (!state.files.length) { toast('No files loaded.', 'error'); return; }
         siDefaults();
         toast(kind === 'docx' ? 'Building the Word document…' : 'Building the PDF…');
         try {
             const figure = await siFigure();
-            const m = siModel(figure);
+            const m = siModel(figure, await siStructPngs());
             const name = `DFT_Supporting_Information_${stamp()}`;
             if (kind === 'docx') {
                 const D = await loadLib('docx');
@@ -256,6 +273,7 @@
         on('#sidCaption', 'input', e => { si.caption = e.target.value; si.captionEdited = true; renderSIDoc(); });
         on('#sidFig', 'change', e => { si.fig = e.target.checked; renderSIDoc(); });
         on('#sidSP', 'change', e => { si.sp = e.target.checked; renderSIDoc(); });
+        on('#sidStruct', 'change', e => { si.struct = e.target.checked; renderSIDoc(); });
         on('#sidFirst', 'input', e => { si.first = Math.max(1, parseInt(e.target.value, 10) || 1); renderSIDoc(); });
         on('#sidPrefix', 'input', e => { si.prefix = e.target.value; renderSIDoc(); });
     }

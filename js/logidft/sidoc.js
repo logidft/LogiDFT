@@ -66,6 +66,88 @@
         return parts.join(' ');
     }
 
+    // ------------------------------------------------------------------ 3D structure picture (ball-and-stick SVG)
+
+    const CPK = { H: '#f4f4f4', C: '#8c8c8c', N: '#3050f8', O: '#e8191c', B: '#ffb5b5', F: '#90e050', Si: '#f0c8a0', P: '#ff8000', S: '#ffd22e',
+        Cl: '#1ff01f', Br: '#a62929', I: '#940094', Ni: '#50d050', Pd: '#006985', Pt: '#d0d0e0', Cu: '#c88033', Fe: '#e06633', Co: '#f090a0', Zn: '#7d80b0',
+        Ru: '#248f8f', Rh: '#0a7d8c', Ir: '#175487', Au: '#ffd123', Ag: '#c0c0c0', Mn: '#9c7ac7', Ti: '#bfc2c7', Li: '#cc80ff', Na: '#ab5cf2', K: '#8f40d4', Mg: '#8aff00', Ca: '#3dff00' };
+    const METALS = new Set(['Ni', 'Pd', 'Pt', 'Cu', 'Fe', 'Co', 'Zn', 'Ru', 'Rh', 'Ir', 'Au', 'Ag', 'Mn', 'Ti', 'Cr', 'Mo', 'Zr', 'Cd', 'Hg', 'Sn', 'Pb', 'Sb', 'Li', 'Na', 'K', 'Mg', 'Ca']);
+    let svgSeq = 0;
+
+    function shade(hex, t) { // t>0 lightens, t<0 darkens
+        const n = parseInt(hex.slice(1), 16), tgt = t >= 0 ? 255 : 0, a = Math.abs(t);
+        const c = v => Math.round(v + (tgt - v) * a);
+        return '#' + [n >> 16, (n >> 8) & 255, n & 255].map(c).map(v => v.toString(16).padStart(2, '0')).join('');
+    }
+
+    /** Principal axes of a point cloud (columns = axes sorted by decreasing spread). */
+    function principalAxes(P) {
+        const n = P.length, C = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+        P.forEach(p => { for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) C[i][j] += p[i] * p[j] / n; });
+        let V = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+        for (let sweep = 0; sweep < 30; sweep++) {
+            let off = 0;
+            for (let p = 0; p < 2; p++) for (let q = p + 1; q < 3; q++) {
+                if (Math.abs(C[p][q]) < 1e-12) continue;
+                off += Math.abs(C[p][q]);
+                const th = (C[q][q] - C[p][p]) / (2 * C[p][q]);
+                const t = Math.sign(th || 1) / (Math.abs(th) + Math.sqrt(th * th + 1)), c = 1 / Math.sqrt(t * t + 1), sn = t * c;
+                for (let k = 0; k < 3; k++) { const a = C[k][p], b = C[k][q]; C[k][p] = c * a - sn * b; C[k][q] = sn * a + c * b; }
+                for (let k = 0; k < 3; k++) { const a = C[p][k], b = C[q][k]; C[p][k] = c * a - sn * b; C[q][k] = sn * a + c * b; }
+                for (let k = 0; k < 3; k++) { const a = V[k][p], b = V[k][q]; V[k][p] = c * a - sn * b; V[k][q] = sn * a + c * b; }
+            }
+            if (off < 1e-10) break;
+        }
+        const order = [0, 1, 2].sort((a, b) => C[b][b] - C[a][a]);
+        return order.map(i => [V[0][i], V[1][i], V[2][i]]); // rows = axes
+    }
+
+    /** Ball-and-stick picture of a geometry as an SVG string (viewBox 0 0 W H). */
+    function structureSVG(atoms, W, H) {
+        W = W || 300; H = H || 212;
+        if (!atoms || !atoms.length) return '';
+        const chem = NS.chem;
+        const cx = atoms.reduce((s, a) => s + a.x, 0) / atoms.length, cy = atoms.reduce((s, a) => s + a.y, 0) / atoms.length, cz = atoms.reduce((s, a) => s + a.z, 0) / atoms.length;
+        const P = atoms.map(a => [a.x - cx, a.y - cy, a.z - cz]);
+        const ax = atoms.length > 2 ? principalAxes(P) : [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+        // view down the shortest axis, then tilt a little so the picture reads as 3D
+        const tx = 0.45, ty = -0.5, ctx = Math.cos(tx), stx = Math.sin(tx), cty = Math.cos(ty), sty = Math.sin(ty);
+        const Q = P.map(p => {
+            const x = ax[0][0] * p[0] + ax[0][1] * p[1] + ax[0][2] * p[2], y = ax[1][0] * p[0] + ax[1][1] * p[1] + ax[1][2] * p[2], z = ax[2][0] * p[0] + ax[2][1] * p[1] + ax[2][2] * p[2];
+            const y1 = y * ctx - z * stx, z1 = y * stx + z * ctx;
+            return [x * cty + z1 * sty, y1, -x * sty + z1 * cty];
+        });
+        const rad = a => (a.symbol === 'H' ? 0.3 : METALS.has(a.symbol) ? 0.62 : 0.46);
+        let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+        Q.forEach((q, i) => { const r = rad(atoms[i]); x0 = Math.min(x0, q[0] - r); x1 = Math.max(x1, q[0] + r); y0 = Math.min(y0, q[1] - r); y1 = Math.max(y1, q[1] + r); });
+        const pad = 8, sc = Math.min((W - 2 * pad) / Math.max(x1 - x0, 0.5), (H - 2 * pad) / Math.max(y1 - y0, 0.5));
+        const ox = W / 2 - sc * (x0 + x1) / 2, oy = H / 2 + sc * (y0 + y1) / 2;
+        const X = q => ox + sc * q[0], Y = q => oy - sc * q[1];
+        const bonds = chem && chem.perceiveBonds3D ? chem.perceiveBonds3D(atoms.map(a => ({ el: a.symbol, x: a.x, y: a.y, z: a.z }))) : [];
+        const items = [];
+        Q.forEach((q, i) => items.push({ z: q[2], atom: i }));
+        bonds.forEach(b => {
+            const A = Q[b.a], B = Q[b.b], M = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2, (A[2] + B[2]) / 2];
+            items.push({ z: (A[2] + M[2]) / 2 - 0.001, seg: [A, M] }, { z: (B[2] + M[2]) / 2 - 0.001, seg: [B, M] });
+        });
+        items.sort((a, b) => a.z - b.z);
+        const id = 'sg' + (++svgSeq), used = {};
+        const bw = Math.max(1.4, 0.16 * sc);
+        const f = v => v.toFixed(1);
+        const body = items.map(it => {
+            if (it.seg) { const [a, b] = it.seg; return `<line x1="${f(X(a))}" y1="${f(Y(a))}" x2="${f(X(b))}" y2="${f(Y(b))}" stroke="#2b2b2b" stroke-width="${bw.toFixed(1)}" stroke-linecap="round"/>`; }
+            const a = atoms[it.atom], q = Q[it.atom], sym = CPK[a.symbol] ? a.symbol : 'X';
+            used[sym] = true;
+            const r = Math.max(2, rad(a) * sc);
+            return `<circle cx="${f(X(q))}" cy="${f(Y(q))}" r="${r.toFixed(1)}" fill="url(#${id}${sym})" stroke="#303030" stroke-width="0.5"/>`;
+        }).join('');
+        const defs = Object.keys(used).map(sym => {
+            const c = CPK[sym] || '#c070d0';
+            return `<radialGradient id="${id}${sym}" cx="35%" cy="32%" r="75%"><stop offset="0" stop-color="${shade(c, 0.65)}"/><stop offset="0.45" stop-color="${c}"/><stop offset="1" stop-color="${shade(c, -0.45)}"/></radialGradient>`;
+        }).join('');
+        return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"><defs>${defs}</defs>${body}</svg>`;
+    }
+
     // ------------------------------------------------------------------ model
     // Layout follows the reference SI (Arial; bold shaded species bar; thermochemistry lines; dotted
     // "Cartesian Coordinates" rule; atomic number + x y z rows). Page: US Letter, 0.7 in side margins.
@@ -110,7 +192,7 @@
             spRows,
             coordTitle: 'Coordinates of optimized geometries',
             dots: '.'.repeat(72),
-            blocks: files.map(f => blockFor(f, o.opts || {})),
+            blocks: files.map((f, i) => Object.assign(blockFor(f, o.opts || {}), { svg: o.structSvgs ? o.structSvgs[i] || '' : '', img: o.structPngs ? o.structPngs[i] || null : null })),
             firstPage: Math.max(1, parseInt(o.firstPage, 10) || 1),
             prefix: o.prefix === undefined ? 'S' : String(o.prefix)
         };
@@ -136,7 +218,7 @@
             m.blocks.forEach(b => {
                 const row = (l, v, t) => `<div class="sid-r"><span class="sid-l">${esc(l)}</span><span>${esc(v)}${t ? esc(t) : ''}</span></div>`;
                 h.push('<div class="sid-blk">' +
-                    `<div class="sid-nm">${esc(b.name)}</div>` +
+                    `<div class="sid-nm">${esc(b.name)}</div>` + (b.svg ? `<div class="sid-st">${b.svg}</div>` : '') +
                     `<div class="sid-r sid-i">${esc(b.imag)}</div>` +
                     `<div class="sid-r"><span class="sid-l sid-l2">${esc(b.energy[0])}</span><span>${esc(b.energy[1])}</span></div>` +
                     b.rows.map(r => row(r[0], r[1], r[2])).join('') +
@@ -192,9 +274,13 @@
                     shading: { type: D.ShadingType.CLEAR, fill: 'DAE9F7', color: 'auto' },
                     border: { top: { style: D.BorderStyle.SINGLE, size: 6, color: '7F7F7F', space: 1 } }
                 }));
-                kids.push(para([run(b.imag)], { keepNext: true, spacing: line }));
+                const imgRun = b.img ? [new D.ImageRun({ data: b.img.png, transformation: { width: 163, height: 115 }, floating: {
+                    horizontalPosition: { relative: D.HorizontalPositionRelativeFrom.MARGIN, align: D.HorizontalPositionAlign.RIGHT },
+                    verticalPosition: { relative: D.VerticalPositionRelativeFrom.PARAGRAPH, offset: 0 },
+                    wrap: { type: D.TextWrappingType.NONE }, allowOverlap: true } })] : [];
+                kids.push(para([run(b.imag)].concat(imgRun), { keepNext: true, spacing: line }));
                 kids.push(para([run(b.energy[0]), new D.TextRun({ children: [new D.Tab(), b.energy[1]], font: FONT, size: 22 })], { keepNext: true, spacing: line, tabStops: [{ type: T.LEFT, position: 2300 }] }));
-                b.rows.forEach(r => kids.push(para([run(r[0]), new D.TextRun({ children: [new D.Tab(), r[1] + (r[2] || '')], font: FONT, size: 22 })], { keepNext: true, spacing: line, tabStops: [{ type: T.LEFT, position: 5200 }] })));
+                b.rows.forEach(r => kids.push(para([run(r[0]), new D.TextRun({ children: [new D.Tab(), r[1] + (r[2] || '')], font: FONT, size: 22 })], { keepNext: true, spacing: line, tabStops: [{ type: T.LEFT, position: 4896 }] })));
                 kids.push(para([run(m.dots)], { keepNext: true, spacing: line }));
                 kids.push(para([new D.TextRun({ children: [new D.Tab(), 'Cartesian Coordinates'], font: FONT, size: 22 })], { keepNext: true, spacing: line, tabStops: [{ type: T.LEFT, position: 980 }] }));
                 kids.push(para([run(m.dots)], { keepNext: b.coords.length > 0, spacing: line }));
@@ -295,9 +381,10 @@
                 font('bold', 11); pdf.text(pdfSafe(b.name), PW / 2, y + 12.5, { align: 'center' });
                 y += 17 + 8;
                 const line = fn => { need(L); font('normal', 11); fn(y + 11); y += L; };
+                if (b.img) pdf.addImage(b.img.png, 'PNG', ML + CW - 1.7 * 72, y, 1.7 * 72, 1.7 * 72 * 212 / 300, undefined, 'FAST');
                 line(by => pdf.text(b.imag, ML + 2, by));
                 line(by => { pdf.text(b.energy[0], ML + 2, by); pdf.text(pdfSafe(b.energy[1]), ML + 2 + 1.6 * 72, by); });
-                b.rows.forEach(r => line(by => { pdf.text(r[0], ML + 2, by); pdf.text(r[1] + (r[2] || ''), ML + 2 + 3.6 * 72, by); }));
+                b.rows.forEach(r => line(by => { pdf.text(r[0], ML + 2, by); pdf.text(r[1] + (r[2] || ''), ML + 2 + 3.4 * 72, by); }));
                 line(by => pdf.text(m.dots, ML + 2, by));
                 line(by => pdf.text('Cartesian Coordinates', ML + 2 + 0.68 * 72, by));
                 line(by => pdf.text(m.dots, ML + 2, by));
@@ -311,6 +398,6 @@
         return pdf;
     }
 
-    NS.SIDoc = { parseLevel, levelText, methodsText, blockFor, buildModel, previewHTML, buildDocx, buildPdf, pdfSafe };
+    NS.SIDoc = { parseLevel, levelText, methodsText, blockFor, structureSVG, buildModel, previewHTML, buildDocx, buildPdf, pdfSafe };
     if (typeof module !== 'undefined' && module.exports) module.exports = NS.SIDoc;
 })(typeof window !== 'undefined' ? window : globalThis);
