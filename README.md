@@ -18,12 +18,6 @@
 
 **LogiDFT** is a free workspace for computational and synthetic organic chemists. It turns Gaussian and ORCA output files into Supporting-Information text, 3D structures, energy tables and reaction energy profiles, and it builds new input files. It was developed by **Tushar Singha** in the **Hari Group** (Principal Investigator: **Dr. Durga Prasad Hari**), Department of Organic Chemistry, IISc Bengaluru.
 
-## Live Website
-
-**https://harigroup.orgchem.iisc.ac.in/logidft.2.0.html**
-
-A how-to guide is in [`downloads/LogiDFT_2.0_How_to_Use.pdf`](downloads/LogiDFT_2.0_How_to_Use.pdf).
-
 ## What It Does
 
 LogiDFT has two workspaces, switched with the icons at the top left.
