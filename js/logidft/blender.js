@@ -1059,7 +1059,11 @@
         await handleFiles(files);
         // the demo has two conformers of Int-II: combine them (Analysis ▸ Conformers)
         const conf = state.files.filter(f => /^Int-II(_conf\d+)?$/.test(f.title));
-        if (conf.length > 1) { conf.forEach(f => { f.confGroup = 'Int-II'; }); refresh(); }
+        if (conf.length > 1) conf.forEach(f => { f.confGroup = 'Int-II'; });
+        // the Ni complexes that bring in / take away the methyl balance the profile against Int-I
+        const bal = new Set(NS.sampleBalance || []);
+        state.files.forEach(f => { if (bal.has(f.title)) f.role = 'balance'; });
+        refresh();
     }
 
     function printReport() {

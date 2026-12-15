@@ -1,81 +1,127 @@
 /*
- * LogiDFT - demo data. Builds small synthetic Gaussian-style logs so the "Load demo" button
- * works offline and shows every feature (minima, transition states with an animatable mode,
- * relative energies and an energy profile).
+ * LogiDFT - demo data. Builds Gaussian-style logs so the "Load demo" button works offline and shows
+ * every feature (minima, transition states with an animatable mode, relative energies, balancing
+ * species, conformers, IRC, NMR and an energy profile).
+ *
+ * Geometries and frequency-job thermochemistry (electronic energy, ZPE, thermal corrections to E, H
+ * and G) are those of the published supporting information (S84-S98): Dowd-Beckwith ring expansion
+ * of the cyclohexanone radical (Int-I -> TS-1 -> Int-II), radical capture at Ni(OAc)(Tp*)(Me)
+ * (TS-2, NiIV-Int) and reductive elimination to the product 3p with Ni(OAc)(Tp*).
+ * The SI lists no single-point energies, frequencies, charges or spin states, so these parts are
+ * illustrative: single points repeat the SI energies, imaginary-mode values and vectors follow the
+ * bond that forms in each TS, multiplicities are the lowest ones that fit the electron count
+ * (Ni(OAc)(Tp*) is taken as high-spin Ni(II)), and Int-II_conf2 is Int-II with its methyl turned 60 deg.
  */
 (function (root) {
     'use strict';
     const NS = (root.LogiDFT = root.LogiDFT || {});
 
     const f6 = v => v.toFixed(6);
+    const SYM = { 1: 'H', 5: 'B', 6: 'C', 7: 'N', 8: 'O', 28: 'Ni' };
+    const MASS = { 1: 1.00783, 5: 11.00931, 6: 12, 7: 14.00307, 8: 15.99491, 28: 57.93535 };
+    const QQ = { 1: 0.12, 5: 0.10, 6: -0.16, 7: -0.28, 8: -0.46, 28: 0.62 };
 
-    const BASE_COORDS = [
-        [6, -1.647929, -1.162909, -0.111088],
-        [6, -2.113841, 0.290889, -0.226723],
-        [6, -1.132052, 1.243658, 0.476536],
-        [6, 0.302572, 1.048921, 0.000418],
-        [6, 0.837525, -0.413761, -0.012972]
-    ];
+    // ---- SI geometries (Z, x, y, z in Angstrom), in the SI's atom order
+    const INT1 = [[6,-1.647929,-1.162909,-0.111088],[6,-2.113841,0.290889,-0.226723],[6,-1.132052,1.243658,0.476536],[6,0.302572,1.048921,0.000418],[6,0.837525,-0.413761,-0.012972],[6,-0.232418,-1.334028,-0.672787],[1,-1.391403,2.300806,0.320043],[1,-2.183206,0.568405,-1.293562],[1,-3.123739,0.415904,0.196845],[1,-1.682173,-1.481590,0.945797],[1,-2.339384,-1.827583,-0.655023],[1,-0.252214,-1.112202,-1.755034],[1,0.102305,-2.380652,-0.575802],[1,-1.158038,1.052698,1.564916],[8,0.993446,1.986511,-0.342506],[6,1.099613,-0.833371,1.454819],[1,0.187966,-0.807702,2.070205],[1,1.497528,-1.860435,1.478076],[1,1.843212,-0.166592,1.918810],[6,2.117365,-0.479512,-0.789662],[1,3.074781,-0.274682,-0.302920],[1,2.091792,-0.477787,-1.883542]];
+    const TS1 = [[6,1.814652,-0.978352,0.197640],[6,2.040831,0.385282,-0.458932],[6,1.012490,1.416901,0.022026],[6,-0.443728,0.937751,-0.042989],[6,-0.741691,-0.607265,0.090055],[6,0.443285,-1.539250,-0.188981],[1,1.250363,1.724447,1.055219],[1,3.059580,0.753590,-0.255117],[1,1.960645,0.271090,-1.554885],[1,2.596188,-1.690697,-0.113353],[1,1.903405,-0.887749,1.295676],[1,0.256056,-2.498925,0.324623],[1,0.445574,-1.757963,-1.271263],[1,1.047105,2.330342,-0.590486],[8,-1.357928,1.712124,-0.405552],[6,-2.029605,-1.028385,-0.599693],[1,-1.867091,-1.139544,-1.683363],[1,-2.374340,-1.995393,-0.198422],[1,-2.812428,-0.273801,-0.447448],[6,-0.878179,-0.045109,1.436835],[1,-1.856731,0.278036,1.795293],[1,-0.053241,-0.059866,2.152181]];
+    const INT2 = [[6,-1.220933,-1.467598,-0.514742],[6,0.094040,-1.830831,0.219233],[6,1.091466,-0.714040,0.320617],[6,-2.004730,-0.308129,0.123335],[6,0.721124,0.510998,1.112507],[6,-1.476927,1.100605,-0.191600],[6,-0.011102,1.406874,0.108910],[1,-1.001485,-1.228284,-1.570544],[1,-0.180543,-2.168517,1.239192],[1,0.073521,0.253690,1.967192],[1,-2.054304,-0.461834,1.216399],[1,-2.062207,1.844236,0.381369],[1,-1.861322,-2.366114,-0.525096],[1,0.554461,-2.695595,-0.285941],[1,-3.049041,-0.349762,-0.227881],[1,1.608912,1.056278,1.466282],[1,-1.632997,1.353432,-1.253130],[6,2.313888,-0.646437,-0.541066],[1,3.231720,-0.553989,0.071286],[1,2.418482,-1.539159,-1.176027],[1,2.298544,0.246321,-1.196153],[8,0.576912,2.287582,-0.491264]];
+    const TS2 = [[28,0.737779,0.887999,-0.046661],[7,0.824635,-0.428551,1.507504],[7,1.608487,-1.522321,1.335120],[6,1.571463,-2.305180,2.445977],[6,0.727337,-1.681242,3.360486],[6,0.284900,-0.497432,2.734471],[7,0.939378,-0.521258,-1.506914],[7,1.705294,-1.600403,-1.208645],[6,1.751721,-2.449848,-2.268931],[6,0.981416,-1.885069,-3.281953],[6,0.495298,-0.666171,-2.765056],[7,2.812972,0.927252,0.030622],[7,3.410515,-0.293272,0.090949],[6,4.761709,-0.155395,0.139409],[6,5.036412,1.208974,0.108626],[6,3.784299,1.851710,0.040439],[5,2.540946,-1.582715,0.097914],[8,0.379019,2.697292,0.980495],[6,0.284582,3.288244,-0.137772],[8,0.459085,2.630551,-1.208475],[6,-1.302447,0.629590,-0.112571],[1,0.474491,-2.030602,4.358959],[1,0.805879,-2.295383,-4.273840],[1,6.016516,1.679777,0.132590],[1,3.240151,-2.561854,0.154234],[1,-1.421744,-0.455183,-0.090455],[1,-1.605951,1.165027,0.787303],[1,-1.544313,1.121019,-1.055805],[6,0.000092,4.770831,-0.192629],[1,-0.599820,5.079073,0.674051],[1,0.956454,5.317396,-0.157488],[1,-0.507569,5.031058,-1.130937],[6,-0.353626,0.359910,-3.450639],[1,-0.191395,1.353407,-3.011245],[1,-0.102884,0.398025,-4.521294],[1,-1.425787,0.111948,-3.374798],[6,3.507003,3.321409,-0.014566],[1,4.449945,3.884949,0.005981],[1,2.961356,3.580347,-0.934395],[1,2.890867,3.633265,0.842142],[6,-0.612866,0.565220,3.289351],[1,-0.455354,0.660023,4.373934],[1,-0.408981,1.533679,2.813092],[1,-1.676389,0.314977,3.136412],[6,2.528444,-3.729546,-2.268549],[1,2.235948,-4.384352,-1.432916],[1,2.347211,-4.270010,-3.207806],[1,3.612043,-3.549771,-2.182159],[6,2.342615,-3.580867,2.583228],[1,2.089340,-4.062719,3.537573],[1,2.112357,-4.286584,1.769827],[1,3.430153,-3.404666,2.568195],[6,5.711742,-1.310311,0.211684],[1,5.546372,-1.921467,1.113195],[1,5.614747,-1.976287,-0.660475],[1,6.743749,-0.934384,0.239867],[6,-5.488976,-0.659305,-1.900990],[6,-4.072120,-0.128557,-1.570614],[6,-3.920076,0.445068,-0.186189],[6,-5.945601,-1.837355,-1.023435],[6,-4.120427,-0.494178,0.978724],[6,-6.492654,-1.456111,0.359554],[6,-5.625031,-0.586888,1.266415],[1,-6.225347,0.161765,-1.836609],[1,-3.364252,-0.967421,-1.699153],[1,-3.708768,-1.490048,0.746551],[1,-5.112087,-2.554991,-0.920160],[1,-6.702339,-2.374853,0.938339],[1,-5.481736,-0.983774,-2.955125],[1,-3.799813,0.636931,-2.315657],[1,-6.744405,-2.385451,-1.549492],[1,-3.649556,-0.104342,1.892463],[1,-7.460799,-0.935857,0.272576],[6,-4.247231,1.895050,0.029595],[1,-3.919070,2.245392,1.019937],[1,-3.781757,2.527418,-0.742682],[1,-5.341080,2.072281,-0.020453],[8,-6.125074,0.055461,2.168956]];
+    const PROD = [[6,1.690769,1.418649,-0.340837],[6,0.508716,1.864590,0.536446],[6,-0.877679,1.460929,0.011983],[6,2.154399,-0.024247,-0.114753],[6,-1.241438,-0.043083,-0.036288],[6,-0.218488,-0.855732,-0.890853],[1,1.431796,1.575365,-1.403374],[1,0.655628,1.500445,1.569261],[1,-0.988175,1.870442,-1.009611],[1,2.642264,-0.134632,0.867769],[1,2.553277,2.077040,-0.145375],[1,0.521185,2.965247,0.605325],[1,-1.644678,1.967181,0.624737],[1,2.928213,-0.291051,-0.858351],[1,-0.650924,-1.840820,-1.121876],[1,-0.047062,-0.319107,-1.840715],[6,1.104147,-1.129560,-0.193519],[8,1.332233,-2.219215,0.298571],[6,-1.344986,-0.631646,1.382975],[1,-2.148356,-0.128927,1.946014],[1,-1.571929,-1.708755,1.345797],[1,-0.410417,-0.517311,1.953553],[6,-2.614001,-0.169703,-0.725416],[1,-3.375586,0.419074,-0.188010],[1,-2.572752,0.197547,-1.764131],[1,-2.948990,-1.219205,-0.748022]];
+    const NI4 = [[7,-1.999291,0.949427,-0.802269],[7,-2.761763,-0.113339,-0.437197],[6,-4.079246,0.146697,-0.653661],[6,-4.159229,1.431186,-1.178892],[6,-2.831936,1.902045,-1.252555],[7,-0.126656,-1.121500,-1.333757],[7,-1.054688,-1.918734,-0.733447],[6,-1.106188,-3.134430,-1.331201],[6,-0.185162,-3.117724,-2.368421],[6,0.402894,-1.841855,-2.354884],[7,-0.640515,0.206423,1.538379],[7,-1.457388,-0.884822,1.563278],[6,-1.929625,-1.110098,2.821125],[6,-1.405668,-0.117935,3.632607],[6,-0.624543,0.703413,2.791020],[5,-2.102651,-1.339553,0.244432],[6,0.409146,1.408298,-2.265682],[1,-5.061391,1.965816,-1.467533],[1,0.035258,-3.922937,-3.065072],[1,-1.567206,0.011509,4.700278],[1,-2.933090,-2.180284,0.466432],[1,-0.212481,0.785040,-2.916670],[1,0.037392,2.432339,-2.223983],[1,1.470470,1.404529,-2.519639],[6,1.455386,-1.439476,-3.346301],[1,1.508852,-0.362174,-3.517248],[1,2.452820,-1.789463,-3.034491],[1,1.230529,-1.929291,-4.305333],[6,0.048441,1.967239,3.235956],[1,-0.662269,2.550378,3.842877],[1,0.924241,1.760532,3.872807],[1,0.356232,2.569317,2.378601],[6,-2.390465,3.246015,-1.744721],[1,-3.230730,3.953030,-1.691434],[1,-1.565141,3.632754,-1.134859],[1,-2.055598,3.207710,-2.794331],[6,-2.029024,-4.236498,-0.914157],[1,-3.082267,-3.986897,-1.117334],[1,-1.779821,-5.148051,-1.474664],[1,-1.941858,-4.456171,0.160278],[6,-5.180967,-0.819492,-0.346797],[1,-6.142997,-0.385208,-0.651854],[1,-5.051392,-1.773204,-0.882245],[1,-5.237947,-1.049380,0.729047],[6,-2.848807,-2.237127,3.176037],[1,-3.855521,-2.099813,2.749525],[1,-2.465368,-3.203559,2.814566],[1,-2.949282,-2.295834,4.268582],[28,0.127072,0.696641,-0.469561],[6,2.171581,0.177231,0.119130],[8,0.233548,2.461713,0.166757],[6,1.029798,3.456820,-0.138099],[8,2.012439,3.423946,-0.868210],[6,0.637209,4.749430,0.576560],[1,1.227854,4.827827,1.504155],[1,0.898329,5.605973,-0.059863],[1,-0.427373,4.772092,0.845131],[6,3.144903,0.473154,-1.014569],[1,2.832399,-0.055032,-1.921993],[1,3.104066,1.552352,-1.219942],[6,2.051440,-1.310889,0.486843],[1,1.124742,-1.506578,1.040232],[1,2.067420,-1.935604,-0.418214],[6,2.501365,0.997368,1.351129],[1,2.499909,2.074011,1.154658],[1,1.854302,0.749463,2.195477],[1,3.531326,0.739510,1.665133],[6,3.178827,-1.784502,1.414859],[6,4.619072,0.076936,-0.756604],[1,5.182792,0.413602,-1.642801],[1,5.031853,0.647543,0.093493],[6,4.592002,-1.949292,0.857577],[1,5.268438,-1.486084,1.596475],[1,4.805844,-3.032009,0.911109],[6,4.885808,-1.422005,-0.549734],[1,4.317684,-2.003861,-1.297865],[1,5.948637,-1.626251,-0.761954],[8,2.954716,-2.053790,2.577918]];
+    const NIOAC = [[28,-1.118464,-0.000054,-0.291509],[7,0.168260,-1.436659,-0.923184],[7,1.468689,-1.260954,-0.573510],[6,2.215940,-2.302513,-1.023570],[6,1.354004,-3.172920,-1.688366],[6,0.073357,-2.590646,-1.600722],[7,0.168181,1.436521,-0.923353],[7,1.468620,1.260947,-0.573661],[6,2.215799,2.302506,-1.023833],[6,1.353806,3.172762,-1.688757],[6,0.073197,2.590423,-1.601026],[7,-0.291980,0.000069,1.537464],[7,1.064637,0.000112,1.579962],[6,1.486742,0.000180,2.871381],[6,0.349341,0.000178,3.678399],[6,-0.749161,0.000110,2.796676],[5,1.865378,0.000056,0.244602],[8,-2.903283,-1.096046,-0.158429],[6,-3.545534,0.000043,-0.127270],[8,-2.903237,1.096101,-0.158046],[1,1.619950,-4.110491,-2.171031],[1,1.619688,4.110290,-2.171541],[1,0.321029,0.000223,4.765501],[1,3.048971,0.000103,0.467847],[6,-5.048904,-0.000024,-0.009486],[1,-5.471687,-0.903215,-0.468849],[1,-5.316247,-0.002874,1.059983],[1,-5.471544,0.905511,-0.464293],[6,-1.228223,3.077178,-2.159462],[1,-2.070234,2.704923,-1.559615],[1,-1.252822,4.176710,-2.172896],[1,-1.364279,2.731196,-3.198747],[6,-2.215040,0.000054,3.101313],[1,-2.381914,0.000352,4.187016],[1,-2.701636,0.888240,2.669047],[1,-2.701459,-0.888495,2.669582],[6,-1.228023,-3.077557,-2.159116],[1,-1.252822,-4.177097,-2.171789],[1,-2.070099,-2.704743,-1.559712],[1,-1.363768,-2.732285,-3.198677],[6,3.691033,2.417591,-0.797653],[1,4.238554,1.569498,-1.238423],[1,4.063420,3.342083,-1.259651],[1,3.937927,2.447490,0.275477],[6,3.691185,-2.417462,-0.797391],[1,4.063637,-3.341972,-1.259300],[1,4.238637,-1.569372,-1.238250],[1,3.938089,-2.447236,0.275740],[6,2.930222,0.000246,3.267707],[1,3.458463,-0.887689,2.885713],[1,3.458401,0.888189,2.885646],[1,3.010731,0.000290,4.363313]];
+    const NIME = [[28,-1.050909,0.001134,-0.416533],[7,0.240492,-1.498155,-0.844927],[7,1.548852,-1.268435,-0.570758],[6,2.296037,-2.348010,-0.921554],[6,1.423399,-3.300061,-1.441548],[6,0.136177,-2.728990,-1.370620],[7,0.239692,1.502647,-0.837178],[7,1.548093,1.272973,-0.563470],[6,2.294424,2.354700,-0.909317],[6,1.421099,3.308139,-1.425683],[6,0.134409,2.735528,-1.357890],[7,-0.267170,-0.004189,1.483006],[7,1.091772,-0.003891,1.545564],[6,1.504390,-0.007849,2.839577],[6,0.361749,-0.010816,3.634618],[6,-0.728801,-0.008409,2.743339],[5,1.927610,0.000139,0.234645],[8,-2.787465,-1.093291,0.014282],[6,-3.416859,0.000238,0.146436],[8,-2.787403,1.094589,0.022983],[6,-1.610534,0.005622,-2.287459],[1,1.682754,-4.287831,-1.815444],[1,1.679685,4.297738,-1.795244],[1,0.320269,-0.014291,4.721311],[1,3.105611,-0.000232,0.483898],[1,-0.705915,0.017756,-2.906514],[1,-2.201857,-0.905694,-2.425869],[1,-2.219331,0.906993,-2.415592],[6,-4.888730,-0.001338,0.480515],[1,-5.371704,-0.901317,0.077596],[1,-5.005140,-0.010924,1.576258],[1,-5.370364,0.906071,0.093061],[6,-1.172401,3.344836,-1.762454],[1,-1.998273,2.919548,-1.176709],[1,-1.142102,4.432818,-1.602799],[1,-1.379195,3.175012,-2.832613],[6,-2.185707,-0.010207,3.084094],[1,-2.315877,-0.014399,4.174942],[1,-2.683105,0.881079,2.673482],[1,-2.682401,-0.898755,2.666743],[6,-1.170222,-3.338572,-1.776202],[1,-1.139621,-4.426593,-1.616732],[1,-1.996625,-2.913877,-1.190795],[1,-1.376365,-3.168840,-2.846515],[6,3.777419,2.427828,-0.720071],[1,4.294485,1.598657,-1.227758],[1,4.154663,3.372504,-1.135035],[1,4.055942,2.387477,0.345172],[6,3.779186,-2.420605,-0.733308],[1,4.157189,-3.362808,-1.153178],[1,4.295194,-1.588372,-1.237036],[1,4.058142,-2.385338,0.332004],[6,2.943832,-0.008601,3.250895],[1,3.477221,-0.895245,2.873084],[1,3.476582,0.880722,2.878521],[1,3.011196,-0.011938,4.347455]];
+    const INT1_ON_TS1 = [[6,1.611283,-1.069141,-0.495380],[6,2.085029,0.385219,-0.429234],[6,0.903489,1.358847,-0.578440],[6,-0.217283,1.062538,0.410917],[6,-0.702163,-0.415496,0.489023],[6,0.542534,-1.349163,0.566610],[1,1.204495,2.406428,-0.432548],[1,2.578993,0.564584,0.542260],[1,2.838324,0.590046,-1.207389],[1,1.216118,-1.286184,-1.503582],[1,2.463044,-1.753076,-0.345373],[1,0.997327,-1.228647,1.566359],[1,0.196571,-2.394882,0.506207],[1,0.488131,1.271465,-1.599006],[8,-0.710623,1.935263,1.095713],[6,-1.534287,-0.706627,-0.784548],[1,-0.948324,-0.586720,-1.707981],[1,-1.908323,-1.742327,-0.750489],[1,-2.401513,-0.030169,-0.840643],[6,-1.559988,-0.605253,1.702979],[1,-2.632287,-0.394895,1.665000],[1,-1.095335,-0.704547,2.688610]];
+    const INT2_CONF2 = [[6,-1.220933,-1.467598,-0.514742],[6,0.094040,-1.830831,0.219233],[6,1.091466,-0.714040,0.320617],[6,-2.004730,-0.308129,0.123335],[6,0.721124,0.510998,1.112507],[6,-1.476927,1.100605,-0.191600],[6,-0.011102,1.406874,0.108910],[1,-1.001485,-1.228284,-1.570544],[1,-0.180543,-2.168517,1.239192],[1,0.073521,0.253690,1.967192],[1,-2.054304,-0.461834,1.216399],[1,-2.062207,1.844236,0.381369],[1,-1.861322,-2.366114,-0.525096],[1,0.554461,-2.695595,-0.285941],[1,-3.049041,-0.349762,-0.227881],[1,1.608912,1.056278,1.466282],[1,-1.632997,1.353432,-1.253130],[6,2.313888,-0.646437,-0.541066],[1,3.006604,-1.481655,-0.320854],[1,2.063988,-0.686669,-1.612046],[1,2.890865,0.279956,-0.353222],[8,0.576912,2.287582,-0.491264]];
 
-    // Displacement vectors of the imaginary mode (atoms 4 and 5 move towards each other)
-    const TS_MODE = [
-        [0.02, 0.01, 0.00], [0.03, -0.02, 0.01], [-0.05, 0.04, 0.02], [-0.45, -0.30, 0.05], [0.52, 0.35, -0.06]
-    ];
-    const OTHER_MODE = [
-        [0.10, 0.00, 0.05], [0.00, 0.12, 0.00], [-0.08, 0.00, 0.10], [0.00, -0.14, 0.00], [0.07, 0.02, -0.09]
-    ];
+    const dist = (a, b) => Math.hypot(a[1] - b[1], a[2] - b[2], a[3] - b[3]);
+    const bonded = (a, b) => dist(a, b) < (a[0] === 1 || b[0] === 1 ? 1.25 : a[0] === 28 || b[0] === 28 ? 2.3 : 1.75);
 
-    function vecRow(idx, a, b, c) {
-        const cell = v => v.toFixed(2).padStart(7);
-        return `${String(idx).padStart(6)}${String(6).padStart(4)}   ${cell(a[0])}${cell(a[1])}${cell(a[2])}     ` +
-            `${cell(b[0])}${cell(b[1])}${cell(b[2])}     ${cell(c[0])}${cell(c[1])}${cell(c[2])}`;
+    function coordRows(atoms) {
+        return atoms.map((c, i) => `${String(i + 1).padStart(7)}${String(c[0]).padStart(11)}${'0'.padStart(11)}` +
+            `${c[1].toFixed(6).padStart(16)}${c[2].toFixed(6).padStart(12)}${c[3].toFixed(6).padStart(12)}`).join('\n');
     }
 
+    /** Imaginary mode of a TS: the two atoms of the forming bond move towards each other, their H atoms follow. */
+    function tsMode(atoms, pair) {
+        const [i, j] = pair, a = atoms[i], b = atoms[j];
+        const u = [1, 2, 3].map(k => (b[k] - a[k]) / dist(a, b));
+        const wa = MASS[b[0]] / (MASS[a[0]] + MASS[b[0]]), wb = 1 - wa;
+        const v = atoms.map(() => [0, 0, 0]);
+        const put = (k, s) => { v[k] = u.map(x => x * s); };
+        put(i, 0.7 * wa); put(j, -0.7 * wb);
+        atoms.forEach((h, k) => {
+            if (h[0] !== 1) return;
+            if (bonded(h, a)) put(k, 0.5 * wa); else if (bonded(h, b)) put(k, -0.5 * wb);
+        });
+        return v;
+    }
+
+    /** Small smooth made-up displacements for the low real modes. */
+    function softMode(atoms, seed) {
+        return atoms.map((c, i) => [0, 1, 2].map(k => 0.08 * Math.sin(seed * 1.7 + i * 0.9 + k * 2.1) * (c[0] === 1 ? 1.4 : 1)));
+    }
+
+    function modeTable(atoms, m1, m2, m3) {
+        const cell = v => v.toFixed(2).padStart(7);
+        return atoms.map((c, i) => `${String(i + 1).padStart(6)}${String(c[0]).padStart(4)}   ${cell(m1[i][0])}${cell(m1[i][1])}${cell(m1[i][2])}     ` +
+            `${cell(m2[i][0])}${cell(m2[i][1])}${cell(m2[i][2])}     ${cell(m3[i][0])}${cell(m3[i][1])}${cell(m3[i][2])}`).join('\n');
+    }
+
+    function charges(atoms) {
+        const q = atoms.map((a, i) => {
+            let v = QQ[a[0]] || 0;
+            // carbon bonded to O or N carries a positive charge
+            if (a[0] === 6 && atoms.some((b, j) => j !== i && (b[0] === 8 || b[0] === 7) && bonded(a, b))) v = 0.34;
+            return v;
+        });
+        const shift = q.reduce((t, v) => t + v, 0) / q.length;
+        return q.map(v => v - shift);
+    }
+
+    function header(spec, route) {
+        const open = spec.mult > 1;
+        return ` Entering Gaussian System, Link 0=g16
+ %chk=${spec.name}.chk
+ ----------------------------------------------------------------------
+ # ${open ? 'U' : ''}${route}
+ ----------------------------------------------------------------------
+ Charge =  0 Multiplicity = ${spec.mult}
+`;
+    }
+
+    const s2line = spec => {
+        if (spec.mult === 1) return '';
+        const S = (spec.mult - 1) / 2, ideal = S * (S + 1), v = ideal + (spec.mult === 2 ? 0.0036 : 0.0051);
+        return ` <Sx>= 0.0000 <Sy>= 0.0000 <Sz>= ${S.toFixed(4)} <S**2>= ${v.toFixed(4)} S= ${(S + 0.002).toFixed(4)}\n`;
+    };
+
     function makeLog(spec) {
-        const sumZpe = spec.scf + spec.zpe;
-        const sumE = spec.scf + spec.tE;
-        const sumH = spec.scf + spec.tH;
-        const sumG = spec.scf + spec.tG;
-        const first = spec.imag ? -spec.imag : 120.45;
-        const modeA = spec.imag ? TS_MODE : OTHER_MODE;
-
-        const base = spec.coords || BASE_COORDS.slice(0, spec.n || 5);
-        const coords = base.map((c, i) => {
-            const dx = (spec.shift || 0) * (i % 2 ? 1 : -1);
-            return `${String(i + 1).padStart(7)}${String(c[0]).padStart(11)}${'0'.padStart(11)}` +
-                `${(c[1] + dx).toFixed(6).padStart(16)}${(c[2] - dx / 2).toFixed(6).padStart(12)}${(c[3] + dx / 3).toFixed(6).padStart(12)}`;
-        }).join('\n');
-
-        const modeRows = modeA.slice(0, base.length).map((v, i) => vecRow(i + 1, v, OTHER_MODE[(i + 1) % 5], OTHER_MODE[(i + 2) % 5])).join('\n');
-
-        const n = base.length;
-        const optSteps = [0.0123, 0.0031, 0.00021].map((fmax, k) => ` SCF Done:  E(RB3LYP) =  ${(spec.scf + [0.0042, 0.0007, 0.0000][k]).toFixed(9)}     A.U. after   11 cycles
-         Item               Value     Threshold  Converged?
+        const atoms = spec.atoms, open = spec.mult > 1, fn = open ? 'UB3LYP' : 'RB3LYP';
+        const sumZpe = spec.scf + spec.zpe, sumE = spec.scf + spec.tE, sumH = spec.scf + spec.tH, sumG = spec.scf + spec.tG;
+        const first = spec.imag ? -spec.imag : 24.6 + atoms.length * 0.3;
+        const m1 = spec.ts ? tsMode(atoms, spec.ts) : softMode(atoms, 1);
+        const optSteps = [0.0123, 0.0031, 0.00021].map((fmax, k) => ` SCF Done:  E(${fn}) =  ${(spec.scf + [0.0042, 0.0007, 0.0000][k]).toFixed(9)}     A.U. after   11 cycles
+${s2line(spec)}         Item               Value     Threshold  Converged?
  Maximum Force            ${fmax.toFixed(6)}     0.000450     ${fmax < 0.00045 ? 'YES' : 'NO '}
  RMS     Force            ${(fmax / 3).toFixed(6)}     0.000300     ${fmax / 3 < 0.0003 ? 'YES' : 'NO '}
  Maximum Displacement     ${(fmax * 4).toFixed(6)}     0.001800     ${fmax * 4 < 0.0018 ? 'YES' : 'NO '}
  RMS     Displacement     ${(fmax * 1.3).toFixed(6)}     0.001200     ${fmax * 1.3 < 0.0012 ? 'YES' : 'NO '}`).join('\n');
-        const charges = base.map((c, i) => `${String(i + 1).padStart(6)}  C   ${(((i % 2) ? 0.08 : -0.11) + (spec.shift || 0) * 0.1 * (i - 2)).toFixed(6).padStart(10)}`).join('\n');
-        const homo = -0.2312 + (spec.shift || 0) * 0.05, lumo = -0.0245 - (spec.shift || 0) * 0.04;
-        void n;
-        return ` Entering Gaussian System, Link 0=g16
- %chk=${spec.name}.chk
- ----------------------------------------------------------------------
- # B3LYP/6-31G(d) ${spec.imag ? 'Opt=(TS,NoEigenTest,CalcFreq) Freq' : 'Opt Freq'}
- ----------------------------------------------------------------------
- Charge =  0 Multiplicity = 1
-
+        const q = charges(atoms);
+        const chg = atoms.map((c, i) => `${String(i + 1).padStart(6)}  ${SYM[c[0]].padEnd(2)}  ${q[i].toFixed(6).padStart(10)}`).join('\n');
+        const homo = spec.homo, lumo = spec.lumo;
+        const mass = atoms.reduce((t, a) => t + MASS[a[0]], 0);
+        return header(spec, `B3LYP/6-31G(d) ${spec.imag ? 'Opt=(TS,NoEigenTest,CalcFC) Freq' : 'Opt Freq'}`) + `
 ${optSteps}
  Optimization completed.
     -- Stationary point found.
 
- SCF Done:  E(RB3LYP) =  ${spec.scf.toFixed(9)}     A.U. after   11 cycles
-
+ SCF Done:  E(${fn}) =  ${spec.scf.toFixed(9)}     A.U. after   11 cycles
+${s2line(spec)}
  Alpha  occ. eigenvalues --  -10.18745 -10.18712  -0.79811  -0.61234${homo.toFixed(5).padStart(10)}
  Alpha virt. eigenvalues --${lumo.toFixed(5).padStart(10)}   0.04512   0.11873   0.15632   0.19821
  Mulliken charges:
                1
-${charges}
+${chg}
  Sum of Mulliken charges =   0.00000
 
  Harmonic frequencies (cm**-1), IR intensities (KM/Mole), Raman scattering
@@ -84,20 +130,19 @@ ${charges}
  and normal coordinates:
                       1                      2                      3
                       A                      A                      A
- Frequencies --   ${first.toFixed(4).padStart(9)}   ${(spec.low || 185.3).toFixed(4).padStart(20)}               290.1000
+ Frequencies --   ${first.toFixed(4).padStart(9)}   ${(spec.low || 41.3 + atoms.length * 0.4).toFixed(4).padStart(20)}   ${(68.2 + atoms.length * 0.5).toFixed(4).padStart(20)}
  Red. masses --      5.1000                 3.2000                 2.9000
  Frc consts  --      0.7000                 0.0700                 0.1400
  IR Inten    --     50.0000                 5.0000                 1.0000
   Atom  AN      X      Y      Z        X      Y      Z        X      Y      Z
-${modeRows}
+${modeTable(atoms, m1, softMode(atoms, 2), softMode(atoms, 3))}
 
  -------------------
  - Thermochemistry -
  -------------------
  Temperature   298.150 Kelvin.  Pressure   1.00000 Atm.
- Molecular mass:    ${(12 * base.length).toFixed(5)} amu.
+ Molecular mass:   ${mass.toFixed(5).padStart(10)} amu.
  Rotational symmetry number  1.
- Rotational temperatures (Kelvin)      0.25000     0.08000     0.07000
  Zero-point vibrational energy     ${(spec.zpe * 2625499.64).toFixed(1)} (Joules/Mol)
  Zero-point correction=                 ${f6(spec.zpe)} (Hartree/Particle)
  Thermal correction to Energy=          ${f6(spec.tE)}
@@ -113,7 +158,7 @@ ${modeRows}
  Center     Atomic      Atomic             Coordinates (Angstroms)
  Number     Number       Type             X           Y           Z
  ---------------------------------------------------------------------
-${coords}
+${coordRows(atoms)}
  ---------------------------------------------------------------------
  Normal termination of Gaussian 16 at Mon Jan  1 00:00:00 2026.
 `;
@@ -121,66 +166,64 @@ ${coords}
 
     /** Single-point log (higher level of theory): energy + geometry, no thermochemistry. */
     function makeSpLog(spec) {
-        const base = spec.coords || BASE_COORDS.slice(0, spec.n || 5);
-        const coords = base.map((c, i) => {
-            const dx = (spec.shift || 0) * (i % 2 ? 1 : -1);
-            return `${String(i + 1).padStart(7)}${String(c[0]).padStart(11)}${'0'.padStart(11)}` +
-                `${(c[1] + dx).toFixed(6).padStart(16)}${(c[2] - dx / 2).toFixed(6).padStart(12)}${(c[3] + dx / 3).toFixed(6).padStart(12)}`;
-        }).join('\n');
-        return ` Entering Gaussian System, Link 0=g16
- ----------------------------------------------------------------------
- # M06/def2TZVP geom=check guess=read
- ----------------------------------------------------------------------
- Charge =  0 Multiplicity = 1
-
+        return header(spec, 'M06/def2TZVP geom=check guess=read') + `
  Standard orientation:
  ---------------------------------------------------------------------
  Center     Atomic      Atomic             Coordinates (Angstroms)
  Number     Number       Type             X           Y           Z
  ---------------------------------------------------------------------
-${coords}
+${coordRows(spec.atoms)}
  ---------------------------------------------------------------------
 
- SCF Done:  E(RM06) =  ${spec.sp.toFixed(9)}     A.U. after   10 cycles
- Normal termination of Gaussian 16 at Mon Jan  1 00:00:00 2026.
+ SCF Done:  E(${spec.mult > 1 ? 'UM06' : 'RM06'}) =  ${spec.sp.toFixed(9)}     A.U. after   10 cycles
+${s2line(spec)} Normal termination of Gaussian 16 at Mon Jan  1 00:00:00 2026.
 `;
     }
 
-    // `scf`/thermal values belong to the frequency job; `sp` is the single-point HF/SCF energy.
+    // Frequency-job values from the SI (Hartree). The SI gives one electronic energy per structure, so the
+    // single-point logs repeat it: the demo still shows freq + sp pairing, and the SI text matches the paper.
     const SPECS = [
-        { name: 'Int-I',   scf: -387.598184, sp: -387.801250, zpe: 0.190989, tE: 0.200771, tH: 0.201715, tG: 0.156195, shift: 0 },
-        { name: 'TS-1',    scf: -387.562100, sp: -387.769420, zpe: 0.188500, tE: 0.199100, tH: 0.200044, tG: 0.152100, imag: 482.15, shift: 0.06 },
-        { name: 'Int-II',  scf: -387.589000, sp: -387.793800, zpe: 0.190200, tE: 0.200300, tH: 0.201244, tG: 0.155000, shift: 0.12, low: 28.4 },
-        { name: 'Int-II_conf2', scf: -387.588100, sp: -387.792900, zpe: 0.190150, tE: 0.200250, tH: 0.201194, tG: 0.154600, shift: 0.125, low: 41.7 },
-        { name: 'TS-2',    scf: -387.571500, sp: -387.779100, zpe: 0.188900, tE: 0.199400, tH: 0.200344, tG: 0.153400, imag: 395.80, shift: 0.18 },
-        // Product lost two carbons (C3 instead of C5): the profile adds "Reagent B" (C2) to balance atoms and electrons.
-        { name: 'Product', scf: -311.650000, sp: -311.784000, zpe: 0.110000, tE: 0.118000, tH: 0.118944, tG: 0.080500, shift: 0.24, n: 3 },
-        { name: 'Reagent-B', scf: -75.920000, sp: -75.990000, zpe: 0.045000, tE: 0.048000, tH: 0.048944, tG: 0.020500, shift: 0,
-          coords: [[6, 0.0, 0.0, 0.0], [6, 1.34, 0.0, 0.0]] }
+        { name: 'Int-I', atoms: INT1, mult: 2, scf: -387.598184, zpe: 0.190989, tE: 0.200771, tH: 0.201715, tG: 0.156195 },
+        { name: 'TS-1', atoms: TS1, mult: 2, scf: -387.5897538, zpe: 0.191589, tE: 0.200205, tH: 0.201149, tG: 0.158420, imag: 512.37, ts: [19, 3] },
+        { name: 'Int-II', atoms: INT2, mult: 2, scf: -387.6106695, zpe: 0.192544, tE: 0.202103, tH: 0.203048, tG: 0.157023, low: 28.4 },
+        // made-up second conformer (methyl turned 60 deg, 0.6 kcal/mol higher) to show Analysis > Conformers
+        { name: 'Int-II_conf2', atoms: INT2_CONF2, mult: 2, scf: -387.6097135, zpe: 0.192480, tE: 0.202060, tH: 0.203004, tG: 0.157210, low: 35.2 },
+        { name: 'TS-2', atoms: TS2, mult: 1, scf: -3101.7762256, zpe: 0.648480, tE: 0.690707, tH: 0.691651, tG: 0.570760, imag: 246.81, ts: [0, 18] },
+        { name: 'NiIV-Int', atoms: NI4, mult: 1, scf: -3101.7363625, zpe: 0.653695, tE: 0.694364, tH: 0.695308, tG: 0.583246 },
+        { name: 'Product-3p', atoms: PROD, mult: 1, scf: -427.553346, zpe: 0.234209, tE: 0.244717, tH: 0.245661, tG: 0.198976 },
+        // balancing species: the Ni complex that brings the methyl in and the one left after reductive elimination
+        { name: 'Ni(OAc)(Tp*)(Me)', atoms: NIME, mult: 2, scf: -2714.1662397, zpe: 0.455814, tE: 0.486837, tH: 0.487781, tG: 0.395169, balance: true },
+        { name: 'Ni(OAc)(Tp*)', atoms: NIOAC, mult: 3, scf: -2674.3187841, zpe: 0.417955, tE: 0.447610, tH: 0.448554, tG: 0.356282, balance: true }
     ];
+    SPECS.forEach((s, i) => {
+        s.sp = s.scf;
+        s.homo = s.mult > 1 ? -0.1985 - 0.002 * i : -0.2312 + 0.004 * i;
+        s.lumo = -0.0245 - 0.003 * i;
+    });
 
-    /** IRC through TS-1: summary table plus one converged geometry per point. */
+    /** IRC through TS-1: summary table plus one converged geometry per point (towards Int-I and on to the new C-C bond). */
     function makeIrcLog() {
-        const spec = SPECS[1], base = BASE_COORDS;
+        const spec = SPECS[1], ts = TS1, r = INT1_ON_TS1;
         const pts = [];
         for (let k = -6; k <= 6; k++) pts.push({ x: k * 0.3, e: -0.0185 * (1 - Math.exp(-((k * 0.3) ** 2) / 0.9)) + (k > 0 ? -0.004 * k / 6 : 0) });
-        const geom = sh => base.map((c, i) => `${String(i + 1).padStart(7)}${String(c[0]).padStart(11)}${'0'.padStart(11)}${(c[1] + sh * (i % 2 ? 1 : -1)).toFixed(6).padStart(16)}${(c[2] - sh / 2).toFixed(6).padStart(12)}${(c[3] + sh / 3).toFixed(6).padStart(12)}`).join('\n');
-        const block = (sh, e) => ` Input orientation:
+        // s < 0: towards Int-I; s > 0: beyond the TS along the same path (C19-C3 bond closes)
+        const geom = s => ts.map((c, i) => { const t = s < 0 ? -s : -0.5 * s; return [c[0], c[1] + t * (r[i][1] - c[1]), c[2] + t * (r[i][2] - c[2]), c[3] + t * (r[i][3] - c[3])]; });
+        const block = (s, e) => ` Input orientation:
  ---------------------------------------------------------------------
  Center     Atomic      Atomic             Coordinates (Angstroms)
  Number     Number       Type             X           Y           Z
  ---------------------------------------------------------------------
-${geom(sh)}
+${coordRows(geom(s))}
  ---------------------------------------------------------------------
- SCF Done:  E(RB3LYP) =  ${e.toFixed(9)}     A.U. after    9 cycles`;
+ SCF Done:  E(UB3LYP) =  ${e.toFixed(9)}     A.U. after    9 cycles`;
         const order = [6].concat([7, 8, 9, 10, 11, 12], [5, 4, 3, 2, 1, 0]);
-        const body = order.map(k => block(0.06 + pts[k].x * 0.05, spec.scf + pts[k].e)).join('\n');
+        const body = order.map(k => block(pts[k].x / 1.8, spec.scf + pts[k].e)).join('\n');
         const summary = pts.map((p, k) => `${String(k + 1).padStart(4)}${p.e.toFixed(5).padStart(24)}${p.x.toFixed(5).padStart(11)}`).join('\n');
         return ` Entering Gaussian System, Link 0=g16
  ----------------------------------------------------------------------
- # B3LYP/6-31G(d) IRC=(CalcFC,MaxPoints=6,StepSize=30)
+ # UB3LYP/6-31G(d) IRC=(CalcFC,MaxPoints=6,StepSize=30)
  ----------------------------------------------------------------------
- Charge =  0 Multiplicity = 1
+ Charge =  0 Multiplicity = 2
 ${body}
  Energies reported relative to the TS energy of    ${spec.scf.toFixed(6)}
  Summary of reaction path following
@@ -192,14 +235,18 @@ ${summary}
 `;
     }
 
-    /** GIAO NMR of the product (C shieldings) at the frequency geometry. */
+    /** GIAO NMR of the product 3p at the SI geometry (illustrative shieldings from each atom's neighbours). */
     function makeNmrLog() {
-        const spec = SPECS[5], base = BASE_COORDS.slice(0, 3);
-        const coords = base.map((c, i) => {
-            const dx = spec.shift * (i % 2 ? 1 : -1);
-            return `${String(i + 1).padStart(7)}${String(c[0]).padStart(11)}${'0'.padStart(11)}${(c[1] + dx).toFixed(6).padStart(16)}${(c[2] - dx / 2).toFixed(6).padStart(12)}${(c[3] + dx / 3).toFixed(6).padStart(12)}`;
-        }).join('\n');
-        const iso = [52.31, 61.85, 160.42];
+        const atoms = PROD;
+        const iso = atoms.map((a, i) => {
+            const nb = atoms.filter((b, j) => j !== i && bonded(a, b));
+            if (a[0] === 8) return -352.18;
+            if (a[0] === 1) { const c = nb[0], cn = atoms.filter(b => b !== c && bonded(b, c)); return cn.some(b => b[0] === 6 && atoms.some(o => o[0] === 8 && bonded(o, b))) ? 29.62 : 30.71 + 0.08 * (i % 5); }
+            if (nb.some(b => b[0] === 8)) return -24.37;
+            const nH = nb.filter(b => b[0] === 1).length;
+            const nextToCO = nb.some(b => b[0] === 6 && atoms.some(o => o[0] === 8 && bonded(o, b)));
+            return (nextToCO ? 142.6 : 158.4) + 5.5 * nH + 0.37 * (i % 7);
+        });
         return ` Entering Gaussian System, Link 0=g16
  ----------------------------------------------------------------------
  # mPW1PW91/6-311+G(2d,p) NMR=GIAO
@@ -211,23 +258,25 @@ ${summary}
  Center     Atomic      Atomic             Coordinates (Angstroms)
  Number     Number       Type             X           Y           Z
  ---------------------------------------------------------------------
-${coords}
+${coordRows(atoms)}
  ---------------------------------------------------------------------
- SCF Done:  E(RmPW1PW91) =  -311.912345678     A.U. after   12 cycles
+ SCF Done:  E(RmPW1PW91) =  -427.912345678     A.U. after   12 cycles
  SCF GIAO Magnetic shielding tensor (ppm):
-${iso.map((v, i) => `      ${i + 1}  C    Isotropic =   ${v.toFixed(4).padStart(9)}   Anisotropy =   ${(80 + 10 * i).toFixed(4).padStart(9)}`).join('\n')}
+${iso.map((v, i) => `      ${i + 1}  ${SYM[atoms[i][0]]}    Isotropic =   ${v.toFixed(4).padStart(9)}   Anisotropy =   ${(30 + 4 * (i % 9)).toFixed(4).padStart(9)}`).join('\n')}
  Normal termination of Gaussian 16 at Mon Jan  1 00:00:00 2026.
 `;
     }
 
+    /** Demo files; `balance` names the structures to mark as balancing species once loaded. */
     NS.buildSampleLogs = function () {
         const out = [];
         SPECS.forEach(spec => {
-            out.push({ fileName: spec.name + '.log', text: makeLog(spec) });
-            out.push({ fileName: spec.name + '_sp.log', text: makeSpLog(spec) });
+            out.push({ fileName: spec.name + '.log', text: makeLog(spec), balance: !!spec.balance });
+            out.push({ fileName: spec.name + '_sp.log', text: makeSpLog(spec), balance: !!spec.balance });
         });
         out.push({ fileName: 'TS-1_irc.log', text: makeIrcLog() });
-        out.push({ fileName: 'Product_nmr.log', text: makeNmrLog() });
+        out.push({ fileName: 'Product-3p_nmr.log', text: makeNmrLog() });
         return out;
     };
+    NS.sampleBalance = SPECS.filter(s => s.balance).map(s => s.name);
 })(typeof window !== 'undefined' ? window : globalThis);
