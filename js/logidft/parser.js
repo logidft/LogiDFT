@@ -261,21 +261,40 @@
             if (thermo.sumElecThermalG === null && thermo.thermalGibbsCorr !== null) thermo.sumElecThermalG = elecEnergy + thermo.thermalGibbsCorr;
         }
 
+        // ORCA prints its own thermochemistry block (no Gaussian-style labels)
+        if (program === 'ORCA' && thermo.thermalGibbsCorr === null && NS.orcaThermo) {
+            const ot = NS.orcaThermo(lines);
+            if (ot) Object.keys(thermo).forEach(k => { if (ot[k] !== null && ot[k] !== undefined) thermo[k] = ot[k]; });
+        }
+
         const freqStart = findFrequencySectionStart(lines);
-        const imaginaryFreqs = parseImaginaryFrequencies(lines, freqStart);
+        let imaginaryFreqs = program === 'Gaussian' ? parseImaginaryFrequencies(lines, freqStart) : [];
         const atoms = parseCoordinates(lines);
-        const imaginaryModes = (program === 'Gaussian' && imaginaryFreqs.length > 0)
+        let imaginaryModes = (program === 'Gaussian' && imaginaryFreqs.length > 0)
             ? parseImaginaryModes(lines, freqStart, atoms.length, 2)
             : [];
 
         const { charge, multiplicity } = parseChargeMultiplicity(lines, program);
         const terminatedNormally = checkTermination(text, program);
+        const route = parseRoute(lines, program);
+        const extras = NS.parseExtras ? NS.parseExtras(lines, program, atoms.length, route, multiplicity) : {};
+
+        if (program === 'ORCA' && extras.freqs) {
+            const idx = [];
+            imaginaryFreqs = [];
+            extras.freqs.forEach((f, k) => { if (f < 0) { imaginaryFreqs.push(f); idx.push(extras._orcaModeIndex[k]); } });
+            const disp = NS.orcaNormalModes ? NS.orcaNormalModes(lines, atoms.length, idx.slice(0, 2)) : [];
+            imaginaryModes = idx.slice(0, 2).map((k, j) => (disp[j] ? { freq: imaginaryFreqs[j], disp: disp[j] } : null)).filter(Boolean);
+        }
+        delete extras._orcaModeIndex;
 
         const warnings = [];
         if (program === 'Unknown') warnings.push('Unrecognised log format (expected Gaussian or ORCA output)');
         if (elecEnergy === null) warnings.push('No electronic energy found');
         const hasThermo = thermo.thermalGibbsCorr !== null || thermo.sumElecThermalG !== null;
         const jobType = hasThermo ? 'freq' : 'sp';
+        // logs that are not a structure's energy (IRC, scans, NMR / TD-DFT single points) stay out of the profile
+        const aux = !hasThermo && !!(extras.path || (extras.nmr && extras.nmr.length) || (extras.excitations && extras.excitations.length));
         if (atoms.length === 0) warnings.push('No Cartesian coordinates found');
         if (terminatedNormally === false) warnings.push('No normal-termination message found (job may be incomplete)');
 
@@ -284,8 +303,10 @@
             title: defaultTitle,
             fileName: fileName,
             program: program,
-            route: parseRoute(lines, program),
+            route: route,
             jobType: jobType,
+            aux: aux,
+            excluded: aux,
             charge: charge,
             multiplicity: multiplicity,
             terminatedNormally: terminatedNormally,
@@ -295,8 +316,23 @@
             imaginaryModes: imaginaryModes,
             elecEnergy: elecEnergy,
             atoms: atoms
-        }, thermo);
+        }, thermo, extras);
+    }
+
+    /** ORCA .hess file: frequencies, normal modes and IR intensities, used to complete an ORCA frequency log. */
+    function parseHessLog(fileName, text) {
+        const h = NS.parseOrcaHess(text);
+        if (!h.atoms.length || !h.freqs.length) throw new Error('Not an ORCA .hess file');
+        const imag = h.freqs.map((f, k) => ({ f, k })).filter(o => o.f < 0);
+        return {
+            id: 'file_' + Math.random().toString(36).slice(2, 11), title: fileName.replace(/\.[^/.]+$/, ''), fileName,
+            program: 'ORCA', route: null, jobType: 'hess', aux: true, excluded: true, charge: null, multiplicity: null,
+            terminatedNormally: null, warnings: [], imaginaryFreqCount: imag.length, imaginaryFreqs: imag.map(o => o.f),
+            imaginaryModes: imag.slice(0, 2).filter(o => h.modes[o.k]).map(o => ({ freq: o.f, disp: h.modes[o.k] })),
+            elecEnergy: null, atoms: h.atoms, freqs: h.freqs, irIntensities: h.ir, thermoInfo: null, charges: {}, nmr: [], excitations: [], optSteps: [], path: null
+        };
     }
 
     NS.parseDFTLog = parseDFTLog;
+    NS.parseHessLog = parseHessLog;
 })(typeof window !== 'undefined' ? window : globalThis);
