@@ -273,7 +273,14 @@
     /** Rotation the structure was last shown with in the Structures viewer (the live view for the open one). */
     function viewRotation(file) {
         if (state.viewer && state.viewer.file === file) { const r = state.viewer.getRotation(); if (r) state.views[file.id] = r; }
-        return state.views[file.id] || null;
+        return state.views[file.id] || siView(file);
+    }
+    /** View the SI picture uses until the structure is turned in the viewer (learned from published SI pictures). */
+    const siViews = new WeakMap();
+    function siView(file) {
+        if (!file.atoms || !NS.SIDoc.siView) return null;
+        if (!siViews.has(file.atoms)) siViews.set(file.atoms, NS.SIDoc.siView(file.atoms));
+        return siViews.get(file.atoms);
     }
     const structCache = new WeakMap();
     function structSvg(file) {
@@ -283,7 +290,9 @@
         const sig = JSON.stringify(opts);
         const c = structCache.get(file.atoms);
         if (c && c.sig === sig) return c.svg;
-        const svg = NS.SIDoc.structureSVG(file.atoms, 300, 212, opts);
+        // printed size follows the molecule (as in hand-made SI pages): about 0.55 in + 0.16 in per A, 1.2-2.6 in
+        const sz = NS.SIDoc.siPictureSize(file.atoms, opts.rot);
+        const svg = NS.SIDoc.structureSVG(file.atoms, Math.round(sz.w * 120), Math.round(sz.h * 120), Object.assign({ inches: sz }, opts));
         structCache.set(file.atoms, { sig, svg });
         return svg;
     }
@@ -326,7 +335,8 @@
         const out = [];
         for (const f of state.files) {
             const svg = structSvg(f), blob = svg && await NS.svgToPngBlob(svg, 3);
-            out.push(blob ? { png: new Uint8Array(await blob.arrayBuffer()) } : null);
+            const inch = svg && svg.match(/ width="([\d.]+)in" height="([\d.]+)in"/);
+            out.push(blob ? { png: new Uint8Array(await blob.arrayBuffer()), w: inch ? +inch[1] : 1.7, h: inch ? +inch[2] : 1.2 } : null);
         }
         return out;
     }
@@ -847,7 +857,8 @@
                 onVibrationChange: on => { $('#vibBtn').setAttribute('aria-pressed', String(on)); }
             });
             // reopen a structure the way it was left, so the panel and the SI picture agree
-            if (state.views[sp.id]) state.viewer.setRotation(state.views[sp.id]);
+            const rot = state.views[sp.id] || siView(sp);
+            if (rot) state.viewer.setRotation(rot);
             if (state.overlay && state.overlay.forId === sp.id) state.viewer.setOverlay(state.overlay.atoms);
             if (state.view.labels === 'charge' && !sp.viewCharges) toast('This structure has no atomic charges in its logs (run a population analysis).', 'info');
         } catch (err) {

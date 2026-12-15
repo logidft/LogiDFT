@@ -92,11 +92,140 @@
         return [ix * qw + iw * -qx + iy * -qz - iz * -qy, iy * qw + iw * -qy + iz * -qx - ix * -qz, iz * qw + iw * -qz + ix * -qy - iy * -qx];
     }
 
+    // ------------------------------------------------------------------ SI view
+    // Learned from hand-made SI pictures (GaussView ball-and-stick, eight structures from a published SI):
+    //  * the camera looks down the thinnest principal axis of the heavy atoms (the molecule seen flat-on),
+    //    with the upright molecule then tipped 25 degrees (top-right edge away) so the picture keeps some depth;
+    //  * of the two faces the one hiding fewer atoms is shown (on a tie the metal nearer the reader, or an organic
+    //    molecule's heteroatoms farther); when the two short axes are nearly equal
+    //    (a roughly round complex) both are tried;
+    //  * in the picture plane: organic molecules have their heteroatoms up; a metal complex with a free
+    //    substrate oxygen (> 2.6 A from the metal) has the substrate above the metal; any other complex
+    //    lies with its long axis across and the metal on the right;
+    //  * the picture's longest side is about 0.55 in + 0.16 in per A of molecule, between 1.2 and 2.6 in.
+
+    /** Eigen-decomposition of a symmetric 3x3 matrix (Jacobi). Returns {w:[...], v:[[col0],[col1],[col2]]} ascending. */
+    function eig3(A) {
+        const a = A.map(r => r.slice()), V = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+        for (let it = 0; it < 50; it++) {
+            let p = 0, q = 1;
+            if (Math.abs(a[0][2]) > Math.abs(a[p][q])) { p = 0; q = 2; }
+            if (Math.abs(a[1][2]) > Math.abs(a[p][q])) { p = 1; q = 2; }
+            if (Math.abs(a[p][q]) < 1e-12) break;
+            const th = 0.5 * Math.atan2(2 * a[p][q], a[q][q] - a[p][p]), c = Math.cos(th), s = Math.sin(th);
+            for (let k = 0; k < 3; k++) { const akp = a[k][p], akq = a[k][q]; a[k][p] = c * akp - s * akq; a[k][q] = s * akp + c * akq; }
+            for (let k = 0; k < 3; k++) { const apk = a[p][k], aqk = a[q][k]; a[p][k] = c * apk - s * aqk; a[q][k] = s * apk + c * aqk; }
+            for (let k = 0; k < 3; k++) { const vkp = V[k][p], vkq = V[k][q]; V[k][p] = c * vkp - s * vkq; V[k][q] = s * vkp + c * vkq; }
+        }
+        const idx = [0, 1, 2].sort((i, j) => a[i][i] - a[j][j]);
+        return { w: idx.map(i => a[i][i]), v: idx.map(i => [V[0][i], V[1][i], V[2][i]]) };
+    }
+    const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    const cross3 = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    const mul3 = (A, B) => A.map(r => [0, 1, 2].map(j => r[0] * B[0][j] + r[1] * B[1][j] + r[2] * B[2][j]));
+    const rotZ = d => { const c = Math.cos(d), s = Math.sin(d); return [[c, -s, 0], [s, c, 0], [0, 0, 1]]; };
+    /** Rotation by t about the in-screen axis at right angles to screen direction dir. */
+    function tiltM(t, dir) {
+        const k = [-Math.sin(dir), Math.cos(dir), 0], c = Math.cos(t), s = Math.sin(t), C = 1 - c;
+        return [[c + k[0] * k[0] * C, k[0] * k[1] * C - k[2] * s, k[0] * k[2] * C + k[1] * s],
+            [k[1] * k[0] * C + k[2] * s, c + k[1] * k[1] * C, k[1] * k[2] * C - k[0] * s],
+            [k[2] * k[0] * C - k[1] * s, k[2] * k[1] * C + k[0] * s, c + k[2] * k[2] * C]];
+    }
+    /** Unit quaternion [x, y, z, w] of a rotation matrix (rows = screen axes). */
+    function quatOf(R) {
+        const t = R[0][0] + R[1][1] + R[2][2];
+        let x, y, z, w;
+        if (t > 0) { const s = 0.5 / Math.sqrt(t + 1); w = 0.25 / s; x = (R[2][1] - R[1][2]) * s; y = (R[0][2] - R[2][0]) * s; z = (R[1][0] - R[0][1]) * s; }
+        else if (R[0][0] > R[1][1] && R[0][0] > R[2][2]) { const s = 2 * Math.sqrt(1 + R[0][0] - R[1][1] - R[2][2]); w = (R[2][1] - R[1][2]) / s; x = 0.25 * s; y = (R[0][1] + R[1][0]) / s; z = (R[0][2] + R[2][0]) / s; }
+        else if (R[1][1] > R[2][2]) { const s = 2 * Math.sqrt(1 + R[1][1] - R[0][0] - R[2][2]); w = (R[0][2] - R[2][0]) / s; x = (R[0][1] + R[1][0]) / s; y = 0.25 * s; z = (R[1][2] + R[2][1]) / s; }
+        else { const s = 2 * Math.sqrt(1 + R[2][2] - R[0][0] - R[1][1]); w = (R[1][0] - R[0][1]) / s; x = (R[0][2] + R[2][0]) / s; y = (R[1][2] + R[2][1]) / s; z = 0.25 * s; }
+        const n = Math.hypot(x, y, z, w) || 1;
+        return [x / n, y / n, z / n, w / n];
+    }
+    const METAL = /^(Li|Be|Na|Mg|Al|K|Ca|Sc|Ti|V|Cr|Mn|Fe|Co|Ni|Cu|Zn|Ga|Rb|Sr|Y|Zr|Nb|Mo|Tc|Ru|Rh|Pd|Ag|Cd|In|Sn|Cs|Ba|La|Ce|Pr|Nd|Sm|Eu|Gd|Tb|Dy|Ho|Er|Tm|Yb|Lu|Hf|Ta|W|Re|Os|Ir|Pt|Au|Hg|Tl|Pb|Bi)$/;
+
+    /** In-picture turn (radians, about the view axis) that sets the molecule upright by the rules above. */
+    function uprightAngle(atoms, U) {
+        const n = U.length, mean = idx => { const m = [0, 0, 0]; idx.forEach(i => { m[0] += U[i][0]; m[1] += U[i][1]; m[2] += U[i][2]; }); return m.map(v => v / Math.max(1, idx.length)); };
+        const all = atoms.map((a, i) => i), c = mean(all);
+        const up = v => Math.PI / 2 - Math.atan2(v[1], v[0]); // turn that points v straight up
+        const longAxis = () => {
+            let sxx = 0, syy = 0, sxy = 0;
+            U.forEach(p => { const x = p[0] - c[0], y = p[1] - c[1]; sxx += x * x; syy += y * y; sxy += x * y; });
+            return 0.5 * Math.atan2(2 * sxy, sxx - syy); // direction of the long axis
+        };
+        const metals = all.filter(i => METAL.test(atoms[i].symbol));
+        if (metals.length) {
+            const M = mean(metals);
+            const free = all.filter(i => atoms[i].symbol === 'O' && Math.hypot(U[i][0] - M[0], U[i][1] - M[1], U[i][2] - M[2]) > 2.6);
+            if (free.length) { const F = mean(free); return up([F[0] - M[0], F[1] - M[1]]); }
+            let d = -longAxis();
+            const xOf = dd => Math.cos(dd) * (M[0] - c[0]) - Math.sin(dd) * (M[1] - c[1]);
+            return xOf(d) >= xOf(d + Math.PI) ? d : d + Math.PI;
+        }
+        const het = all.filter(i => !['H', 'C'].includes(atoms[i].symbol));
+        if (het.length && het.length < n) { const h = mean(het); if (Math.hypot(h[0] - c[0], h[1] - c[1]) > 1e-3) return up([h[0] - c[0], h[1] - c[1]]); }
+        return -longAxis();
+    }
+
+    /**
+     * View for the SI picture of a geometry, as a quaternion [x, y, z, w] in the viewer's convention
+     * (rotateQ(v, q) gives screen coordinates: x right, y up, z towards the reader). null for fewer than 3 atoms.
+     */
+    function siView(atoms) {
+        if (!atoms || atoms.length < 3) return null;
+        const P = atoms.map(a => [a.x, a.y, a.z]);
+        const c = P.reduce((t, p) => [t[0] + p[0], t[1] + p[1], t[2] + p[2]], [0, 0, 0]).map(v => v / P.length);
+        const X = P.map(p => [p[0] - c[0], p[1] - c[1], p[2] - c[2]]);
+        let heavy = atoms.map((a, i) => i).filter(i => atoms[i].symbol !== 'H');
+        if (heavy.length < 3) heavy = atoms.map((a, i) => i);
+        const hc = [0, 1, 2].map(k => heavy.reduce((t, i) => t + X[i][k], 0) / heavy.length);
+        const C = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+        heavy.forEach(i => { const d = [0, 1, 2].map(k => X[i][k] - hc[k]); for (let r = 0; r < 3; r++) for (let s = 0; s < 3; s++) C[r][s] += d[r] * d[s]; });
+        const { w, v } = eig3(C);
+        const T = tiltM(25 * Math.PI / 180, 60 * Math.PI / 180);
+        const hidden = R => { // pairs of heavy atoms that sit on top of each other in the picture
+            const U = heavy.map(i => [dot3(R[0], X[i]), dot3(R[1], X[i]), dot3(R[2], X[i])]);
+            let n = 0;
+            for (let a = 0; a < U.length; a++) for (let b = a + 1; b < U.length; b++) {
+                const dx = U[a][0] - U[b][0], dy = U[a][1] - U[b][1], dz = U[a][2] - U[b][2];
+                if (dx * dx + dy * dy < 0.64 && dx * dx + dy * dy + dz * dz > 2.56) n++;
+            }
+            return n;
+        };
+        // depth cue for a tie: the metal leans towards the reader, heteroatoms of an organic molecule away
+        const centre = idx => [0, 1, 2].map(k => idx.reduce((t, i) => t + X[i][k], 0) / Math.max(1, idx.length));
+        const metals = heavy.filter(i => METAL.test(atoms[i].symbol)), hets = heavy.filter(i => atoms[i].symbol !== 'C');
+        const F = metals.length ? centre(metals).map((t, k) => t - hc[k]) : hets.length ? centre(hets).map((t, k) => hc[k] - t) : [0, 0, 0];
+        const axes = w[1] > 0 && w[0] / w[1] > 0.85 ? [0, 1] : [0];
+        let best = null;
+        axes.forEach(k => [1, -1].forEach(f => {
+            const e1 = v[k].map(t => f * t), e3 = k === 0 ? v[2] : v[0], e2 = cross3(e1, e3);
+            const R0 = [e3, e2, e1];
+            const U = X.map(p => [dot3(R0[0], p), dot3(R0[1], p), dot3(R0[2], p)]);
+            const R = mul3(T, mul3(rotZ(uprightAngle(atoms, U)), R0));
+            const key = [hidden(R), k, -dot3(R[2], F)];
+            if (!best || key[0] < best.key[0] || (key[0] === best.key[0] && (key[1] < best.key[1] || (key[1] === best.key[1] && key[2] < best.key[2] - 1e-9)))) best = { key, R };
+        }));
+        return quatOf(best.R);
+    }
+
+    /** Printed size (inches) of the SI picture: longest side 0.55 in + 0.16 in/A of molecule, 1.2-2.6 in. */
+    function siPictureSize(atoms, rot) {
+        if (!atoms || !atoms.length) return { w: 1.7, h: 1.2 };
+        const Q = atoms.map(a => { const p = [a.x, a.y, a.z]; return rot ? rotateQ(p, rot) : p; });
+        const ext = k => Math.max(...Q.map(p => p[k])) - Math.min(...Q.map(p => p[k]));
+        const ex = ext(0), ey = ext(1), L = Math.max(1.2, Math.min(2.6, 0.55 + 0.16 * Math.max(ex, ey)));
+        const pad = 1.0; // ball radii on both sides
+        const r = (Math.min(ex, ey) + pad) / (Math.max(ex, ey) + pad);
+        return ex >= ey ? { w: L, h: Math.max(0.6, L * r) } : { w: Math.max(0.6, L * r), h: L };
+    }
+
     /**
      * Picture of a geometry as an SVG string (viewBox 0 0 W H), drawn like the Structures viewer: its element
      * colours, ball and bond sizes and display style, seen from the same direction.
      * opts: {rot: view quaternion [x,y,z,w] from the viewer (none = the file orientation, as the viewer opens it),
-     *        style: 'ballstick' | 'stick' | 'sphere' | 'wire', hideH}
+     *        style: 'ballstick' | 'stick' | 'sphere' | 'wire', hideH, inches: {w, h} printed size (optional)}
      */
     function structureSVG(atoms, W, H, opts) {
         W = W || 300; H = H || 212; opts = opts || {};
@@ -142,7 +271,8 @@
             const c = colourOf(sym);
             return `<radialGradient id="${id}${sym}" cx="35%" cy="32%" r="75%"><stop offset="0" stop-color="${shade(c, 0.6)}"/><stop offset="0.45" stop-color="${c}"/><stop offset="1" stop-color="${shade(c, -0.4)}"/></radialGradient>`;
         }).join('');
-        return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"><defs>${defs}</defs>${body}</svg>`;
+        const size = opts.inches ? `width="${(+opts.inches.w).toFixed(2)}in" height="${(+opts.inches.h).toFixed(2)}in"` : `width="${W}" height="${H}"`;
+        return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" ${size}><defs>${defs}</defs>${body}</svg>`;
     }
 
     // ------------------------------------------------------------------ model
@@ -282,7 +412,7 @@
                     shading: { type: D.ShadingType.CLEAR, fill: 'DAE9F7', color: 'auto' },
                     border: { top: { style: D.BorderStyle.SINGLE, size: 6, color: '7F7F7F', space: 1 } }
                 }));
-                const imgRun = b.img ? [new D.ImageRun({ data: b.img.png, transformation: { width: 163, height: 115 }, floating: {
+                const imgRun = b.img ? [new D.ImageRun({ data: b.img.png, transformation: { width: Math.round(96 * (b.img.w || 1.7)), height: Math.round(96 * (b.img.h || 1.2)) }, floating: {
                     horizontalPosition: { relative: D.HorizontalPositionRelativeFrom.MARGIN, align: D.HorizontalPositionAlign.RIGHT },
                     verticalPosition: { relative: D.VerticalPositionRelativeFrom.PARAGRAPH, offset: 0 },
                     wrap: { type: D.TextWrappingType.NONE }, allowOverlap: true } })] : [];
@@ -392,7 +522,7 @@
                 font('bold', 11); pdf.text(pdfSafe(b.name), PW / 2, y + 12.5, { align: 'center' });
                 y += 17 + 8;
                 const line = fn => { need(L); font('normal', 11); fn(y + 11); y += L; };
-                if (b.img) pdf.addImage(b.img.png, 'PNG', ML + CW - 1.7 * 72, y, 1.7 * 72, 1.7 * 72 * 212 / 300, undefined, 'FAST');
+                if (b.img) { const iw = 72 * (b.img.w || 1.7), ih = 72 * (b.img.h || 1.2); pdf.addImage(b.img.png, 'PNG', ML + CW - iw, y, iw, ih, undefined, 'FAST'); }
                 line(by => pdf.text(b.imag, ML + 2, by));
                 line(by => { pdf.text(b.energy[0], ML + 2, by); pdf.text(pdfSafe(b.energy[1]), ML + 2 + 1.6 * 72, by); });
                 // long labels (the corrected-thermo rows) wrap so they never run into the value column
@@ -413,6 +543,6 @@
         return pdf;
     }
 
-    NS.SIDoc = { parseLevel, levelText, methodsText, blockFor, structureSVG, buildModel, previewHTML, buildDocx, buildPdf, pdfSafe };
+    NS.SIDoc = { parseLevel, levelText, methodsText, blockFor, structureSVG, siView, siPictureSize, buildModel, previewHTML, buildDocx, buildPdf, pdfSafe };
     if (typeof module !== 'undefined' && module.exports) module.exports = NS.SIDoc;
 })(typeof window !== 'undefined' ? window : globalThis);
