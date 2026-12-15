@@ -162,7 +162,6 @@ input[type=color].fld{padding:1px 3px;height:22px;cursor:pointer}
 .dlg{margin:auto;background:#262626;color:var(--tx);border:1px solid #444;border-radius:8px;padding:20px 24px;max-width:460px}
 .dlg::backdrop{background:rgba(0,0,0,.6)}
 .dlg h3{margin-bottom:12px;color:#fff;font-size:15px}
-.keys{border-collapse:collapse;margin-bottom:14px;width:100%}.keys td{padding:4px 6px;border-top:1px solid #333}.keys td:first-child{white-space:nowrap;color:#ddd}
 kbd{font:11px var(--mono);background:#181818;border:1px solid #444;border-radius:3px;padding:0 5px}
 ::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-thumb{background:#4a4a4a;border-radius:5px;border:2px solid transparent;background-clip:content-box}::-webkit-scrollbar-track{background:transparent}
 .dz.over{outline:0}
@@ -270,7 +269,7 @@ body.rzing iframe,body.rzing canvas{pointer-events:none}
 :root[data-theme=light] .drag-veil{background:rgba(240,240,240,.88);color:#111}
 :root[data-theme=light] .dlg{background:#f6f6f6;color:#222;border-color:#bbb}
 :root[data-theme=light] .dlg h3{color:#000}
-:root[data-theme=light] .keys td{border-top-color:#ddd}:root[data-theme=light] .keys td:first-child{color:#222}
+
 :root[data-theme=light] kbd{background:#eee;border-color:#bbb;color:#222}
 :root[data-theme=light] .vt button{color:#666}:root[data-theme=light] .vt button[aria-pressed=true]{background:#fff;color:#000}
 :root[data-theme=light] ::-webkit-scrollbar-thumb{background:#b0b0b0;background-clip:content-box}
@@ -842,3 +841,6 @@ svg.ic.big{color:var(--gold)}
 .sid-sheet .sid-co span{text-align:right}.sid-sheet .sid-co span.a{text-align:center;padding-right:.05in}
 .sid-empty{color:#666;font-style:italic}
 @media(max-width:900px){.sid-wrap{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}.sid-opts{border-right:0;border-bottom:1px solid var(--bg1);max-height:40%}}
+
+/* GitHub mark is a filled glyph, not a stroked icon */
+svg.ic.gh{fill:currentColor;stroke:none;width:17px;height:17px}

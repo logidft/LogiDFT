@@ -1308,8 +1308,7 @@
         'min-dock': () => toggleMin('dock'), 'min-prof': () => toggleMin('prof'), 'min-path': () => toggleMin('path'),
         'vt-tool': () => toggleRegion('tool'), 'vt-out': () => toggleRegion('out'), 'vt-props': () => toggleRegion('props'), 'vt-prof': () => toggleRegion('prof'), 'vt-table': () => toggleRegion('table'),
         'layout-reset': resetLayout,
-        'theme': toggleTheme,
-        'help': () => { const d = $('#helpDlg'); if (d.showModal) d.showModal(); }
+        'theme': toggleTheme
     };
 
     const TOOLS = {
