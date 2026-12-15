@@ -4,20 +4,19 @@
   <img src="logidft_logo.svg" alt="LogiDFT logo" width="160">
 </a>
 
-<h1>LogiDFT 2.0</h1>
+<h1>LogiDFT</h1>
 
 <h3>DFT log parser, Supporting-Information generator and molecule builder for Gaussian and ORCA</h3>
 
-[![Website](https://img.shields.io/badge/launch-LogiDFT%202.0-263A67)](https://harigroup.orgchem.iisc.ac.in/logidft.2.0.html)
+[![Website](https://img.shields.io/badge/launch-LogiDFT-263A67)](https://harigroup.orgchem.iisc.ac.in/logidft.2.0.html)
 [![Runs in](https://img.shields.io/badge/runs%20in-your%20browser-1f6feb)](#privacy)
 [![Built with](https://img.shields.io/badge/built%20with-HTML%20%7C%20CSS%20%7C%20JS-e34c26)](#technologies)
 [![License](https://img.shields.io/badge/licence-free%20for%20academia%20%26%20industry%2C%20non--commercial-f59e0b)](#license)
-[![Developed by](https://img.shields.io/badge/developed%20by-Chemora%20Art-12a58a)](https://www.chemora.art/)
 [![Last commit](https://img.shields.io/github/last-commit/logidft/LogiDFT?color=facc15)](https://github.com/logidft/LogiDFT/commits/main)
 
 </div>
 
-**LogiDFT** is a free workspace for computational and synthetic organic chemists. It turns Gaussian and ORCA output files into Supporting-Information text, 3D structures, energy tables and reaction energy profiles, and it builds new input files. It was developed by **Tushar Singha** in the **Hari Group** (Principal Investigator: **Dr. Durga Prasad Hari**), Department of Organic Chemistry, IISc Bengaluru, and built in collaboration with [**Chemora Art**](https://www.chemora.art/).
+**LogiDFT** is a free workspace for computational and synthetic organic chemists. It turns Gaussian and ORCA output files into Supporting-Information text, 3D structures, energy tables and reaction energy profiles, and it builds new input files. It was developed by **Tushar Singha** in the **Hari Group** (Principal Investigator: **Dr. Durga Prasad Hari**), Department of Organic Chemistry, IISc Bengaluru.
 
 ## Live Website
 
@@ -68,6 +67,6 @@ By contributing, you agree that your contribution may be distributed under the l
 
 <div align="center">
 
-© 2026 Tushar Singha. Built in collaboration with the Hari Group, IISc Bangalore by <a href="https://www.chemora.art/">Chemora Art</a>.
+© 2026 Tushar Singha, Hari Group, Indian Institute of Science, Bengaluru.
 
 </div>
