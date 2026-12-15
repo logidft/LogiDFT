@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap">
-<link rel="stylesheet" href="css/logidft2.css?v=25">
+<link rel="stylesheet" href="css/logidft2.css?v=26">
 <link rel="stylesheet" href="css/logidft-analysis.css?v=1">
 <link rel="stylesheet" href="css/logidft-builder.css?v=19">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/3Dmol/3.0.0/3Dmol-min.js" integrity="sha384-im1q6KeE/I9CzisqKyDaaKEOraUbZkj2RCRtmq8lpMuZJTjPhLB1xXd8ZzMhxX3R" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
@@ -67,7 +67,7 @@
           <label class="dc"><input type="checkbox" id="rbX" data-set="showXAxis"> X-axis</label>
           <label class="df">Ball size<input id="rbSize" type="range" min="3" max="14" step="0.5" data-set="dotSize"></label>
           <label class="df">Minima / TS<span class="cols"><input id="rbMin" type="color" data-set="minColor" aria-label="Minima colour"><input id="rbTs" type="color" data-set="tsColor" aria-label="Transition state colour"></span></label>
-          <div class="drow"><button type="button" class="mini" data-do="reset-appearance" title="Reset colours, sizes, lines and axes to the defaults">Reset all</button><button type="button" class="mini" data-do="export-profile-svg">Save SVG</button><button type="button" class="mini" data-do="export-profile-png">Save PNG</button></div>
+          <div class="drow"><button type="button" class="mini" data-do="reset-appearance" title="Reset colours, sizes, lines and axes to the defaults">Reset all</button></div>
         </div></span>
     </span>
     <span class="sep"></span>
@@ -138,7 +138,7 @@
             </div>
           </section>
           <div class="panel prof" id="profPanel">
-            <div class="ph"><span>Energy Profile</span><span class="chips-i" id="profNote"></span></div>
+            <div class="ph"><span>Energy Profile</span><span class="chips-i" id="profNote"></span><span class="ph-save"><button type="button" class="mini" data-do="export-profile-svg" title="Save the energy profile as SVG"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Save SVG</button><button type="button" class="mini" data-do="export-profile-png" title="Save the energy profile as PNG"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Save PNG</button></span></div>
             <div class="prof-body" id="profBody"></div>
           </div>
           <aside class="panel pathp" id="pathPanel" aria-label="Pathway: which species comes from which">

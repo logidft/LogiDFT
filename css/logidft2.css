@@ -844,3 +844,8 @@ svg.ic.big{color:var(--gold)}
 
 /* GitHub mark is a filled glyph, not a stroked icon */
 svg.ic.gh{fill:currentColor;stroke:none;width:17px;height:17px}
+/* energy profile panel header: chips and save buttons on the right */
+.prof .ph .chips-i{margin-left:auto}
+.prof .ph .ph-save{display:flex;gap:6px;margin-left:4px;padding-left:10px;border-left:1px solid var(--ln);text-transform:none;letter-spacing:0}
+.prof .ph .ph-save .mini{display:inline-flex;align-items:center;gap:4px}
+.prof .ph .ph-save svg.ic{width:13px;height:13px}
