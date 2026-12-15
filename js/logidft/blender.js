@@ -286,7 +286,7 @@
     function structSvg(file) {
         if (!file.atoms || !file.atoms.length) return '';
         // drawn like the Structures panel: same orientation, display style and hidden hydrogens
-        const opts = { rot: viewRotation(file), style: state.view.style, hideH: !!state.view.hideH };
+        const opts = { rot: viewRotation(file), style: state.view.style, hideH: !!state.view.hideH, look: 'pub' };
         const sig = JSON.stringify(opts);
         const c = structCache.get(file.atoms);
         if (c && c.sig === sig) return c.svg;

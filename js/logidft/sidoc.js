@@ -221,11 +221,21 @@
         return ex >= ey ? { w: L, h: Math.max(0.6, L * r) } : { w: Math.max(0.6, L * r), h: L };
     }
 
+    // "Publication" ball-and-stick, measured from reference renders (CYLview-like): flat colours with a soft
+    // light from the upper right and a thin black outline, one dark bond colour, thinner bonds to metals,
+    // and depth cueing (the far side fades towards white).  Radii in A.
+    const PUB_R = { H: 0.19, C: 0.35, N: 0.33, O: 0.33, B: 0.33, F: 0.31, Si: 0.45, P: 0.42, S: 0.42, Cl: 0.41, Br: 0.45, I: 0.5, metal: 0.58, default: 0.42 };
+    const PUB_COL = { H: '#e6e6e6', C: '#848484', N: '#4e65e3', O: '#eb4748', B: '#ecb2b3', F: '#8fd36a', Si: '#d8b28a', P: '#f08a2a', S: '#e8c33c', Cl: '#3fbf3f', Br: '#a5492a', I: '#8a3fa0', Ni: '#5dc25c', Pd: '#5b8fbf', Pt: '#a8a8b8', Cu: '#c88033', Fe: '#d9762b', Co: '#e88ba0', Rh: '#3a9a9a', Ir: '#2d6cb0', Ru: '#2b8f8f', Au: '#e0b030', Ag: '#b8b8c8', Zn: '#7d80b0', Mn: '#9c7ac7', Cr: '#8a99c7', Ti: '#a0a0a8', Li: '#c080ff', Na: '#ab5cf2', K: '#8f40d4', Mg: '#8aff00' };
+    const PUB_BOND = '#1c1c1c', PUB_BOND_R = 0.105;
+    const PUB_METAL = /^(Li|Be|Na|Mg|Al|K|Ca|Sc|Ti|V|Cr|Mn|Fe|Co|Ni|Cu|Zn|Ga|Rb|Sr|Y|Zr|Nb|Mo|Tc|Ru|Rh|Pd|Ag|Cd|In|Sn|Cs|Ba|La|Hf|Ta|W|Re|Os|Ir|Pt|Au|Hg|Tl|Pb|Bi)$/;
+    const mixWhite = (hex, t) => { const n = parseInt(hex.slice(1), 16), c = [n >> 16, (n >> 8) & 255, n & 255].map(v => Math.round(v + (255 - v) * t)); return '#' + c.map(v => v.toString(16).padStart(2, '0')).join(''); };
+
     /**
      * Picture of a geometry as an SVG string (viewBox 0 0 W H), drawn like the Structures viewer: its element
      * colours, ball and bond sizes and display style, seen from the same direction.
      * opts: {rot: view quaternion [x,y,z,w] from the viewer (none = the file orientation, as the viewer opens it),
-     *        style: 'ballstick' | 'stick' | 'sphere' | 'wire', hideH, inches: {w, h} printed size (optional)}
+     *        style: 'ballstick' | 'stick' | 'sphere' | 'wire', hideH, inches: {w, h} printed size (optional),
+     *        look: 'pub' for the publication ball-and-stick (SI pictures)}
      */
     function structureSVG(atoms, W, H, opts) {
         W = W || 300; H = H || 212; opts = opts || {};
@@ -246,7 +256,9 @@
         const camD = opts.perspective === false ? Infinity : Rmax / Math.tan(Math.PI / 18);
         const persp = z => (isFinite(camD) ? camD / (camD - z) : 1);
         const Q = Q0.map(p => { const k = persp(p[2]); return [p[0] * k, p[1] * k, p[2], k]; });
-        const rad = a => (style === 'sphere' ? 0.8 * (VDW[a.symbol] || 2.0) : style === 'stick' ? 0.2 : style === 'wire' ? 0.05 : (balls[a.symbol] || balls.default));
+        const pub = opts.look === 'pub' && style === 'ballstick';
+        const rad = a => (style === 'sphere' ? 0.8 * (VDW[a.symbol] || 2.0) : style === 'stick' ? 0.2 : style === 'wire' ? 0.05
+            : pub ? (PUB_R[a.symbol] || (PUB_METAL.test(a.symbol) ? PUB_R.metal : PUB_R.default)) : (balls[a.symbol] || balls.default));
         let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
         Q.forEach((p, i) => { if (!keep[i]) return; const r = rad(atoms[i]) * p[3]; x0 = Math.min(x0, p[0] - r); x1 = Math.max(x1, p[0] + r); y0 = Math.min(y0, p[1] - r); y1 = Math.max(y1, p[1] + r); });
         const pad = 8, sc = Math.min((W - 2 * pad) / Math.max(x1 - x0, 0.5), (H - 2 * pad) / Math.max(y1 - y0, 0.5));
@@ -258,12 +270,37 @@
         bonds.forEach(bd => {
             const A = Q[bd.a], B = Q[bd.b], mz = (A[2] + B[2]) / 2, mk = persp(mz);
             const M = [(Q0[bd.a][0] + Q0[bd.b][0]) / 2 * mk, (Q0[bd.a][1] + Q0[bd.b][1]) / 2 * mk, mz, mk];
-            items.push({ z: (A[2] + M[2]) / 2 - 0.001, seg: [A, M], el: atoms[bd.a].symbol, k: (A[3] + mk) / 2 }, { z: (B[2] + M[2]) / 2 - 0.001, seg: [B, M], el: atoms[bd.b].symbol, k: (B[3] + mk) / 2 });
+            const toMetal = PUB_METAL.test(atoms[bd.a].symbol) || PUB_METAL.test(atoms[bd.b].symbol);
+            items.push({ z: (A[2] + M[2]) / 2 - 0.001, seg: [A, M], el: atoms[bd.a].symbol, k: (A[3] + mk) / 2, m: toMetal }, { z: (B[2] + M[2]) / 2 - 0.001, seg: [B, M], el: atoms[bd.b].symbol, k: (B[3] + mk) / 2, m: toMetal });
         });
         items.sort((p1, p2) => p1.z - p2.z);
         const id = 'sg' + (++svgSeq), used = {};
         const f = v => v.toFixed(1);
         const bw = style === 'wire' ? 1.6 : style === 'stick' ? Math.max(1.6, 0.4 * sc) : Math.max(1.4, 2 * bondR * sc);
+        // depth cueing for the publication look: none over the front 40 %, then up to 0.5 (towards white) at the back
+        let zF = -1e9, zB = 1e9;
+        Q.forEach((p, i) => { if (keep[i]) { zF = Math.max(zF, p[2]); zB = Math.min(zB, p[2]); } });
+        const fogOf = z => { if (!pub || zF - zB < 1e-6) return 0; const t = (zF - z) / (zF - zB); return Math.round(8 * 0.5 * Math.min(1, Math.max(0, (t - 0.4) / 0.6))) / 8; };
+        const pubBody = () => items.map(it => {
+            const fog = fogOf(it.z);
+            if (it.seg) {
+                const [p1, p2] = it.seg, w = 2 * PUB_BOND_R * sc * it.k * (it.m ? 0.72 : 1);
+                return `<line x1="${f(X(p1))}" y1="${f(Y(p1))}" x2="${f(X(p2))}" y2="${f(Y(p2))}" stroke="${mixWhite(PUB_BOND, fog)}" stroke-width="${Math.max(1, w).toFixed(1)}" stroke-linecap="round"/>`;
+            }
+            const a = atoms[it.atom], p = Q[it.atom], key = a.symbol + '_' + Math.round(fog * 8);
+            used[key] = { sym: a.symbol, fog };
+            const r = Math.max(2, rad(a) * sc * p[3]);
+            return `<circle cx="${f(X(p))}" cy="${f(Y(p))}" r="${r.toFixed(1)}" fill="url(#${id}${key})" stroke="${mixWhite('#000000', fog)}" stroke-width="${Math.max(0.5, 0.06 * r).toFixed(2)}"/>`;
+        }).join('');
+        if (pub) {
+            const body = pubBody();
+            const defs = Object.keys(used).map(key => {
+                const { sym, fog } = used[key], c = PUB_COL[sym] || colourOf(sym);
+                return `<radialGradient id="${id}${key}" cx="62%" cy="35%" r="80%"><stop offset="0" stop-color="${mixWhite(shade(c, 0.14), fog)}"/><stop offset="0.55" stop-color="${mixWhite(c, fog)}"/><stop offset="1" stop-color="${mixWhite(shade(c, -0.22), fog)}"/></radialGradient>`;
+            }).join('');
+            const size = opts.inches ? `width="${(+opts.inches.w).toFixed(2)}in" height="${(+opts.inches.h).toFixed(2)}in"` : `width="${W}" height="${H}"`;
+            return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" ${size}><defs>${defs}</defs>${body}</svg>`;
+        }
         const body = items.map(it => {
             if (it.seg) {
                 const [p1, p2] = it.seg, col = style === 'ballstick' ? bondCol : colourOf(it.el);
