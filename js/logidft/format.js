@@ -50,18 +50,25 @@
             return val.toFixed(6).padStart(16) + extra;
         };
 
-        lines.push(`Zero-point correction=${formatPad(file.zpeCorr, ' (Hartree/Particle)')}`);
-        lines.push(`Thermal correction to Energy=${formatPad(file.thermalEnergyCorr)}`);
-        lines.push(`Thermal correction to Enthalpy=${formatPad(file.thermalEnthalpyCorr)}`);
-        lines.push(`Thermal correction to Gibbs Free Energy=${formatPad(file.thermalGibbsCorr)}`);
+        // values exactly as the program printed them (the corrected ones follow below when a correction is active)
+        const raw = file.rawThermo || file;
+        lines.push(`Zero-point correction=${formatPad(raw.zpeCorr, ' (Hartree/Particle)')}`);
+        lines.push(`Thermal correction to Energy=${formatPad(raw.thermalEnergyCorr)}`);
+        lines.push(`Thermal correction to Enthalpy=${formatPad(raw.thermalEnthalpyCorr)}`);
+        lines.push(`Thermal correction to Gibbs Free Energy=${formatPad(raw.thermalGibbsCorr)}`);
+        if (file.rawThermo && file.thermoLabel) {
+            lines.push(`Corrected thermal correction to Gibbs Free Energy (${file.thermoLabel})=${formatPad(file.thermalGibbsCorr)}`);
+            if (file.thermalEnthalpyCorr !== raw.thermalEnthalpyCorr) lines.push(`Corrected thermal correction to Enthalpy=${formatPad(file.thermalEnthalpyCorr)}`);
+        }
 
         {
             const e = file.elecEnergy, g = file.thermalGibbsCorr, tot = file.sumElecThermalG;
             const f6 = v => v.toFixed(6);
             const first = file.energySource === 'sp' ? 'HF (single-point)' : 'HF (frequency job; no sp log paired)';
+            const corrName = file.rawThermo && file.thermoLabel ? 'Corrected thermal correction to Gibbs (frequency)' : 'Thermal correction to Gibbs (frequency)';
             lines.push(e !== null && g !== null && tot !== null
-                ? `Final energies = ${first} + Thermal correction to Gibbs (frequency) = ${f6(e)} + ${f6(g)} = ${f6(tot)}`
-                : `Final energies = ${first} + Thermal correction to Gibbs (frequency) = N/A (thermal correction or electronic energy missing)`);
+                ? `Final energies = ${first} + ${corrName} = ${f6(e)} + ${f6(g)} = ${f6(tot)}`
+                : `Final energies = ${first} + ${corrName} = N/A (thermal correction or electronic energy missing)`);
         }
 
         // 4. Sums
@@ -152,7 +159,7 @@
 
     /** Stage object (from NS.buildProfile) that holds `species`, or null. */
     function stageOf(profile, species) {
-        return profile ? (profile.stages.find(st => st.members.includes(species)) || null) : null;
+        return profile ? (profile.stages.find(st => st.members.some(m => m === species || (m.confMembers && m.confMembers.includes(species)))) || null) : null;
     }
 
     function tableRows(files, profile, unit, symbol) {

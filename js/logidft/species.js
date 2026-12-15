@@ -47,6 +47,8 @@
      * is a "sp" log. Unpaired logs come back with the other side null. Order follows the order of `logs`.
      */
     function pairLogs(logs) {
+        // IRC / scan / NMR / TD-DFT logs, .hess files and logs the user switched off do not form structures
+        logs = logs.filter(l => !l.excluded && l.jobType !== 'hess');
         const freqs = logs.filter(l => l.jobType !== 'sp');
         const sps = logs.filter(l => l.jobType === 'sp');
         const partner = new Map();      // freq.id -> sp
@@ -162,8 +164,62 @@
             sumElecThermalG: plus(tG),
             comp: composition(atoms, charge),
             role: 'stage',
-            stageLabel: ''
+            stageLabel: '',
+            confGroup: '',
+            concOverride: null,
+            _freq: f || null,
+            _sp: s || null
         };
+    }
+
+    // ------------------------------------------------------------------ conformers
+
+    const ENERGY_FIELDS = ['elecEnergy', 'sumElecZpe', 'sumElecThermalE', 'sumElecThermalH', 'sumElecThermalG'];
+
+    /** Conformer-group name suggested from a structure name ("Int1_conf3" -> "Int1"), or ''. */
+    function conformerStem(title) {
+        const t = String(title || '');
+        const m = t.match(/^(.*?)[\s_\-.]*(?:conf(?:ormer)?|rot(?:amer)?|c)[\s_\-.]*\d+[a-z]?$/i);
+        return m && m[1] ? m[1] : '';
+    }
+
+    /**
+     * Replaces every conformer group (species sharing a non-empty confGroup) by one ensemble species whose energies are
+     * the lowest, the Boltzmann-weighted mean or the ensemble free energy of its members. Order and roles are kept.
+     */
+    function mergeConformers(species, mode, T) {
+        const A = NS.analysis;
+        const groups = new Map();
+        species.forEach(sp => {
+            const g = String(sp.confGroup || '').trim().toLowerCase();
+            if (!g || sp.role === 'balance') return;
+            if (!groups.has(g)) groups.set(g, []);
+            groups.get(g).push(sp);
+        });
+        const merged = new Map();
+        groups.forEach((members, g) => {
+            if (members.length < 2) return;
+            const weights = A.boltzmannWeights(members.map(m => m.sumElecThermalG !== null ? m.sumElecThermalG : m.elecEnergy), T);
+            let low = 0; weights.forEach((w, i) => { if (w !== null && (weights[low] === null || w > weights[low])) low = i; });
+            const base = members[low];
+            const ens = Object.assign({}, base, {
+                key: 'conf_' + g, title: members[0].confGroup.trim(), confMembers: members, confWeights: weights,
+                stageLabel: (members.find(m => m.stageLabel) || {}).stageLabel || members[0].confGroup.trim(),
+                warnings: base.warnings.slice()
+            });
+            ENERGY_FIELDS.forEach(k => { ens[k] = A.ensembleEnergy(members.map(m => m[k]), T, mode); });
+            const comp = JSON.stringify(base.comp);
+            if (members.some(m => JSON.stringify(m.comp) !== comp)) ens.warnings.push(`Conformer group "${ens.title}" mixes different compositions.`);
+            merged.set(g, ens);
+        });
+        if (!merged.size) return species;
+        const out = [], done = new Set();
+        species.forEach(sp => {
+            const g = String(sp.confGroup || '').trim().toLowerCase();
+            if (g && merged.has(g) && sp.role !== 'balance') { if (!done.has(g)) { out.push(merged.get(g)); done.add(g); } }
+            else out.push(sp);
+        });
+        return out;
     }
 
     // ------------------------------------------------------------------ stages & balancing
@@ -277,4 +333,6 @@
     NS.solveBalance = solveBalance;
     NS.buildProfile = buildProfile;
     NS.balanceText = balanceText;
+    NS.mergeConformers = mergeConformers;
+    NS.conformerStem = conformerStem;
 })(typeof window !== 'undefined' ? window : globalThis);

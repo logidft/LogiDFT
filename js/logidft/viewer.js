@@ -103,6 +103,7 @@
             this.clearLabels();
             this.clearMeasureShapes();
             v.addModel(xyzFor(this.file.atoms, this.file.title), 'xyz');
+            this.overlayModel = this.overlay ? v.addModel(xyzFor(this.overlay, 'overlay'), 'xyz') : null;
             this.applyBackground();
             this.applyStyle();
             this.applyLabels();
@@ -123,6 +124,9 @@
             const elements = Array.from(new Set(this.file.atoms.map(a => a.symbol)));
             elements.forEach(el => v.setStyle({ elem: el }, elementStyle(style, el)));
             if (this.state.hideH) v.setStyle({ elem: 'H' }, {});
+            // overlaid (superposed) structure: thin magenta sticks
+            if (this.overlayModel) v.setStyle({ model: this.overlayModel }, { stick: { radius: 0.09, color: '#e879f9', opacity: 0.85 } });
+            if (this.overlayModel && this.state.hideH) v.setStyle({ model: this.overlayModel, elem: 'H' }, {});
             // depth cue: atoms and bonds in the back fade towards the background, to roughly 70% opacity at the very back
             try { v.enableFog({ fogStart: 0.3, fogEnd: 2.5 }); } catch (e) { /* older 3Dmol builds */ }
         }
@@ -141,7 +145,12 @@
             this.file.atoms.forEach((a, i) => {
                 if (this.state.hideH && a.symbol === 'H') return;
                 if (count++ >= MAX_LABELS) return;
-                const text = mode === 'symbol' ? a.symbol : mode === 'number' ? String(i + 1) : `${a.symbol}${i + 1}`;
+                let text = mode === 'symbol' ? a.symbol : mode === 'number' ? String(i + 1) : `${a.symbol}${i + 1}`;
+                if (mode === 'charge') {
+                    const q = this.file.viewCharges ? this.file.viewCharges[i] : null;
+                    if (q === null || q === undefined) return;
+                    text = (q >= 0 ? '+' : '−') + Math.abs(q).toFixed(2);
+                }
                 this.labelObjs.push(this.viewer.addLabel(text, {
                     position: { x: a.x, y: a.y, z: a.z },
                     fontSize: 12,
@@ -183,6 +192,12 @@
                     break;
             }
             this.viewer.render();
+        }
+
+        /** Shows a second structure (already superposed onto this one) as thin sticks; null removes it. */
+        setOverlay(atoms) {
+            this.overlay = atoms && atoms.length ? atoms : null;
+            if (!this.vibrating) this.rebuild(false);
         }
 
         resetView() {

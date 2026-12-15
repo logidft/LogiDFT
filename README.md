@@ -28,6 +28,12 @@ A how-to guide is in [`downloads/LogiDFT_2.0_How_to_Use.pdf`](downloads/LogiDFT_
 
 - **Analyse:** turns Gaussian and ORCA log files into Supporting-Information text, 3D structures, an energy table and a balanced, branched reaction energy profile.
 - **Builder:** draws a molecule in 2D, shows it in 3D, edits bonds, angles and dihedrals, and writes Gaussian or ORCA input files.
+- **Analysis workspace:**
+  - *Energies:* quasi-harmonic corrections to the free energy (Grimme qRRHO or Truhlar entropy, Head-Gordon enthalpy), frequency scaling, temperature, and the standard-state correction from 1 atm to 1 M (or any concentration, set per structure). Composite energies pair `name.log` (freq) with `name_sp.log` (single point). Conformers are combined by Boltzmann weighting, the lowest member, or the ensemble free energy. The workspace also gives the Kozuch–Shaik energetic span (TOF, TDTS/TDI, degree of TOF control) and a job health check (imaginary frequencies, termination, spin contamination, mixed levels of theory).
+  - *Jobs:* optimisation convergence plots. IRC, relaxed-scan and NEB energy paths, with the geometry at each point, CSV and multi-frame XYZ export, and an "Open in Builder" option.
+  - *Properties:* HOMO/LUMO and conceptual-DFT indices (μ, η, S, ω). Mulliken, NBO, Hirshfeld, CM5, APT and Löwdin charges, which can be drawn as labels in the 3D viewer. NMR shieldings converted to δ, with a linear-regression comparison to experiment. TD-DFT UV-Vis and IR spectra with broadening and scaling. ORCA `.hess` files are also read.
+  - *Tools:* structure overlay and RMSD (Kabsch/Horn fit), distortion–interaction (activation-strain) analysis, and batch generation of follow-up inputs (IRC forward/reverse, freq, SP) as a .zip.
+  - *Exports:* LaTeX (booktabs) and Word tables, .mol/.sdf/.cif/.xyz, and an energy-profile figure at journal column widths (SVG, or PNG at 300/600 dpi).
 
 ## Privacy
 

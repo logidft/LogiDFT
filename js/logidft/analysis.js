@@ -514,7 +514,17 @@
 
     // ------------------------------------------------------------------ exports
 
-    function latexEscape(s) { return String(s).replace(/([&%$#_{}])/g, '\\$1').replace(/~/g, '\\textasciitilde{}').replace(/\^/g, '\\textasciicircum{}').replace(/‡/g, '$^{\\ddagger}$').replace(/Δ/g, '$\\Delta$'); }
+    const SUP = { '⁰': '0', '¹': '1', '²': '2', '³': '3', '⁴': '4', '⁵': '5', '⁶': '6', '⁷': '7', '⁸': '8', '⁹': '9', '⁻': '-', '⁺': '+' };
+    const SUB = { '₀': '0', '₁': '1', '₂': '2', '₃': '3', '₄': '4', '₅': '5', '₆': '6', '₇': '7', '₈': '8', '₉': '9' };
+    const GREEK = { 'ν': '\\nu', 'μ': '\\mu', 'η': '\\eta', 'ω': '\\omega', 'σ': '\\sigma', 'δ': '\\delta', 'ε': '\\varepsilon', 'λ': '\\lambda', 'Δ': '\\Delta', '‡': '^{\\ddagger}', '→': '\\rightarrow', '≥': '\\geq', '≤': '\\leq', '±': '\\pm', '×': '\\times', '−': '-' };
+    /** Escapes text for LaTeX and puts the Unicode symbols used in labels (Greek, super/subscripts, ‡) in math mode, so pdflatex compiles it. */
+    function latexEscape(s) {
+        return String(s).replace(/([&%$#_{}])/g, '\\$1').replace(/~/g, '\\textasciitilde{}').replace(/\^/g, '\\textasciicircum{}')
+            .replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺]+/g, m => '$^{' + [...m].map(c => SUP[c]).join('') + '}$')
+            .replace(/[₀₁₂₃₄₅₆₇₈₉]+/g, m => '$_{' + [...m].map(c => SUB[c]).join('') + '}$')
+            .replace(/[νμηωσδελΔ‡→≥≤±×−]/g, c => '$' + GREEK[c] + '$')
+            .replace(/\$\$/g, '');
+    }
 
     /** rows: array of arrays of strings; header: array; returns a booktabs table. */
     function latexTable(header, rows, caption, label) {

@@ -19,8 +19,11 @@
         showValues: true, showTypes: true, gridLines: true, showRefLine: true, lineStyle: 'solid',
         dotSize: 6.5, minColor: '', tsColor: '', showYAxis: true, showXAxis: true, overlays: true, ptab: 'species', ws: 'structures',
         style: 'ballstick', labels: 'none', hideH: false,
-        sw: 320, bh: 270, tw: 480, ew: 270, oh: 0, hidden: '', theme: 'dark', vpBg: 'dark'
+        sw: 320, bh: 270, tw: 480, ew: 270, oh: 0, hidden: '', theme: 'dark', vpBg: 'dark',
+        // thermochemistry and conformers (Analysis ▸ Thermochemistry / Conformers)
+        thT: '', thQs: 'none', thCut: 100, thQh: false, thScale: 1, thSS: false, thConc: 1, confMode: 'boltzmann', chargeScheme: ''
     };
+    const THERMO_KEYS = ['thT', 'thQs', 'thCut', 'thQh', 'thScale', 'thSS', 'thConc', 'confMode', 'chargeScheme'];
     const PERSIST = Object.keys(DEFAULTS).filter(k => k !== 'refId');
     const PROJECT_FORMAT = 1;
     const MENU_IDS = ['file', 'edit', 'view', 'export', 'window', 'help'];
@@ -33,7 +36,9 @@
         } catch (e) { /* storage unavailable */ }
         if (!NS.UNITS[s.unit]) s.unit = DEFAULTS.unit;
         if (!NS.ENERGY_TYPES[s.energyType]) s.energyType = DEFAULTS.energyType;
-        if (!['files', 'structures', 'table', 'profile'].includes(s.ws)) s.ws = 'structures';
+        if (!['files', 'structures', 'table', 'profile', 'analysis'].includes(s.ws)) s.ws = 'structures';
+        if (!['none', 'grimme', 'truhlar'].includes(s.thQs)) s.thQs = 'none';
+        if (!['lowest', 'boltzmann', 'ensemble'].includes(s.confMode)) s.confMode = 'boltzmann';
         if (s.theme !== 'light') s.theme = 'dark';
         return s;
     }
@@ -122,8 +127,11 @@
             const sp = NS.makeSpecies(pair);
             sp.logIds = [pair.freq, pair.sp].filter(Boolean).map(l => l.id);
             const old = prev.get(sp.key);
-            if (old) { sp.title = old.title; sp.role = old.role; sp.stageLabel = old.stageLabel; }
+            if (old) { sp.title = old.title; sp.role = old.role; sp.stageLabel = old.stageLabel; sp.confGroup = old.confGroup || ''; sp.concOverride = old.concOverride || null; }
             sp.formula = NS.hillFormula(sp.atoms);
+            completeFromHess(sp);
+            applyThermo(sp);
+            collectProperties(sp);
             sp._ord = order.has(sp.key) ? order.get(sp.key) : 1e6 + i;
             return sp;
         });
@@ -135,8 +143,66 @@
         }
     }
 
+    const thermoSettings = () => {
+        const s = state.settings;
+        return { T: Number(s.thT) > 0 ? Number(s.thT) : '', qs: s.thQs, cutoff: Number(s.thCut) || 100, qh: !!s.thQh, scale: Number(s.thScale) || 1, ss: !!s.thSS, conc: Number(s.thConc) || 1 };
+    };
+    const thermoT = () => (Number(state.settings.thT) > 0 ? Number(state.settings.thT) : 298.15);
+
+    /** ORCA frequency logs without normal modes get them (and IR intensities) from a matching .hess file. */
+    function completeFromHess(sp) {
+        const f = sp._freq;
+        if (!f || f.program !== 'ORCA') return;
+        const h = state.logs.find(l => l.jobType === 'hess' && NS.sameGeometry(l.atoms, f.atoms, 0.02));
+        if (!h) return;
+        if (!(f.freqs && f.freqs.length)) { sp.freqsFromHess = true; }
+        if (!(sp.imaginaryModes && sp.imaginaryModes.length) && h.imaginaryModes.length) sp.imaginaryModes = h.imaginaryModes;
+        sp.hessFile = h.fileName;
+    }
+
+    /** Quasi-harmonic, temperature, scaling and standard-state corrections (Analysis ▸ Thermochemistry). */
+    function applyThermo(sp) {
+        sp.rawThermo = null; sp.thermoLabel = ''; sp.thermoCorr = null;
+        const f = sp._freq;
+        if (!f) return;
+        const set = thermoSettings();
+        const c = NS.analysis.correctThermo(f, set, sp.multiplicity, sp.concOverride);
+        if (!c) return;
+        const keys = ['zpeCorr', 'thermalEnergyCorr', 'thermalEnthalpyCorr', 'thermalGibbsCorr'];
+        if (keys.every(k => (c[k] === null && sp[k] === null) || Math.abs((c[k] || 0) - (sp[k] || 0)) < 1e-12)) { sp.thermoCorr = c; return; }
+        sp.rawThermo = {};
+        keys.concat(['sumElecZpe', 'sumElecThermalE', 'sumElecThermalH', 'sumElecThermalG']).forEach(k => { sp.rawThermo[k] = sp[k]; });
+        keys.forEach(k => { sp[k] = c[k]; });
+        const plus = v => (sp.elecEnergy !== null && v !== null ? sp.elecEnergy + v : null);
+        sp.sumElecZpe = plus(sp.zpeCorr); sp.sumElecThermalE = plus(sp.thermalEnergyCorr);
+        sp.sumElecThermalH = plus(sp.thermalEnthalpyCorr); sp.sumElecThermalG = plus(sp.thermalGibbsCorr);
+        sp.thermoCorr = c;
+        sp.thermoLabel = NS.analysis.thermoLabel(Object.assign({}, set, { conc: c.conc }));
+        c.notes.forEach(n => sp.warnings.push(n));
+    }
+
+    /** Property logs (charges, orbitals, NMR, TD-DFT) that belong to a species: its own logs plus aux logs of the same geometry. */
+    function propertyLogs(sp) {
+        const own = [sp._sp, sp._freq].filter(Boolean);
+        const extra = state.logs.filter(l => !own.includes(l) && (l.aux || l.excluded) && l.jobType !== 'hess' && !(l.path && l.path.points && l.path.points.length) && NS.sameGeometry(l.atoms, sp.atoms, 0.05));
+        return own.concat(extra);
+    }
+
+    function collectProperties(sp) {
+        const sets = {};
+        propertyLogs(sp).forEach(l => Object.entries(l.charges || {}).forEach(([k, v]) => { if (!sets[k] && Array.isArray(v) && v.length === sp.atoms.length) sets[k] = v; }));
+        sp.chargeSets = sets;
+        const scheme = state.settings.chargeScheme;
+        sp.viewCharges = sets[scheme] || sets.nbo || sets.cm5 || sets.hirshfeld || sets.mulliken || sets.loewdin || null;
+    }
+
+    /** Species list used for the profile: conformer groups collapse into one ensemble species. */
+    function profileSpecies() {
+        return NS.mergeConformers(state.files, state.settings.confMode, thermoT());
+    }
+
     function currentProfile() {
-        return NS.buildProfile(state.files, typeInfo().key, state.settings.refId);
+        return NS.buildProfile(profileSpecies(), typeInfo().key, state.settings.refId);
     }
 
     function stageGraph(profile) {
@@ -177,7 +243,11 @@
         renderBottom();
         renderFiles();
         showActive();
+        if (state.settings.ws === 'analysis' && NS.AnalysisUI) NS.AnalysisUI.render();
     }
+
+    /** Re-applies thermochemistry / conformer / charge settings to every species and redraws. */
+    function refresh() { rebuildSpecies(); save(); renderAll(); }
 
     function renderChrome() {
         const n = state.files.length;
@@ -454,7 +524,10 @@
         }
         $('#checksBody').innerHTML = items.length ? items.map(i => `<li class="${i[0] ? 'ok' : 'warn'}"><i></i>${esc(i[1])}</li>`).join('') : '<li class="muted">Nothing to check yet.</li>';
         const notes = items.filter(i => !i[0]).map(i => ({ t: 'Check', w: i[1] }));
-        const all = msgs.concat(notes);
+        const seen = new Set(msgs.map(m => m.t + '|' + m.w));
+        state.health = files.length ? NS.analysis.healthChecks(files, state.logs) : [];
+        const health = state.health.filter(h => h.level !== 'info').map(h => ({ t: h.who, w: h.msg, level: h.level })).filter(h => !seen.has(h.t + '|' + h.w));
+        const all = msgs.concat(notes, health);
         $('#msgCount').textContent = String(all.length);
         $('#msgCount').classList.toggle('zero', !all.length);
         $('#msgBody').innerHTML = all.length ? all.map(m => `<div class="mrow"><i class="dot bad"></i><b>${esc(m.t)}</b> ${esc(m.w)}</div>`).join('') : '<p class="files-empty">No messages. All files parsed cleanly.</p>';
@@ -476,8 +549,19 @@
         const box = $('#filesBody');
         if (!state.logs.length) { box.innerHTML = '<p class="files-empty">No files loaded. Use File ▸ Open log files, or drop them anywhere on this window.</p>'; $('#filesNote').textContent = ''; return; }
         $('#filesNote').textContent = `${state.logs.length} log file${state.logs.length === 1 ? '' : 's'}`;
-        const rows = state.logs.map(l => `<tr><td>${esc(l.fileName)}</td><td>${esc(l.program)}</td><td>${l.jobType === 'sp' ? 'single point' : 'frequency'}</td><td class="n">${l.atoms.length}</td><td class="n">${l.elecEnergy === null || l.elecEnergy === undefined ? 'N/A' : l.elecEnergy.toFixed(6)}</td><td>${l.terminatedNormally === false ? '⚠ not terminated' : 'ok'}</td><td><button type="button" class="mini" data-rmlog="${esc(l.id)}">Remove</button></td></tr>`).join('');
-        box.innerHTML = `<table class="tbl"><thead><tr><th>File</th><th>Program</th><th>Job</th><th class="n">Atoms</th><th class="n">E (Eh)</th><th>Status</th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
+        const rows = state.logs.map(l => `<tr><td>${esc(l.fileName)}</td><td>${esc(l.program)}</td><td>${esc(jobKind(l))}</td><td class="n">${l.atoms.length}</td><td class="n">${l.elecEnergy === null || l.elecEnergy === undefined ? 'N/A' : l.elecEnergy.toFixed(6)}</td><td>${l.terminatedNormally === false ? '⚠ not terminated' : 'ok'}</td><td>${l.jobType === 'hess' ? '<span class="muted">modes only</span>' : `<label class="chk"><input type="checkbox" data-uselog="${esc(l.id)}"${l.excluded ? '' : ' checked'}> use</label>`}</td><td><button type="button" class="mini" data-rmlog="${esc(l.id)}">Remove</button></td></tr>`).join('');
+        box.innerHTML = `<table class="tbl"><thead><tr><th>File</th><th>Program</th><th>Job</th><th class="n">Atoms</th><th class="n">E (Eh)</th><th>Status</th><th title="Use this log as a structure in the energy profile and table">Profile</th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
+    }
+
+    function jobKind(l) {
+        if (l.jobType === 'hess') return 'ORCA .hess (modes)';
+        const k = [];
+        if (l.path && l.path.kind) k.push({ irc: 'IRC', scan: 'relaxed scan', neb: 'NEB' }[l.path.kind]);
+        if (l.jobType === 'freq') k.push(l.imaginaryFreqCount ? `frequency (TS, ${l.imaginaryFreqCount} imag.)` : 'frequency');
+        else if (!k.length) k.push(l.optSteps && l.optSteps.length > 1 ? 'optimisation' : 'single point');
+        if (l.nmr && l.nmr.length) k.push('NMR');
+        if (l.excitations && l.excitations.length) k.push('TD-DFT');
+        return k.join(' + ');
     }
 
     function moveSpecies(id, targetId, after) {
@@ -569,6 +653,8 @@
                 onReadout: text => setMeasureTag(text),
                 onVibrationChange: on => { $('#vibBtn').setAttribute('aria-pressed', String(on)); }
             });
+            if (state.overlay && state.overlay.forId === sp.id) state.viewer.setOverlay(state.overlay.atoms);
+            if (state.view.labels === 'charge' && !sp.viewCharges) toast('This structure has no atomic charges in its logs (run a population analysis).', 'info');
         } catch (err) {
             console.error(err);
             const m = $('#vpMsg');
@@ -728,9 +814,15 @@
             const k = `${file.name}|${file.size}`;
             if (seen.has(k)) { dup.push(file.name); continue; }
             try {
-                const parsed = NS.parseDFTLog(file.name, await readFileText(file));
+                const text = await readFileText(file);
+                const parsed = /\.hess$/i.test(file.name) ? NS.parseHessLog(file.name, text) : NS.parseDFTLog(file.name, text);
                 if (parsed.program === 'Unknown') rejected.push(file.name);
-                else { parsed.fileSize = file.size; added.push(parsed); seen.add(k); }
+                else {
+                    parsed.fileSize = file.size;
+                    // fragment single points written by Analysis ▸ Distortion / interaction stay out of the profile
+                    if (/_frag[AB]_dist/i.test(file.name)) { parsed.excluded = true; parsed.aux = true; }
+                    added.push(parsed); seen.add(k);
+                }
             } catch (err) { console.error(err); failed.push(file.name); }
             await new Promise(r => setTimeout(r, 0));
         }
@@ -746,6 +838,8 @@
             renderAll();
             if (state.settings.ws === 'files') setWs('structures');
             const paired = state.files.filter(f => f.freqFileName && f.spFileName).length;
+            const aux = added.filter(l => l.excluded).length;
+            if (aux) notes.push(`${aux} IRC / scan / NMR / TD-DFT / .hess file(s) kept out of the profile (see Analysis).`);
             toast([`Loaded ${added.length} log file(s) → ${state.files.length} structure(s), ${paired} paired (freq + sp).`].concat(notes).join(' '), notes.length ? 'info' : 'success');
         } else if (notes.length) toast(notes.join(' '), rejected.length || failed.length ? 'error' : 'info');
     }
@@ -754,6 +848,9 @@
         state.projName = 'Demo_Reaction';
         const files = NS.buildSampleLogs().map(s => new File([s.text], s.fileName, { type: 'text/plain' }));
         await handleFiles(files);
+        // the demo has two conformers of Int-II: combine them (Analysis ▸ Conformers)
+        const conf = state.files.filter(f => /^Int-II(_conf\d+)?$/.test(f.title));
+        if (conf.length > 1) { conf.forEach(f => { f.confGroup = 'Int-II'; }); refresh(); }
     }
 
     function printReport() {
@@ -797,12 +894,12 @@
 
     function saveProject() {
         if (!state.files.length) { toast('Load some log files first.', 'info'); return; }
-        const keys = ['coordFormat', 'energyFormat', 'unit', 'energyType', 'showValues', 'gridLines', 'lineStyle', 'showRefLine', 'showTypes', 'dotSize', 'minColor', 'tsColor', 'showYAxis', 'showXAxis', 'refId'];
+        const keys = ['coordFormat', 'energyFormat', 'unit', 'energyType', 'showValues', 'gridLines', 'lineStyle', 'showRefLine', 'showTypes', 'dotSize', 'minColor', 'tsColor', 'showYAxis', 'showXAxis', 'refId'].concat(THERMO_KEYS);
         const settings = {};
         keys.forEach(k => { settings[k] = state.settings[k]; });
         const project = {
             app: 'LogiDFT', format: PROJECT_FORMAT, savedAt: new Date().toISOString(), logs: state.logs,
-            species: state.files.map(f => ({ key: f.key, title: f.title, role: f.role, stageLabel: f.stageLabel })),
+            species: state.files.map(f => ({ key: f.key, title: f.title, role: f.role, stageLabel: f.stageLabel, confGroup: f.confGroup || '', concOverride: f.concOverride || null })),
             parents: state.parents, edgeStyles: state.edgeStyles, settings
         };
         downloadText(JSON.stringify(project), `LogiDFT_project_${stamp()}.logidft`, 'application/json');
@@ -822,11 +919,13 @@
             if (l.program !== 'Gaussian' && l.program !== 'ORCA') bad('The project file is damaged.');
             if (!Array.isArray(l.atoms) || l.atoms.length > 5000 || !l.atoms.every(a => a && typeof a.symbol === 'string' && num(a.x) && num(a.y) && num(a.z))) bad('The project file is damaged.');
             if (!Array.isArray(l.warnings)) l.warnings = [];
+            sanitizeExtras(l, num);
             return l;
         });
         const species = (Array.isArray(p.species) ? p.species : []).filter(x => x && typeof x.key === 'string').map(x => ({
             key: x.key, title: typeof x.title === 'string' ? x.title.slice(0, 200) : '',
-            role: x.role === 'balance' ? 'balance' : 'stage', stageLabel: typeof x.stageLabel === 'string' ? x.stageLabel.slice(0, 200) : ''
+            role: x.role === 'balance' ? 'balance' : 'stage', stageLabel: typeof x.stageLabel === 'string' ? x.stageLabel.slice(0, 200) : '',
+            confGroup: typeof x.confGroup === 'string' ? x.confGroup.slice(0, 200) : '', concOverride: num(x.concOverride) && x.concOverride > 0 ? x.concOverride : null
         }));
         const st = p.settings && typeof p.settings === 'object' ? p.settings : {};
         const hex = v => (typeof v === 'string' && (v === '' || /^#[0-9a-f]{6}$/i.test(v))) ? v : '';
@@ -840,6 +939,14 @@
         if (num(st.dotSize)) settings.dotSize = Math.max(3, Math.min(14, st.dotSize));
         settings.minColor = hex(st.minColor); settings.tsColor = hex(st.tsColor);
         settings.refId = typeof st.refId === 'string' ? st.refId.slice(0, 200) : '';
+        if (['none', 'grimme', 'truhlar'].includes(st.thQs)) settings.thQs = st.thQs;
+        if (['lowest', 'boltzmann', 'ensemble'].includes(st.confMode)) settings.confMode = st.confMode;
+        ['thQh', 'thSS'].forEach(k => { if (typeof st[k] === 'boolean') settings[k] = st[k]; });
+        if (st.thT === '' || (num(st.thT) && st.thT > 0 && st.thT < 5000)) settings.thT = st.thT;
+        if (num(st.thCut) && st.thCut > 0 && st.thCut < 1000) settings.thCut = st.thCut;
+        if (num(st.thScale) && st.thScale > 0.5 && st.thScale < 1.5) settings.thScale = st.thScale;
+        if (num(st.thConc) && st.thConc > 0 && st.thConc < 1000) settings.thConc = st.thConc;
+        if (typeof st.chargeScheme === 'string' && /^[a-z0-9]{0,12}$/.test(st.chargeScheme)) settings.chargeScheme = st.chargeScheme;
         const parents = {};
         if (p.parents && typeof p.parents === 'object') Object.keys(p.parents).forEach(k => { if (Array.isArray(p.parents[k])) parents[k] = p.parents[k].filter(v => typeof v === 'string'); });
         const edgeStyles = {};
@@ -854,6 +961,33 @@
         return { logs, species, settings, parents, edgeStyles };
     }
 
+    /** Drops extra fields of a project log that do not have the expected shape (untrusted file). */
+    function sanitizeExtras(l, num) {
+        const arrNum = v => Array.isArray(v) && v.every(num);
+        if (!arrNum(l.freqs)) l.freqs = [];
+        if (!arrNum(l.irIntensities)) l.irIntensities = [];
+        if (!arrNum(l.imaginaryFreqs)) l.imaginaryFreqs = [];
+        l.imaginaryFreqCount = l.imaginaryFreqs.length;
+        if (!Array.isArray(l.imaginaryModes) || !l.imaginaryModes.every(m => m && num(m.freq) && Array.isArray(m.disp) && m.disp.length === l.atoms.length && m.disp.every(arrNum))) l.imaginaryModes = [];
+        const charges = {};
+        if (l.charges && typeof l.charges === 'object') Object.keys(l.charges).forEach(k => { if (/^[a-z0-9]{1,12}$/.test(k) && arrNum(l.charges[k])) charges[k] = l.charges[k]; });
+        l.charges = charges;
+        const o = l.orbitals;
+        l.orbitals = o && typeof o === 'object' && num(o.homo) ? { homo: o.homo, lumo: num(o.lumo) ? o.lumo : null, homoAlpha: num(o.homoAlpha) ? o.homoAlpha : o.homo, lumoAlpha: num(o.lumoAlpha) ? o.lumoAlpha : null, homoBeta: num(o.homoBeta) ? o.homoBeta : null, lumoBeta: num(o.lumoBeta) ? o.lumoBeta : null } : null;
+        l.nmr = Array.isArray(l.nmr) ? l.nmr.filter(r => r && Number.isInteger(r.atom) && typeof r.symbol === 'string' && num(r.iso)).map(r => ({ atom: r.atom, symbol: r.symbol.slice(0, 3), iso: r.iso, aniso: num(r.aniso) ? r.aniso : 0 })) : [];
+        l.excitations = Array.isArray(l.excitations) ? l.excitations.filter(e => e && num(e.eV) && num(e.nm) && num(e.f)).map(e => ({ n: Number.isInteger(e.n) ? e.n : 0, label: String(e.label || '').slice(0, 20), eV: e.eV, nm: e.nm, f: e.f })) : [];
+        l.optSteps = Array.isArray(l.optSteps) ? l.optSteps.filter(st => st && Array.isArray(st.conv)).map(st => ({ energy: num(st.energy) ? st.energy : null, conv: st.conv.filter(c => c && typeof c.name === 'string' && num(c.threshold)).map(c => ({ name: c.name.slice(0, 30), value: num(c.value) ? c.value : null, threshold: c.threshold, ok: !!c.ok })) })) : [];
+        const okAtoms = a => Array.isArray(a) && a.every(x => x && typeof x.symbol === 'string' && num(x.x) && num(x.y) && num(x.z));
+        const p = l.path;
+        l.path = p && typeof p === 'object' && ['irc', 'scan', 'neb'].includes(p.kind) && Array.isArray(p.points)
+            ? { kind: p.kind, xLabel: String(p.xLabel || '').slice(0, 80), points: p.points.filter(q => q && num(q.x)).map(q => ({ x: q.x, energy: num(q.energy) ? q.energy : null, atoms: okAtoms(q.atoms) ? q.atoms : null })) } : null;
+        const t = l.thermoInfo;
+        l.thermoInfo = t && typeof t === 'object' ? { T: num(t.T) ? t.T : null, P: num(t.P) ? t.P : null, mass: num(t.mass) ? t.mass : null, rotTemps: arrNum(t.rotTemps) ? t.rotTemps : [], symNumber: num(t.symNumber) ? t.symNumber : null, linear: !!t.linear, baseQs: t.baseQs === 'grimme' ? 'grimme' : undefined } : null;
+        l.spin = l.spin && num(l.spin.value) ? { value: l.spin.value, ideal: num(l.spin.ideal) ? l.spin.ideal : null } : null;
+        l.aux = !!l.aux; l.excluded = !!l.excluded;
+        if (!['freq', 'sp', 'hess'].includes(l.jobType)) l.jobType = 'sp';
+    }
+
     async function openProject(file) {
         if (file && file.name) state.projName = file.name.replace(/\.[^.]+$/, '');
         if (!file) return;
@@ -866,9 +1000,9 @@
         state.logs = proj.logs;
         state.files = proj.species;
         state.activeId = '';
+        Object.assign(state.settings, proj.settings);
         rebuildSpecies();
         state.parents = proj.parents; state.edgeStyles = proj.edgeStyles;
-        Object.assign(state.settings, proj.settings);
         save();
         renderAll();
         if (state.settings.ws === 'files') setWs('structures');
@@ -892,6 +1026,7 @@
         $$('#wsTabs [data-ws]').forEach(b => { const on = b.dataset.ws === name; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
         root.requestAnimationFrame(() => {
             renderBottom();
+            if (name === 'analysis' && NS.AnalysisUI) NS.AnalysisUI.render();
             if (state.viewer) state.viewer.resize();
             else showActive();
         });
@@ -900,6 +1035,7 @@
     function select(id) {
         if (!id || id === state.activeId) return;
         state.activeId = id;
+        state.overlay = null;
         renderSelection();
     }
 
@@ -944,7 +1080,7 @@
         'export-profile-png': async () => { const b = profileSVG(currentProfile(), 'light'); if (!b.svg) { toast('Nothing to export yet.', 'error'); return; } const blob = await NS.svgToPngBlob(b.svg, 2); if (blob) download(blob, `LogiDFT_profile_${stamp()}.png`); else toast('Could not render the PNG.', 'error'); },
         'export-csv': () => { if (!state.files.length) { toast('Nothing to export yet.', 'error'); return; } downloadText(NS.buildCSV(state.files, currentProfile(), state.settings.unit, typeInfo().symbol), `LogiDFT_energies_${stamp()}.csv`, 'text/csv'); },
         'copy-xyz': () => { const sp = active(); if (!sp) { toast('No structure selected.', 'error'); return; } copyText(NS.toXYZ(sp), `Copied XYZ coordinates of ${sp.title}`); },
-        'edit-struct': () => { const sp = active(); if (!sp) return; $('#eName').value = sp.title; $('#eStage').value = sp.stageLabel || ''; const d = $('#editDlg'); d.returnValue = ''; if (d.showModal) d.showModal(); $('#eName').focus(); },
+        'edit-struct': () => { const sp = active(); if (!sp) return; $('#eName').value = sp.title; $('#eStage').value = sp.stageLabel || ''; $('#eConf').value = sp.confGroup || ''; $('#eConc').value = sp.concOverride || ''; const d = $('#editDlg'); d.returnValue = ''; if (d.showModal) d.showModal(); $('#eName').focus(); },
         'cancel-edit': () => { const d = $('#editDlg'); if (d.close) d.close('cancel'); },
         'privacy': () => { const d = $('#privDlg'); if (d.showModal) d.showModal(); },
         'about': () => { const d = $('#aboutDlg'); if (d.showModal) d.showModal(); },
@@ -1017,6 +1153,8 @@
             if (d) { closeMenus(); const fn = DO[d.dataset.do]; if (fn) fn(); return; }
             const rm = e.target.closest('[data-rm]');
             if (rm) { e.stopPropagation(); removeSpecies(rm.dataset.rm); return; }
+            const ul = e.target.closest('[data-uselog]');
+            if (ul) { const l = state.logs.find(x => x.id === ul.dataset.uselog); if (l) { l.excluded = !ul.checked; rebuildSpecies(); renderAll(); } return; }
             const rl = e.target.closest('[data-rmlog]');
             if (rl) { removeLog(rl.dataset.rmlog); return; }
             const row = e.target.closest('#outliner .row, #tblBody tr[data-id]');
@@ -1084,7 +1222,10 @@
             const sp = active(); if (!sp) return;
             const v = $('#eName').value.trim(); if (v) sp.title = v;
             sp.stageLabel = $('#eStage').value.trim();
-            renderAll();
+            sp.confGroup = $('#eConf').value.trim();
+            const c = parseFloat($('#eConc').value);
+            sp.concOverride = c > 0 ? c : null;
+            refresh();
         });
         $('#vibFmt').addEventListener('change', syncVibFormat);
         $('#vibBg').addEventListener('change', () => { vibBgTouched = true; });
@@ -1105,7 +1246,7 @@
 
         // files
         $('#fileInput').addEventListener('change', e => { handleFiles(e.target.files); e.target.value = ''; });
-        $('#dirInput').addEventListener('change', e => { handleFiles(Array.from(e.target.files).filter(f => /\.(log|out|txt)$/i.test(f.name))); e.target.value = ''; });
+        $('#dirInput').addEventListener('change', e => { handleFiles(Array.from(e.target.files).filter(f => /\.(log|out|txt|hess)$/i.test(f.name))); e.target.value = ''; });
         $('#projInput').addEventListener('change', e => { openProject(e.target.files[0]); e.target.value = ''; });
 
         // drag & drop anywhere
@@ -1256,6 +1397,10 @@
         renderAll();
     }
 
-    NS.BL = { state, handleFiles, loadSample, select };
+    NS.BL = {
+        state, handleFiles, loadSample, select, refresh, renderAll, rebuildSpecies, currentProfile, profileSpecies, stageGraph, profileSVG,
+        active, toast, download, downloadText, copyText, save, setWs, showActive, thermoT, propertyLogs, collectProperties, jobKind,
+        unitInfo, typeInfo, digits, setView, levelOf
+    };
     if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', init); else init();
 })(window);

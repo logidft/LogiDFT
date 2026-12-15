@@ -13,7 +13,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap">
-<link rel="stylesheet" href="css/logidft2.css?v=21">
+<link rel="stylesheet" href="css/logidft2.css?v=22">
+<link rel="stylesheet" href="css/logidft-analysis.css?v=1">
 <link rel="stylesheet" href="css/logidft-builder.css?v=18">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/3Dmol/3.0.0/3Dmol-min.js" integrity="sha384-im1q6KeE/I9CzisqKyDaaKEOraUbZkj2RCRtmq8lpMuZJTjPhLB1xXd8ZzMhxX3R" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 </head>
@@ -38,6 +39,7 @@
       <button type="button" role="tab" data-ws="structures" class="on">Structures</button>
       <button type="button" role="tab" data-ws="table">Energy Table</button>
       <button type="button" role="tab" data-ws="profile">Energy Profile</button>
+      <button type="button" role="tab" data-ws="analysis" title="Thermochemistry corrections, conformers, energetic span, health check, spectra, NMR, charges, IRC / scans, RMSD, distortion / interaction, follow-up inputs and exports">Analysis</button>
     </div>
     <span class="sep"></span>
     <select class="tsel" id="rbRef" data-set="refId" title="Reference structure for ΔG" aria-label="Reference structure"></select>
@@ -119,7 +121,7 @@
       <div class="vp-msg" id="vpMsg" hidden></div>
             <div class="vf">
               <select id="styleSel" aria-label="Style" title="Style"><option value="ballstick">Ball &amp; Stick</option><option value="stick">Stick</option><option value="sphere">Spacefill</option><option value="wire">Wire</option></select>
-              <select id="labelsSel" aria-label="Atom labels" title="Atom labels"><option value="none">Labels: off</option><option value="symbol">Labels: symbol</option><option value="number">Labels: number</option><option value="both">Labels: both</option></select>
+              <select id="labelsSel" aria-label="Atom labels" title="Atom labels"><option value="none">Labels: off</option><option value="symbol">Labels: symbol</option><option value="number">Labels: number</option><option value="both">Labels: both</option><option value="charge">Labels: charges</option></select>
               <button type="button" class="vf-b" id="measureBtn" aria-pressed="false" title="Measure: click 2 atoms = distance, 3 = angle, 4 = dihedral">Measure</button>
               <button type="button" class="vf-b" id="hideHBtn" aria-pressed="false" title="Show / hide hydrogens">Hide H</button>
               <button type="button" class="vf-b" data-do="toggle-spin" title="Auto-spin">Spin</button>
@@ -151,6 +153,11 @@
           <div class="dpane sip"><div class="si-bar"><b>SI text</b><span id="siName"></span><button type="button" class="mini" data-do="copy-si">Copy</button><button type="button" class="mini" data-do="copy-xyz" title="Copy the coordinates as XYZ">XYZ copy</button><button type="button" class="mini" data-do="export-xyz" title="Download the coordinates as an .xyz file">XYZ ↓</button><button type="button" class="ptog" data-do="min-dock" title="Collapse this panel" aria-label="Collapse this panel"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 14.5h18"/></svg></button></div><pre class="si-body" id="siBody"></pre></div>
           <div class="dpane msgp" hidden><div class="msg-body" id="msgBody"></div></div>
         </section>
+        <!-- Analysis workspace -->
+    <section class="ana area" id="anaView" aria-label="Analysis">
+      <nav class="anav" id="anaNav" aria-label="Analysis tools"></nav>
+      <div class="amain"><div class="ph"><span>Analysis</span><small id="anaFor"></small></div><div class="abody" id="anaBody"></div></div>
+    </section>
         <!-- Files workspace -->
     <section class="files area" id="filesView" aria-label="Files">
       <div class="ph"><span>&#128193; Loaded files</span><small id="filesNote"></small>
@@ -176,7 +183,7 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
   <div class="drag-veil" id="veil" hidden><div>Drop log files or a .logidft project</div></div>
-  <input type="file" id="fileInput" multiple hidden accept=".log,.out,.txt,.logidft">
+  <input type="file" id="fileInput" multiple hidden accept=".log,.out,.txt,.hess,.logidft">
   <input type="file" id="dirInput" multiple webkitdirectory hidden>
   <input type="file" id="projInput" hidden accept=".logidft,application/json">
 
@@ -185,6 +192,8 @@
       <h3>Edit structure</h3>
       <label class="df2">Name<input type="text" id="eName" autocomplete="off"></label>
       <label class="df2">Stage label <small>(shown in the profile and table; leave empty to use the name)</small><input type="text" id="eStage" autocomplete="off"></label>
+      <label class="df2">Conformer group <small>(structures with the same group are combined by Boltzmann weighting; leave empty for none)</small><input type="text" id="eConf" autocomplete="off" placeholder="e.g. Int1"></label>
+      <label class="df2">Concentration override, mol/L <small>(standard-state correction only; e.g. 55.5 for water as solvent)</small><input type="number" id="eConc" min="0" step="any" placeholder="use the global value"></label>
       <div class="dlg-btns"><button type="button" class="btn" data-do="copy-xyz">Copy XYZ</button><button type="button" class="btn" data-do="export-xyz">Download XYZ</button><span class="grow"></span><button type="button" class="btn" data-do="cancel-edit">Cancel</button><button value="ok" class="btn pri">Save</button></div>
     </form>
   </dialog>
@@ -246,11 +255,13 @@
 </div>
 
 <script src="js/logidft/data.js?v=3"></script>
-<script src="js/logidft/parser.js?v=3"></script>
-<script src="js/logidft/format.js?v=3"></script>
-<script src="js/logidft/species.js?v=3"></script>
+<script src="js/logidft/parse-props.js?v=1"></script>
+<script src="js/logidft/parser.js?v=4"></script>
+<script src="js/logidft/format.js?v=4"></script>
+<script src="js/logidft/analysis.js?v=1"></script>
+<script src="js/logidft/species.js?v=4"></script>
 <script src="js/logidft/sample.js?v=3"></script>
-<script src="js/logidft/viewer.js?v=8"></script>
+<script src="js/logidft/viewer.js?v=9"></script>
 <script src="js/logidft/profile.js?v=11"></script>
 <script src="js/logidft/chem.js?v=3"></script>
 <script src="js/logidft/embed.js?v=3"></script>
@@ -259,7 +270,8 @@
 <script src="js/logidft/formats.js?v=2"></script>
 <script src="js/logidft/builder-sketch.js?v=3"></script>
 <script src="js/logidft/gif.js?v=3"></script>
-<script src="js/logidft/blender.js?v=20"></script>
+<script src="js/logidft/blender.js?v=21"></script>
+<script src="js/logidft/analysis-ui.js?v=1"></script>
 <script src="js/logidft/builder.js?v=8"></script>
 </body>
 </html>
