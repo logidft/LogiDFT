@@ -187,6 +187,9 @@
                 const s = v.modelToScreen([{ x: p[0], y: p[1], z: p[2] }, { x: p[0] + ex[0], y: p[1] + ex[1], z: p[2] + ex[2] }]);
                 return [s[0].x - box.left, s[0].y - box.top, rotQ(p, q)[2], Math.hypot(s[1].x - s[0].x, s[1].y - s[0].y) / 0.5];
             };
+            // 3Dmol cannot project while its canvas has no size (hidden workspace): skip this frame
+            const t0 = atoms.length ? proj([atoms[0].x, atoms[0].y, atoms[0].z]) : [0, 0, 0, 1];
+            if (!t0.every(Number.isFinite)) return '';
             const out = NS2.pubDraw(atoms, keep, this.pubBonds.list, NS2.pubRadius, proj, 'pv' + (++pubSeq) + '_');
             let labels = '';
             const mode = this.state.labels;
@@ -216,10 +219,13 @@
             let view;
             try { view = this.viewer.getView(); } catch (e) { return; }
             const W = this.container.clientWidth, H = this.container.clientHeight;
+            if (!W || !H) return;   // hidden (another workspace): draw when it is shown again
             const sig = JSON.stringify([view, W, H, this.state.hideH, this.state.labels, this.file.atoms.length]);
             if (sig === this.pubSig) return;
+            const svg = this.pubSVG(W, H);
+            if (!svg) return;   // try again next frame
             this.pubSig = sig;
-            d.innerHTML = this.pubSVG(W, H);
+            d.innerHTML = svg;
         }
 
         clearLabels() {
