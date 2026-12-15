@@ -255,3 +255,6 @@ input[type=range]{width:100%;accent-color:var(--blue)}
   border-radius: 3px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap; flex: none
 }
 #app .mini svg.ic, #app .vf-b svg.ic, #app .bi svg.ic, #app .bt2 svg.ic { width: 14px; height: 14px; margin: 0 }
+/* one button size in both workspaces: 24px high, 12px text (top bar, chips, pane toggles, program switch) */
+#app .tb, #app .chip, #app .ptog, #app .bptog, #app .seg2 > button { box-sizing:border-box; height:24px; min-height:24px; font-size:12px; line-height:1 }
+#app .chip, #app .seg2 > button { display:inline-flex; align-items:center; justify-content:center; padding-top:0; padding-bottom:0 }
