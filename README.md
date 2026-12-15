@@ -1,16 +1,73 @@
-## Hi there 👋
+<div align="center">
 
-<!--
-**logidft/LogiDFT** is a ✨ _special_ ✨ repository because its `README.md` (this file) appears on your GitHub profile.
+<a href="https://harigroup.orgchem.iisc.ac.in/logidft.2.0.html">
+  <img src="logidft_logo.svg" alt="LogiDFT logo" width="160">
+</a>
 
-Here are some ideas to get you started:
+<h1>LogiDFT 2.0</h1>
 
-- 🔭 I’m currently working on ...
-- 🌱 I’m currently learning ...
-- 👯 I’m looking to collaborate on ...
-- 🤔 I’m looking for help with ...
-- 💬 Ask me about ...
-- 📫 How to reach me: ...
-- 😄 Pronouns: ...
-- ⚡ Fun fact: ...
--->
+<h3>DFT log parser, Supporting-Information generator and molecule builder for Gaussian and ORCA</h3>
+
+[![Website](https://img.shields.io/badge/launch-LogiDFT%202.0-263A67)](https://harigroup.orgchem.iisc.ac.in/logidft.2.0.html)
+[![Runs in](https://img.shields.io/badge/runs%20in-your%20browser-1f6feb)](#privacy)
+[![Built with](https://img.shields.io/badge/built%20with-HTML%20%7C%20CSS%20%7C%20JS-e34c26)](#technologies)
+[![License](https://img.shields.io/badge/licence-free%20for%20academia%20%26%20industry%2C%20non--commercial-f59e0b)](#license)
+[![Developed by](https://img.shields.io/badge/developed%20by-Chemora%20Art-12a58a)](https://www.chemora.art/)
+[![Last commit](https://img.shields.io/github/last-commit/logidft/LogiDFT?color=facc15)](https://github.com/logidft/LogiDFT/commits/main)
+
+</div>
+
+**LogiDFT** is a free workspace for computational and synthetic organic chemists. It turns Gaussian and ORCA output files into Supporting-Information text, 3D structures, energy tables and reaction energy profiles, and it builds new input files. It was developed by **Tushar Singha** in the **Hari Group** (Principal Investigator: **Dr. Durga Prasad Hari**), Department of Organic Chemistry, IISc Bengaluru, and built in collaboration with [**Chemora Art**](https://www.chemora.art/).
+
+## Live Website
+
+**https://harigroup.orgchem.iisc.ac.in/logidft.2.0.html**
+
+A how-to guide is in [`downloads/LogiDFT_2.0_How_to_Use.pdf`](downloads/LogiDFT_2.0_How_to_Use.pdf).
+
+## What It Does
+
+- **Analyse:** turns Gaussian and ORCA log files into Supporting-Information text, 3D structures, an energy table and a balanced, branched reaction energy profile.
+- **Builder:** draws a molecule in 2D, shows it in 3D, edits bonds, angles and dihedrals, and writes Gaussian or ORCA input files.
+
+## Privacy
+
+Files are parsed locally in your browser. LogiDFT has no upload, no server-side storage and no login, so your unpublished data never leaves your device.
+
+## Technologies
+
+HTML, CSS and vanilla JavaScript, with [3Dmol.js](https://3dmol.csb.pitt.edu/) for the 3D viewer. No build step and no backend.
+
+## License
+
+Copyright (c) 2026 Tushar Singha. All rights reserved, except as follows.
+
+LogiDFT is **free to use for academic and industry work**, including research, teaching and internal R&D, and the source is open for you to read, modify and contribute to.
+
+**Commercial use is not permitted** without written permission from the author. This includes selling LogiDFT or a derivative, bundling it into a paid product, and offering it as a paid service. Please keep the copyright notice and the credit to the Hari Group, IISc Bangalore.
+
+This is a source-available licence, not an OSI-approved open-source licence. For commercial licensing or any other permission, write to the author.
+
+## Contribute
+
+Contributions from academia and industry are welcome, whether you are a chemist, a developer or both.
+
+- **Report a bug or suggest a feature:** open an [issue](https://github.com/logidft/LogiDFT/issues). Sample log files help a lot (please remove anything unpublished or confidential first).
+- **Add or improve a parser:** support for another program or log format, or another output format, is especially welcome.
+- **Send a pull request:** fork the repository, make your change on a branch and open a pull request describing what it does and how you tested it.
+- **Share ideas:** write to the author with suggestions, questions or collaboration proposals.
+
+By contributing, you agree that your contribution may be distributed under the licence above.
+
+## Developer
+
+**Tushar Singha**, PhD scholar, Department of Organic Chemistry, Indian Institute of Science, Bangalore (Hari Group).
+
+[Email](mailto:tushraas@iisc.ac.in) · [LinkedIn](https://www.linkedin.com/in/tushraa) · [Google Scholar](https://scholar.google.com/citations?user=_lpZUwwAAAAJ&hl=en) · [ORCID](https://orcid.org/0000-0002-9424-6460)
+
+
+<div align="center">
+
+© 2026 Tushar Singha. Built in collaboration with the Hari Group, IISc Bangalore by <a href="https://www.chemora.art/">Chemora Art</a>.
+
+</div>
