@@ -239,10 +239,16 @@
         const cx = atoms.reduce((t, a) => t + a.x, 0) / atoms.length, cy = atoms.reduce((t, a) => t + a.y, 0) / atoms.length, cz = atoms.reduce((t, a) => t + a.z, 0) / atoms.length;
         const q = Array.isArray(opts.rot) && opts.rot.length === 4 && opts.rot.every(Number.isFinite) ? opts.rot : null;
         // camera looks down -z: x to the right, y up, larger z nearer
-        const Q = atoms.map(a => { const v = [a.x - cx, a.y - cy, a.z - cz]; return q ? rotateQ(v, q) : v; });
+        const Q0 = atoms.map(a => { const v = [a.x - cx, a.y - cy, a.z - cz]; return q ? rotateQ(v, q) : v; });
+        // perspective as in the Structures viewer (3Dmol after zoomTo: 20 degree field of view, camera at
+        // R / tan(10 deg) from the centre, R = farthest atom, at least 2.5 A); opts.perspective === false draws it flat
+        const Rmax = Math.max(2.5, ...Q0.map(p => Math.hypot(p[0], p[1], p[2])));
+        const camD = opts.perspective === false ? Infinity : Rmax / Math.tan(Math.PI / 18);
+        const persp = z => (isFinite(camD) ? camD / (camD - z) : 1);
+        const Q = Q0.map(p => { const k = persp(p[2]); return [p[0] * k, p[1] * k, p[2], k]; });
         const rad = a => (style === 'sphere' ? 0.8 * (VDW[a.symbol] || 2.0) : style === 'stick' ? 0.2 : style === 'wire' ? 0.05 : (balls[a.symbol] || balls.default));
         let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
-        Q.forEach((p, i) => { if (!keep[i]) return; const r = rad(atoms[i]); x0 = Math.min(x0, p[0] - r); x1 = Math.max(x1, p[0] + r); y0 = Math.min(y0, p[1] - r); y1 = Math.max(y1, p[1] + r); });
+        Q.forEach((p, i) => { if (!keep[i]) return; const r = rad(atoms[i]) * p[3]; x0 = Math.min(x0, p[0] - r); x1 = Math.max(x1, p[0] + r); y0 = Math.min(y0, p[1] - r); y1 = Math.max(y1, p[1] + r); });
         const pad = 8, sc = Math.min((W - 2 * pad) / Math.max(x1 - x0, 0.5), (H - 2 * pad) / Math.max(y1 - y0, 0.5));
         const ox = W / 2 - sc * (x0 + x1) / 2, oy = H / 2 + sc * (y0 + y1) / 2;
         const X = p => ox + sc * p[0], Y = p => oy - sc * p[1];
@@ -250,8 +256,9 @@
         const items = [];
         if (style !== 'wire') Q.forEach((p, i) => { if (keep[i]) items.push({ z: p[2], atom: i }); });
         bonds.forEach(bd => {
-            const A = Q[bd.a], B = Q[bd.b], M = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2, (A[2] + B[2]) / 2];
-            items.push({ z: (A[2] + M[2]) / 2 - 0.001, seg: [A, M], el: atoms[bd.a].symbol }, { z: (B[2] + M[2]) / 2 - 0.001, seg: [B, M], el: atoms[bd.b].symbol });
+            const A = Q[bd.a], B = Q[bd.b], mz = (A[2] + B[2]) / 2, mk = persp(mz);
+            const M = [(Q0[bd.a][0] + Q0[bd.b][0]) / 2 * mk, (Q0[bd.a][1] + Q0[bd.b][1]) / 2 * mk, mz, mk];
+            items.push({ z: (A[2] + M[2]) / 2 - 0.001, seg: [A, M], el: atoms[bd.a].symbol, k: (A[3] + mk) / 2 }, { z: (B[2] + M[2]) / 2 - 0.001, seg: [B, M], el: atoms[bd.b].symbol, k: (B[3] + mk) / 2 });
         });
         items.sort((p1, p2) => p1.z - p2.z);
         const id = 'sg' + (++svgSeq), used = {};
@@ -260,11 +267,11 @@
         const body = items.map(it => {
             if (it.seg) {
                 const [p1, p2] = it.seg, col = style === 'ballstick' ? bondCol : colourOf(it.el);
-                return `<line x1="${f(X(p1))}" y1="${f(Y(p1))}" x2="${f(X(p2))}" y2="${f(Y(p2))}" stroke="${col}" stroke-width="${bw.toFixed(1)}" stroke-linecap="${style === 'ballstick' ? 'round' : 'butt'}"/>`;
+                return `<line x1="${f(X(p1))}" y1="${f(Y(p1))}" x2="${f(X(p2))}" y2="${f(Y(p2))}" stroke="${col}" stroke-width="${(style === 'wire' ? bw : bw * it.k).toFixed(1)}" stroke-linecap="${style === 'ballstick' ? 'round' : 'butt'}"/>`;
             }
             const a = atoms[it.atom], p = Q[it.atom], sym = a.symbol;
             used[sym] = true;
-            const r = Math.max(style === 'stick' ? bw / 2 : 2, rad(a) * sc);
+            const r = Math.max(style === 'stick' ? bw * p[3] / 2 : 2, rad(a) * sc * p[3]);
             return `<circle cx="${f(X(p))}" cy="${f(Y(p))}" r="${r.toFixed(1)}" fill="url(#${id}${sym})"${style === 'stick' ? '' : ' stroke="#303030" stroke-width="0.4"'}/>`;
         }).join('');
         const defs = Object.keys(used).map(sym => {
