@@ -250,11 +250,16 @@ input[type=range]{width:100%;accent-color:var(--blue)}
 
 /* One size for every action button, matching the viewport bar buttons (Animate TS, Save GIF / MP4, Frame):
    24 px tall, 12 px text, 9 px side padding, 3 px corners. Tabs, top-bar icons and chip close marks keep their own size. */
-#app .mini, #app .vf-b, #app .bi, #app .bt2 {
+#app .mini, #app .bi {
   box-sizing: border-box; height: 24px; min-height: 24px; padding: 0 9px; font-size: 12px; line-height: 1;
   border-radius: 3px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap; flex: none
 }
-#app .mini svg.ic, #app .vf-b svg.ic, #app .bi svg.ic, #app .bt2 svg.ic { width: 14px; height: 14px; margin: 0 }
-/* one button size in both workspaces: 24px high, 12px text (top bar, chips, pane toggles, program switch) */
-#app .tb, #app .chip, #app .ptog, #app .bptog, #app .seg2 > button { box-sizing:border-box; height:24px; min-height:24px; font-size:12px; line-height:1 }
-#app .chip, #app .seg2 > button { display:inline-flex; align-items:center; justify-content:center; padding-top:0; padding-bottom:0 }
+#app .mini svg.ic, #app .bi svg.ic { width: 14px; height: 14px; margin: 0 }
+/* two sizes, as in the Builder: buttons in the top bar and panel headers 24px; tool-bar buttons inside panels
+   (drawing tools, elements, 3D viewer bars of both workspaces, program switch) 28px; all 12px text */
+#app .tb, #app .chip, #app .ptog, #app .bptog { box-sizing:border-box; height:24px; min-height:24px; font-size:12px; line-height:1 }
+#app .chip { display:inline-flex; align-items:center; justify-content:center; padding-top:0; padding-bottom:0 }
+#app .vf-b { box-sizing:border-box; height:28px; min-height:28px; padding:0 9px; font-size:12px; line-height:1; border-radius:3px; display:inline-flex; align-items:center; justify-content:center; gap:5px; white-space:nowrap; flex:none }
+#app .vf-b svg.ic, #app .bt2 svg.ic { width:16px; height:16px; margin:0 }
+#app .seg2 > button { box-sizing:border-box; height:28px; min-height:28px; font-size:12px; line-height:1; display:inline-flex; align-items:center; justify-content:center; padding-top:0; padding-bottom:0 }
+#app .vf select, #app .b3bar select, #app .vf .seg button { box-sizing:border-box; height:28px }
