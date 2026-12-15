@@ -68,12 +68,11 @@
         return parts.join(' ');
     }
 
-    // ------------------------------------------------------------------ 3D structure picture (ball-and-stick SVG)
+    // ------------------------------------------------------------------ 3D structure picture (drawn like the Structures viewer)
 
     const CPK = { H: '#f4f4f4', C: '#8c8c8c', N: '#3050f8', O: '#e8191c', B: '#ffb5b5', F: '#90e050', Si: '#f0c8a0', P: '#ff8000', S: '#ffd22e',
         Cl: '#1ff01f', Br: '#a62929', I: '#940094', Ni: '#50d050', Pd: '#006985', Pt: '#d0d0e0', Cu: '#c88033', Fe: '#e06633', Co: '#f090a0', Zn: '#7d80b0',
         Ru: '#248f8f', Rh: '#0a7d8c', Ir: '#175487', Au: '#ffd123', Ag: '#c0c0c0', Mn: '#9c7ac7', Ti: '#bfc2c7', Li: '#cc80ff', Na: '#ab5cf2', K: '#8f40d4', Mg: '#8aff00', Ca: '#3dff00' };
-    const METALS = new Set(['Ni', 'Pd', 'Pt', 'Cu', 'Fe', 'Co', 'Zn', 'Ru', 'Rh', 'Ir', 'Au', 'Ag', 'Mn', 'Ti', 'Cr', 'Mo', 'Zr', 'Cd', 'Hg', 'Sn', 'Pb', 'Sb', 'Li', 'Na', 'K', 'Mg', 'Ca']);
     let svgSeq = 0;
 
     function shade(hex, t) { // t>0 lightens, t<0 darkens
@@ -82,70 +81,65 @@
         return '#' + [n >> 16, (n >> 8) & 255, n & 255].map(c).map(v => v.toString(16).padStart(2, '0')).join('');
     }
 
-    /** Principal axes of a point cloud (columns = axes sorted by decreasing spread). */
-    function principalAxes(P) {
-        const n = P.length, C = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
-        P.forEach(p => { for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) C[i][j] += p[i] * p[j] / n; });
-        let V = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
-        for (let sweep = 0; sweep < 30; sweep++) {
-            let off = 0;
-            for (let p = 0; p < 2; p++) for (let q = p + 1; q < 3; q++) {
-                if (Math.abs(C[p][q]) < 1e-12) continue;
-                off += Math.abs(C[p][q]);
-                const th = (C[q][q] - C[p][p]) / (2 * C[p][q]);
-                const t = Math.sign(th || 1) / (Math.abs(th) + Math.sqrt(th * th + 1)), c = 1 / Math.sqrt(t * t + 1), sn = t * c;
-                for (let k = 0; k < 3; k++) { const a = C[k][p], b = C[k][q]; C[k][p] = c * a - sn * b; C[k][q] = sn * a + c * b; }
-                for (let k = 0; k < 3; k++) { const a = C[p][k], b = C[q][k]; C[p][k] = c * a - sn * b; C[q][k] = sn * a + c * b; }
-                for (let k = 0; k < 3; k++) { const a = V[k][p], b = V[k][q]; V[k][p] = c * a - sn * b; V[k][q] = sn * a + c * b; }
-            }
-            if (off < 1e-10) break;
-        }
-        const order = [0, 1, 2].sort((a, b) => C[b][b] - C[a][a]);
-        return order.map(i => [V[0][i], V[1][i], V[2][i]]); // rows = axes
+    // van der Waals radii (Å) for the spacefill style, as in 3Dmol
+    const VDW = { H: 1.2, C: 1.7, N: 1.55, O: 1.52, F: 1.47, P: 1.8, S: 1.8, Cl: 1.75, Br: 1.85, I: 1.98, B: 1.92, Si: 2.1, Li: 1.82, Na: 2.27, K: 2.75, Mg: 1.73 };
+
+    /** Rotates v by the unit quaternion q = [x, y, z, w] (as three.js applyQuaternion). */
+    function rotateQ(v, q) {
+        const [x, y, z] = v, [qx, qy, qz, qw] = q;
+        const ix = qw * x + qy * z - qz * y, iy = qw * y + qz * x - qx * z, iz = qw * z + qx * y - qy * x, iw = -qx * x - qy * y - qz * z;
+        return [ix * qw + iw * -qx + iy * -qz - iz * -qy, iy * qw + iw * -qy + iz * -qx - ix * -qz, iz * qw + iw * -qz + ix * -qy - iy * -qx];
     }
 
-    /** Ball-and-stick picture of a geometry as an SVG string (viewBox 0 0 W H). */
-    function structureSVG(atoms, W, H) {
-        W = W || 300; H = H || 212;
+    /**
+     * Picture of a geometry as an SVG string (viewBox 0 0 W H), drawn like the Structures viewer: its element
+     * colours, ball and bond sizes and display style, seen from the same direction.
+     * opts: {rot: view quaternion [x,y,z,w] from the viewer (none = the file orientation, as the viewer opens it),
+     *        style: 'ballstick' | 'stick' | 'sphere' | 'wire', hideH}
+     */
+    function structureSVG(atoms, W, H, opts) {
+        W = W || 300; H = H || 212; opts = opts || {};
         if (!atoms || !atoms.length) return '';
-        const chem = NS.chem;
-        const cx = atoms.reduce((s, a) => s + a.x, 0) / atoms.length, cy = atoms.reduce((s, a) => s + a.y, 0) / atoms.length, cz = atoms.reduce((s, a) => s + a.z, 0) / atoms.length;
-        const P = atoms.map(a => [a.x - cx, a.y - cy, a.z - cz]);
-        const ax = atoms.length > 2 ? principalAxes(P) : [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
-        // view down the shortest axis, then tilt a little so the picture reads as 3D
-        const tx = 0.45, ty = -0.5, ctx = Math.cos(tx), stx = Math.sin(tx), cty = Math.cos(ty), sty = Math.sin(ty);
-        const Q = P.map(p => {
-            const x = ax[0][0] * p[0] + ax[0][1] * p[1] + ax[0][2] * p[2], y = ax[1][0] * p[0] + ax[1][1] * p[1] + ax[1][2] * p[2], z = ax[2][0] * p[0] + ax[2][1] * p[1] + ax[2][2] * p[2];
-            const y1 = y * ctx - z * stx, z1 = y * stx + z * ctx;
-            return [x * cty + z1 * sty, y1, -x * sty + z1 * cty];
-        });
-        const rad = a => (a.symbol === 'H' ? 0.3 : METALS.has(a.symbol) ? 0.62 : 0.46);
+        const chem = NS.chem, VS = NS.VIEW_STYLE || {};
+        const colours = VS.ELEMENT_COLORS || {}, balls = VS.BALL_RADIUS || { default: 0.4 };
+        const bondCol = VS.BOND_COLOR || '#2b2b2b', bondR = VS.BOND_RADIUS || 0.13;
+        const style = ['ballstick', 'stick', 'sphere', 'wire'].includes(opts.style) ? opts.style : 'ballstick';
+        const colourOf = el => colours[el] || CPK[el] || '#c070d0';
+        const keep = atoms.map(a => !(opts.hideH && a.symbol === 'H'));
+        const cx = atoms.reduce((t, a) => t + a.x, 0) / atoms.length, cy = atoms.reduce((t, a) => t + a.y, 0) / atoms.length, cz = atoms.reduce((t, a) => t + a.z, 0) / atoms.length;
+        const q = Array.isArray(opts.rot) && opts.rot.length === 4 && opts.rot.every(Number.isFinite) ? opts.rot : null;
+        // camera looks down -z: x to the right, y up, larger z nearer
+        const Q = atoms.map(a => { const v = [a.x - cx, a.y - cy, a.z - cz]; return q ? rotateQ(v, q) : v; });
+        const rad = a => (style === 'sphere' ? 0.8 * (VDW[a.symbol] || 2.0) : style === 'stick' ? 0.2 : style === 'wire' ? 0.05 : (balls[a.symbol] || balls.default));
         let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
-        Q.forEach((q, i) => { const r = rad(atoms[i]); x0 = Math.min(x0, q[0] - r); x1 = Math.max(x1, q[0] + r); y0 = Math.min(y0, q[1] - r); y1 = Math.max(y1, q[1] + r); });
+        Q.forEach((p, i) => { if (!keep[i]) return; const r = rad(atoms[i]); x0 = Math.min(x0, p[0] - r); x1 = Math.max(x1, p[0] + r); y0 = Math.min(y0, p[1] - r); y1 = Math.max(y1, p[1] + r); });
         const pad = 8, sc = Math.min((W - 2 * pad) / Math.max(x1 - x0, 0.5), (H - 2 * pad) / Math.max(y1 - y0, 0.5));
         const ox = W / 2 - sc * (x0 + x1) / 2, oy = H / 2 + sc * (y0 + y1) / 2;
-        const X = q => ox + sc * q[0], Y = q => oy - sc * q[1];
-        const bonds = chem && chem.perceiveBonds3D ? chem.perceiveBonds3D(atoms.map(a => ({ el: a.symbol, x: a.x, y: a.y, z: a.z }))) : [];
+        const X = p => ox + sc * p[0], Y = p => oy - sc * p[1];
+        const bonds = style === 'sphere' ? [] : (chem && chem.perceiveBonds3D ? chem.perceiveBonds3D(atoms.map(a => ({ el: a.symbol, x: a.x, y: a.y, z: a.z }))) : []).filter(bd => keep[bd.a] && keep[bd.b]);
         const items = [];
-        Q.forEach((q, i) => items.push({ z: q[2], atom: i }));
-        bonds.forEach(b => {
-            const A = Q[b.a], B = Q[b.b], M = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2, (A[2] + B[2]) / 2];
-            items.push({ z: (A[2] + M[2]) / 2 - 0.001, seg: [A, M] }, { z: (B[2] + M[2]) / 2 - 0.001, seg: [B, M] });
+        if (style !== 'wire') Q.forEach((p, i) => { if (keep[i]) items.push({ z: p[2], atom: i }); });
+        bonds.forEach(bd => {
+            const A = Q[bd.a], B = Q[bd.b], M = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2, (A[2] + B[2]) / 2];
+            items.push({ z: (A[2] + M[2]) / 2 - 0.001, seg: [A, M], el: atoms[bd.a].symbol }, { z: (B[2] + M[2]) / 2 - 0.001, seg: [B, M], el: atoms[bd.b].symbol });
         });
-        items.sort((a, b) => a.z - b.z);
+        items.sort((p1, p2) => p1.z - p2.z);
         const id = 'sg' + (++svgSeq), used = {};
-        const bw = Math.max(1.4, 0.16 * sc);
         const f = v => v.toFixed(1);
+        const bw = style === 'wire' ? 1.6 : style === 'stick' ? Math.max(1.6, 0.4 * sc) : Math.max(1.4, 2 * bondR * sc);
         const body = items.map(it => {
-            if (it.seg) { const [a, b] = it.seg; return `<line x1="${f(X(a))}" y1="${f(Y(a))}" x2="${f(X(b))}" y2="${f(Y(b))}" stroke="#2b2b2b" stroke-width="${bw.toFixed(1)}" stroke-linecap="round"/>`; }
-            const a = atoms[it.atom], q = Q[it.atom], sym = CPK[a.symbol] ? a.symbol : 'X';
+            if (it.seg) {
+                const [p1, p2] = it.seg, col = style === 'ballstick' ? bondCol : colourOf(it.el);
+                return `<line x1="${f(X(p1))}" y1="${f(Y(p1))}" x2="${f(X(p2))}" y2="${f(Y(p2))}" stroke="${col}" stroke-width="${bw.toFixed(1)}" stroke-linecap="${style === 'ballstick' ? 'round' : 'butt'}"/>`;
+            }
+            const a = atoms[it.atom], p = Q[it.atom], sym = a.symbol;
             used[sym] = true;
-            const r = Math.max(2, rad(a) * sc);
-            return `<circle cx="${f(X(q))}" cy="${f(Y(q))}" r="${r.toFixed(1)}" fill="url(#${id}${sym})" stroke="#303030" stroke-width="0.5"/>`;
+            const r = Math.max(style === 'stick' ? bw / 2 : 2, rad(a) * sc);
+            return `<circle cx="${f(X(p))}" cy="${f(Y(p))}" r="${r.toFixed(1)}" fill="url(#${id}${sym})"${style === 'stick' ? '' : ' stroke="#303030" stroke-width="0.4"'}/>`;
         }).join('');
         const defs = Object.keys(used).map(sym => {
-            const c = CPK[sym] || '#c070d0';
-            return `<radialGradient id="${id}${sym}" cx="35%" cy="32%" r="75%"><stop offset="0" stop-color="${shade(c, 0.65)}"/><stop offset="0.45" stop-color="${c}"/><stop offset="1" stop-color="${shade(c, -0.45)}"/></radialGradient>`;
+            const c = colourOf(sym);
+            return `<radialGradient id="${id}${sym}" cx="35%" cy="32%" r="75%"><stop offset="0" stop-color="${shade(c, 0.6)}"/><stop offset="0.45" stop-color="${c}"/><stop offset="1" stop-color="${shade(c, -0.4)}"/></radialGradient>`;
         }).join('');
         return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}"><defs>${defs}</defs>${body}</svg>`;
     }
@@ -191,9 +185,12 @@
      */
     function buildModel(o) {
         const files = o.files || [];
+        // single-point energy with the Gibbs correction it is combined with (the corrected one when LogiDFT recomputed it)
         const spRows = o.includeSP === false ? [] : files.filter(f => f.energySource === 'sp' && f.elecEnergy !== null)
-            .map(f => [f.title || 'Structure', f7(f.elecEnergy)]);
+            .map(f => [f.title || 'Structure', f7(f.elecEnergy), f6(f.thermalGibbsCorr)]);
+        const spHead = ['Intermediate/Transition State', 'E (a.u.)', 'Thermal correction to Gibbs Free Energy (a.u.)'];
         return {
+            spHead,
             heading: o.heading || 'DFT Calculations',
             methods: o.methods || '',
             figure: o.figure || null,
@@ -219,8 +216,8 @@
         if (m.caption) h.push(`<p class="sid-cap">${esc(m.caption)}</p>`);
         if (m.spRows.length) {
             h.push('<ul class="sid-ul"><li>Single-point energies</li></ul>');
-            h.push('<table class="sid-t"><thead><tr><th>Intermediate/Transition State</th><th>E (a.u.)</th></tr></thead><tbody>' +
-                m.spRows.map(r => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td></tr>`).join('') + '</tbody></table>');
+            h.push('<table class="sid-t"><thead><tr>' + m.spHead.map(t => `<th>${esc(t)}</th>`).join('') + '</tr></thead><tbody>' +
+                m.spRows.map(r => '<tr>' + r.map(c => `<td>${esc(c)}</td>`).join('') + '</tr>').join('') + '</tbody></table>');
         }
         if (m.blocks.length) {
             h.push(`<ul class="sid-ul"><li>${esc(m.coordTitle)}</li></ul>`);
@@ -261,15 +258,16 @@
             const none = { style: D.BorderStyle.NONE, size: 0, color: 'FFFFFF' };
             const rule = { style: D.BorderStyle.SINGLE, size: 4, color: 'BFBFBF' };
             const borders = { top: rule, bottom: rule, left: none, right: none };
+            const cw = Math.floor(10200 / m.spHead.length);
             const cell = (t, head) => new D.TableCell({
-                borders, width: { size: 5100, type: D.WidthType.DXA }, margins: { top: 50, bottom: 50, left: 100, right: 100 },
+                borders, width: { size: cw, type: D.WidthType.DXA }, margins: { top: 50, bottom: 50, left: 100, right: 100 },
                 shading: head ? { type: D.ShadingType.CLEAR, fill: 'DAE9F7', color: 'auto' } : undefined,
                 children: [para([run(t, { size: 20, bold: !!head })], { alignment: D.AlignmentType.CENTER })]
             });
             kids.push(new D.Table({
-                width: { size: 10200, type: D.WidthType.DXA }, columnWidths: [5100, 5100],
-                rows: [new D.TableRow({ tableHeader: true, children: [cell('Intermediate/Transition State', true), cell('E (a.u.)', true)] })]
-                    .concat(m.spRows.map(r => new D.TableRow({ cantSplit: true, children: [cell(r[0]), cell(r[1])] })))
+                width: { size: 10200, type: D.WidthType.DXA }, columnWidths: m.spHead.map(() => cw),
+                rows: [new D.TableRow({ tableHeader: true, children: m.spHead.map(t => cell(t, true)) })]
+                    .concat(m.spRows.map(r => new D.TableRow({ cantSplit: true, children: r.map(c => cell(c)) })))
             }));
         }
         if (m.blocks.length) {
@@ -360,21 +358,24 @@
         };
         if (m.spRows.length) {
             bullet('Single-point energies');
-            const rh = 20, c2 = ML + CW / 2;
-            const row = (a, b, head) => {
-                need(rh);
-                if (head) { pdf.setFillColor(218, 233, 247); pdf.rect(ML, y, CW, rh, 'F'); }
-                pdf.setDrawColor(191); pdf.setLineWidth(0.6);
-                pdf.line(ML, y, ML + CW, y); pdf.line(ML, y + rh, ML + CW, y + rh);
+            const rh = 20, nc = m.spHead.length, colW = CW / nc;
+            const row = (cells, head) => {
+                // header cells may wrap onto several lines
                 font(head ? 'bold' : 'normal', 10);
-                pdf.text(pdfSafe(a), ML + CW / 4, y + 13.5, { align: 'center' });
-                pdf.text(pdfSafe(b), c2 + CW / 4, y + 13.5, { align: 'center' });
-                y += rh;
+                const lines = cells.map(t => (head ? pdf.splitTextToSize(pdfSafe(t), colW - 10) : [pdfSafe(t)]));
+                const nl = Math.max(...lines.map(l => l.length)), h = rh + (nl - 1) * 12;
+                need(h);
+                if (head) { pdf.setFillColor(218, 233, 247); pdf.rect(ML, y, CW, h, 'F'); }
+                pdf.setDrawColor(191); pdf.setLineWidth(0.6);
+                pdf.line(ML, y, ML + CW, y); pdf.line(ML, y + h, ML + CW, y + h);
+                font(head ? 'bold' : 'normal', 10);
+                lines.forEach((l, k) => l.forEach((t, j) => pdf.text(t, ML + colW * (k + 0.5), y + 13.5 + j * 12 + (nl - l.length) * 6, { align: 'center' })));
+                y += h;
             };
-            row('Intermediate/Transition State', 'E (a.u.)', true);
+            row(m.spHead, true);
             m.spRows.forEach(r => {
-                if (y + rh > PH - MB) { newPage(); row('Intermediate/Transition State', 'E (a.u.)', true); }
-                row(r[0], r[1], false);
+                if (y + rh > PH - MB) { newPage(); row(m.spHead, true); }
+                row(r, false);
             });
             y += 8;
         }

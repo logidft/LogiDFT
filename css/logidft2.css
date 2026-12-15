@@ -136,6 +136,8 @@ input[type=color].fld{padding:1px 3px;height:22px;cursor:pointer}
 .prof-body{flex:1;min-height:0;overflow:auto;background:var(--bg2);position:relative}
 .prof-body svg{display:block;margin:0 auto;max-width:100%;height:auto}
 .prof-body .none{padding:18px;color:var(--tx2)}
+.prof-body g[data-key]{cursor:grab}.prof-body.dragging,.prof-body.dragging g[data-key]{cursor:grabbing;user-select:none}
+.prof-body svg{touch-action:none}
 .tbl-body{flex:1;overflow:auto;min-height:0}
 .tbl{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:11px}
 .tbl th{text-align:left;background:var(--bg4);padding:4px 8px;color:#aaa;font-weight:600;position:sticky;top:0;white-space:nowrap}

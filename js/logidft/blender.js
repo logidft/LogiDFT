@@ -44,7 +44,8 @@
     }
 
     const state = {
-        logs: [], files: [], activeId: '', parents: {}, edgeStyles: {},
+        logs: [], files: [], activeId: '', parents: {}, edgeStyles: {}, pointOffsets: {},
+        views: {},   // structure id -> last rotation in the Structures viewer, so the SI pictures match it
         settings: loadSettings(), viewer: null, tool: 'select', toastTimer: null,
         view: { style: 'ballstick', labels: 'none', hideH: false, bg: 'blender', spin: false, measure: false },
         si: { heading: 'DFT Calculations', methods: '', methodsEdited: false, caption: '', captionEdited: false, fig: true, sp: true, struct: true, first: 1, prefix: 'S' },
@@ -217,7 +218,7 @@
         return { plotted, parents };
     }
 
-    function profileSVG(profile, palette, height, width) {
+    function profileSVG(profile, palette, height, width, interactive) {
         const s = state.settings;
         const graph = stageGraph(profile);
         const f = unitInfo().factor;
@@ -231,7 +232,7 @@
             palette, unit: unitInfo().label, symbol: typeInfo().symbol, digits: digits(),
             showValues: s.showValues, gridLines: s.gridLines, lineStyle: s.lineStyle, showRefLine: s.showRefLine,
             showYAxis: s.showYAxis !== false, showXAxis: s.showXAxis !== false, dotSize: Number(s.dotSize) || 6.5, minColor: s.minColor || (palette === 'dark' ? '#2dd4bf' : ''), tsColor: s.tsColor || (palette === 'dark' ? '#fb923c' : ''),
-            edgeStyles: state.edgeStyles, height: height, width: width
+            edgeStyles: state.edgeStyles, pointOffsets: state.pointOffsets, draggable: !!interactive, height: height, width: width
         });
     }
 
@@ -260,11 +261,22 @@
         if (!si.captionEdited) si.caption = `Figure 1: Energy profile diagram. Relative energies are in ${unitInfo().label}.`;
     }
 
+    /** Rotation the structure was last shown with in the Structures viewer (the live view for the open one). */
+    function viewRotation(file) {
+        if (state.viewer && state.viewer.file === file) { const r = state.viewer.getRotation(); if (r) state.views[file.id] = r; }
+        return state.views[file.id] || null;
+    }
     const structCache = new WeakMap();
     function structSvg(file) {
         if (!file.atoms || !file.atoms.length) return '';
-        if (!structCache.has(file.atoms)) structCache.set(file.atoms, NS.SIDoc.structureSVG(file.atoms));
-        return structCache.get(file.atoms);
+        // drawn like the Structures panel: same orientation, display style and hidden hydrogens
+        const opts = { rot: viewRotation(file), style: state.view.style, hideH: !!state.view.hideH };
+        const sig = JSON.stringify(opts);
+        const c = structCache.get(file.atoms);
+        if (c && c.sig === sig) return c.svg;
+        const svg = NS.SIDoc.structureSVG(file.atoms, 300, 212, opts);
+        structCache.set(file.atoms, { sig, svg });
+        return svg;
     }
 
     function siModel(figure, structPngs) {
@@ -544,12 +556,10 @@
     }
 
     let profTimer = 0;
-    function renderBottom() {
-        const profile = currentProfile();
-        const f = unitInfo().factor, d = digits(), type = typeInfo();
+    /** Draws the energy-profile chart (also called on its own while a point is being dragged). */
+    function renderProfileChart(profile) {
+        const type = typeInfo();
         const has = state.files.length > 0;
-
-        // --- energy profile
         const body = $('#profBody');
         if (!has) state.edges = [];
         if (!has) {
@@ -557,7 +567,7 @@
             $('#profNote').textContent = '';
         } else {
             const h = Math.max(190, body.clientHeight - 8);
-            const built = profileSVG(profile, state.settings.theme === 'light' ? 'light' : 'dark', h, Math.max(0, body.clientWidth - 8) || undefined);
+            const built = profileSVG(profile, state.settings.theme === 'light' ? 'light' : 'dark', h, Math.max(0, body.clientWidth - 8) || undefined, true);
             state.edges = built.edges || [];
             if (!built.svg) body.innerHTML = '<p class="none">No stage has a complete energy yet. Load each frequency log together with its single-point (sp) log.</p>';
             else {
@@ -574,6 +584,68 @@
             }
             $('#profNote').innerHTML = `<span class="chip">${esc(type.symbol)}, ${esc(unitInfo().label)}</span>` + (profile.ref ? `<span class="chip">Reference: ${esc(profile.ref.label)}</span>` : '');
         }
+    }
+
+    /**
+     * Profile points can be dragged in any direction to tidy the figure. Offsets are kept per stage in
+     * column widths (x) and fractions of the plot height (y); the labels keep showing the real energy.
+     */
+    function bindProfileDrag() {
+        const body = $('#profBody');
+        if (!body) return;
+        let drag = null;
+        const keyOf = el => el && el.getAttribute('data-key');
+        body.addEventListener('pointerdown', e => {
+            if (e.button !== 0) return;
+            const g = e.target.closest('g[data-key]'), svg = body.querySelector('svg');
+            if (!g || !svg || !svg.dataset.slot) return;
+            const k = keyOf(g), r = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal;
+            const plot = svg.dataset.plot.split(' ').map(Number);
+            const o = state.pointOffsets[k] || { dx: 0, dy: 0 };
+            const c = g.querySelector('circle');
+            drag = { k, x0: e.clientX, y0: e.clientY, sx: vb.width / r.width, sy: vb.height / r.height, slot: +svg.dataset.slot, ploth: +svg.dataset.ploth,
+                     dx0: o.dx || 0, dy0: o.dy || 0, cx: c ? +c.getAttribute('cx') : 0, cy: c ? +c.getAttribute('cy') : 0, plot, moved: false, id: e.pointerId };
+            e.preventDefault();
+        });
+        body.addEventListener('pointermove', e => {
+            if (!drag) return;
+            let mx = (e.clientX - drag.x0) * drag.sx, my = (e.clientY - drag.y0) * drag.sy;
+            if (!drag.moved && Math.hypot(mx, my) < 3) return;
+            // capture only once it is a drag, so a plain click / double-click still reaches the point
+            if (!drag.moved) { try { body.setPointerCapture(drag.id); } catch (x) { /* ignore */ } }
+            drag.moved = true;
+            // keep the point inside the plot area
+            const [x1, y1, x2, y2] = drag.plot;
+            mx = Math.max(x1 - drag.cx, Math.min(x2 - drag.cx, mx));
+            my = Math.max(y1 - drag.cy, Math.min(y2 - drag.cy, my));
+            state.pointOffsets[drag.k] = { dx: drag.dx0 + mx / drag.slot, dy: drag.dy0 + my / drag.ploth };
+            body.classList.add('dragging');
+            renderProfileChart(currentProfile());
+        });
+        const end = e => {
+            if (!drag) return;
+            try { body.releasePointerCapture(e.pointerId); } catch (x) { /* ignore */ }
+            body.classList.remove('dragging');
+            if (drag.moved) { state.profDragged = true; setTimeout(() => { state.profDragged = false; }, 0); renderAll(); }
+            drag = null;
+        };
+        body.addEventListener('pointerup', end);
+        body.addEventListener('pointercancel', end);
+        body.addEventListener('dblclick', e => {
+            const g = e.target.closest('g[data-key]');
+            if (!g) return;
+            delete state.pointOffsets[keyOf(g)];
+            renderAll();
+        });
+    }
+
+    function renderBottom() {
+        const profile = currentProfile();
+        const f = unitInfo().factor, d = digits(), type = typeInfo();
+        const has = state.files.length > 0;
+
+        // --- energy profile
+        renderProfileChart(profile);
 
         // --- energy table
         const stageOfSp = sp => NS.stageOf(profile, sp);
@@ -727,6 +799,7 @@
     }
 
     function disposeViewer() {
+        if (state.viewer && state.viewer.file) { const r = state.viewer.getRotation(); if (r) state.views[state.viewer.file.id] = r; }
         if (state.viewer) { try { state.viewer.destroy(); } catch (e) { /* ignore */ } state.viewer = null; }
         $('#mol').innerHTML = '';
         setMeasureTag('');
@@ -764,6 +837,8 @@
                 onReadout: text => setMeasureTag(text),
                 onVibrationChange: on => { $('#vibBtn').setAttribute('aria-pressed', String(on)); }
             });
+            // reopen a structure the way it was left, so the panel and the SI picture agree
+            if (state.views[sp.id]) state.viewer.setRotation(state.views[sp.id]);
             if (state.overlay && state.overlay.forId === sp.id) state.viewer.setOverlay(state.overlay.atoms);
             if (state.view.labels === 'charge' && !sp.viewCharges) toast('This structure has no atomic charges in its logs (run a population analysis).', 'info');
         } catch (err) {
@@ -982,7 +1057,7 @@
         if (state.files.length && !root.confirm('Close all loaded files?')) return;
         disposeViewer();
         state.projName = '';
-        state.logs = []; state.files = []; state.activeId = ''; state.settings.refId = ''; state.parents = {}; state.edgeStyles = {};
+        state.logs = []; state.files = []; state.activeId = ''; state.settings.refId = ''; state.parents = {}; state.edgeStyles = {}; state.pointOffsets = {};
         renderAll();
         setWs('files');
     }
@@ -1011,7 +1086,7 @@
         const project = {
             app: 'LogiDFT', format: PROJECT_FORMAT, savedAt: new Date().toISOString(), logs: state.logs,
             species: state.files.map(f => ({ key: f.key, title: f.title, role: f.role, stageLabel: f.stageLabel, confGroup: f.confGroup || '', concOverride: f.concOverride || null })),
-            parents: state.parents, edgeStyles: state.edgeStyles, settings
+            parents: state.parents, edgeStyles: state.edgeStyles, pointOffsets: state.pointOffsets, settings
         };
         downloadText(JSON.stringify(project), `LogiDFT_project_${stamp()}.logidft`, 'application/json');
         toast(`Saved project with ${state.files.length} structure(s).`, 'success');
@@ -1069,7 +1144,12 @@
             if (['solid', 'dashed', 'dotted'].includes(e.style)) o.style = e.style;
             edgeStyles[k] = o;
         });
-        return { logs, species, settings, parents, edgeStyles };
+        const pointOffsets = {};
+        if (p.pointOffsets && typeof p.pointOffsets === 'object') Object.keys(p.pointOffsets).forEach(k => {
+            const o = p.pointOffsets[k];
+            if (o && num(o.dx) && num(o.dy)) pointOffsets[k] = { dx: Math.max(-20, Math.min(20, o.dx)), dy: Math.max(-2, Math.min(2, o.dy)) };
+        });
+        return { logs, species, settings, parents, edgeStyles, pointOffsets };
     }
 
     /** Drops extra fields of a project log that do not have the expected shape (untrusted file). */
@@ -1113,7 +1193,7 @@
         state.activeId = '';
         Object.assign(state.settings, proj.settings);
         rebuildSpecies();
-        state.parents = proj.parents; state.edgeStyles = proj.edgeStyles;
+        state.parents = proj.parents; state.edgeStyles = proj.edgeStyles; state.pointOffsets = proj.pointOffsets || {};
         save();
         renderAll();
         if (state.settings.ws === 'files') setWs('structures');
@@ -1166,7 +1246,7 @@
         'save-project': saveProject,
         'sample': loadSample,
         'new': clearAll,
-        'parents-reset': () => { state.parents = {}; state.edgeStyles = {}; state.edgeSig = ''; renderProps(); renderBottom(); toast('Pathway reset to sequential order.', 'ok'); },
+        'parents-reset': () => { state.parents = {}; state.edgeStyles = {}; state.pointOffsets = {}; state.edgeSig = ''; renderProps(); renderBottom(); toast('Pathway reset to sequential order.', 'ok'); },
         'si-docx': () => exportSI('docx'), 'si-pdf': () => exportSI('pdf'),
         'si-reset-text': () => { state.si.methodsEdited = false; state.si.captionEdited = false; renderSIDoc(true); },
         'download-si': () => { if (!state.files.length) { toast('No files loaded.', 'error'); return; } downloadText(NS.allSIText(state.files, siOpts(), '='), `DFT_Supporting_Information_${stamp()}.txt`, 'text/plain'); },
@@ -1200,7 +1280,7 @@
         'about': () => { const d = $('#aboutDlg'); if (d.showModal) d.showModal(); },
         'show-warnings': () => { setWs('structures'); setDock('msg'); },
         'vp-full': () => { const vp = $('#vp'), on = !vp.classList.contains('full'); vp.classList.toggle('full', on); doc.body.classList.toggle('vp-full', on); $('#vpFullBtn').setAttribute('aria-pressed', String(on)); root.requestAnimationFrame(() => { if (state.viewer) state.viewer.resize(); }); },
-        'reset-appearance': () => { Object.assign(state.settings, { lineStyle: 'solid', gridLines: true, showValues: true, showTypes: true, showRefLine: true, showYAxis: true, showXAxis: true, dotSize: 6.5, minColor: '', tsColor: '' }); state.edgeStyles = {}; state.edgeSig = ''; save(); syncRibbon(); renderBottom(); toast('Profile appearance reset to the defaults.', 'ok'); },
+        'reset-appearance': () => { Object.assign(state.settings, { lineStyle: 'solid', gridLines: true, showValues: true, showTypes: true, showRefLine: true, showYAxis: true, showXAxis: true, dotSize: 6.5, minColor: '', tsColor: '' }); state.edgeStyles = {}; state.pointOffsets = {}; state.edgeSig = ''; save(); syncRibbon(); renderBottom(); toast('Profile appearance reset to the defaults.', 'ok'); },
         'copy-tsv': () => { if (!state.files.length) { toast('Nothing to copy yet.', 'error'); return; } copyText(NS.buildTSV(state.files, currentProfile(), state.settings.unit, typeInfo().symbol), 'Copied the energy table. Paste it into Excel.'); },
         'reset-colors': () => { state.settings.minColor = ''; state.settings.tsColor = ''; save(); renderProps(); renderBottom(); },
         'vib-save': openVibSave, 'vib-go': saveVibration, 'vib-cancel': () => { if (!vibBusy) { const d = $('#vibDlg'); if (d.close) d.close(); } },
@@ -1260,6 +1340,7 @@
             if (menu && $('.menu.open') && !menu.classList.contains('open')) { closeMenus(); menu.classList.add('open'); }
         });
         doc.addEventListener('click', e => { if (!e.target.closest('.menu')) closeMenus(); });
+        bindProfileDrag();
 
         // delegated actions
         doc.addEventListener('click', e => {
@@ -1274,6 +1355,7 @@
             const row = e.target.closest('#outliner .row, #tblBody tr[data-id]');
             if (row) { select(row.dataset.id); return; }
             const pt = e.target.closest('#profBody g[data-key]');
+            if (pt && state.profDragged) { state.profDragged = false; return; }
             if (pt) { const st = currentProfile().stages.find(s => s.key === pt.getAttribute('data-key')); if (st && st.members[0]) select(st.members[0].id); return; }
             const tool = e.target.closest('#toolbar [data-tool]');
             if (tool) { const fn = TOOLS[tool.dataset.tool]; if (fn) fn(); return; }

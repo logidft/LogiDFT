@@ -65,19 +65,13 @@
         };
         for (let i = 0; i < n; i++) colOf(i, new Set());
         const ncol = Math.max(...col) + 1;
-        const colLabels = [];
-        for (let c = 0; c < ncol; c++) {
-            colLabels.push(plotted.map((it, i) => (col[i] === c ? it.label + (it.isTS ? ' ‡' : '') : null)).filter(Boolean).join(' / '));
-        }
 
-        const longest = colLabels.reduce((m, t) => Math.max(m, t.length), 0);
-        const rotate = ncol > 5 || longest > 11;
-
-        const margin = { top: opts.height ? 40 : 52, right: 28, bottom: (rotate ? 28 + Math.min(longest, 28) * 5.6 : 50) + 18, left: 74 };
+        // no stage names under the axis: each point carries its own name
+        const margin = { top: opts.height ? 40 : 52, right: 28, bottom: 46, left: 74 };
         // on screen the chart uses the width it is given; exports keep the compact default
         const slot = opts.width ? Math.max(84, Math.min(360, (opts.width - margin.left - margin.right) / ncol)) : Math.max(84, Math.min(140, 900 / ncol));
         const W = Math.round(margin.left + margin.right + slot * ncol);
-        const H = opts.height ? Math.round(opts.height) : 438 + (rotate ? Math.min(longest, 28) * 4 : 0);
+        const H = opts.height ? Math.round(opts.height) : 420;
         const plotH = H - margin.top - margin.bottom;
 
         const values = plotted.map(it => it.value);
@@ -104,7 +98,12 @@
             const close = members.some((m, k) => k > 0 && Math.abs(y(plotted[m].value) - y(plotted[members[k - 1]].value)) < 26);
             if (close) members.forEach((m, k) => { xOff[m] = (k - (members.length - 1) / 2) * 30; });
         }
-        const px = i => cx(col[i]) + xOff[i];
+        // points the user dragged: dx in column widths, dy as a fraction of the plot height (so they keep
+        // their place in exports of a different size); the value labels always show the real energy
+        const offs = opts.pointOffsets || {};
+        const offOf = i => offs[plotted[i].key !== undefined ? plotted[i].key : plotted[i].label] || null;
+        const px = i => { const o = offOf(i); return cx(col[i]) + xOff[i] + (o ? (o.dx || 0) * slot : 0); };
+        const py = i => { const o = offOf(i); return y(plotted[i].value) + (o ? (o.dy || 0) * plotH : 0); };
 
         let g = '';
 
@@ -129,7 +128,7 @@
         const keyOf = i => (plotted[i].key !== undefined ? plotted[i].key : plotted[i].label);
         const edgePath = (j, i) => {
             const x1 = px(j), x2 = px(i), k = (x2 - x1) * 0.5;
-            const y1 = y(plotted[j].value), y2 = y(plotted[i].value);
+            const y1 = py(j), y2 = py(i);
             return `M${x1.toFixed(1)} ${y1.toFixed(1)} C${(x1 + k).toFixed(1)} ${y1.toFixed(1)} ${(x2 - k).toFixed(1)} ${y2.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`;
         };
         const mainEdges = [], branchEdges = [], edgeList = [];
@@ -147,9 +146,10 @@
         // dots (minima / transition states) and values
         plotted.forEach((it, i) => {
             const color = it.isTS ? tsColor : minColor;
-            const yy = y(it.value);
+            const yy = py(i);
             const unitText = it.value.toFixed(opts.digits);
-            g += `<g data-key="${esc(it.key !== undefined ? it.key : it.label)}"><title>${esc(it.label)}: ${esc(unitText)} ${esc(opts.unit)}${it.isTS ? ' (transition state)' : ''}</title>`;
+            const moved = offOf(i) && (offOf(i).dx || offOf(i).dy);
+            g += `<g data-key="${esc(it.key !== undefined ? it.key : it.label)}"${moved ? ' data-moved="1"' : ''}><title>${esc(it.label)}: ${esc(unitText)} ${esc(opts.unit)}${it.isTS ? ' (transition state)' : ''}${opts.draggable ? ' · drag to move, double-click to put back' : ''}</title>`;
             g += `<circle cx="${px(i).toFixed(1)}" cy="${yy.toFixed(1)}" r="${dotR}" fill="${color}" stroke="${pal.bg === 'none' ? '#0f172a' : '#ffffff'}" stroke-width="1.5"/>`;
             // name (bold) with the value in brackets underneath, above or below the ball
             const around = parentsOf[i].concat(childrenOf[i]).map(j => plotted[j].value);
@@ -161,18 +161,6 @@
             if (showName) g += `<text x="${X}" y="${nameY.toFixed(1)}" text-anchor="middle" font-size="13" font-weight="800" fill="${color}">${esc(it.name)}</text>`;
             if (showVal) g += `<text x="${X}" y="${valY.toFixed(1)}" text-anchor="middle" font-size="12.5" font-weight="600" fill="${color}">${showName ? '(' + esc(unitText) + ')' : esc(unitText)}</text>`;
             g += '</g>';
-        });
-
-        // stage labels under the axis (one per column)
-        if (showX) colLabels.forEach((txt, c) => {
-            const lx = cx(c).toFixed(1);
-            const ly = (margin.top + plotH + 20).toFixed(1);
-            const label = esc(txt.length > 34 ? txt.slice(0, 33) + '…' : txt);
-            if (rotate) {
-                g += `<text x="${lx}" y="${ly}" text-anchor="end" font-size="12" fill="${pal.fg}" transform="rotate(-35 ${lx} ${ly})">${label}</text>`;
-            } else {
-                g += `<text x="${lx}" y="${ly}" text-anchor="middle" font-size="12.5" fill="${pal.fg}">${label}</text>`;
-            }
         });
 
         // x axis title
@@ -188,7 +176,8 @@
         g += `<circle cx="${lgx + 98}" cy="18" r="5.5" fill="${tsColor}"/><text x="${lgx + 110}" y="22" font-size="12" fill="${pal.muted}">TS ‡ (imag. freq.)</text>`;
 
         const background = pal.bg === 'none' ? '' : `<rect width="${W}" height="${H}" fill="${pal.bg}"/>`;
-        const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" font-family="${FONT}" role="img" aria-label="Reaction energy profile">${background}${g}</svg>`;
+        const geo = opts.draggable ? ` data-slot="${slot.toFixed(3)}" data-ploth="${plotH.toFixed(3)}" data-plot="${margin.left} ${margin.top} ${W - margin.right} ${margin.top + plotH}"` : '';
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" font-family="${FONT}" role="img" aria-label="Reaction energy profile"${geo}>${background}${g}</svg>`;
         return { svg, skipped, plotted: n, edges: edgeList, defaults: { minColor: pal.minimum, tsColor: pal.ts } };
     }
 

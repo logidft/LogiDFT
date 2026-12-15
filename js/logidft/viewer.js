@@ -200,6 +200,16 @@
             if (!this.vibrating) this.rebuild(false);
         }
 
+        /** Rotation of the current view as a quaternion [x, y, z, w] (null if unavailable). */
+        getRotation() {
+            try { const v = this.viewer.getView(); return v && v.length >= 8 ? [v[4], v[5], v[6], v[7]].map(Number) : null; } catch (e) { return null; }
+        }
+
+        /** Turns the view to the rotation q = [x, y, z, w], keeping position and zoom. */
+        setRotation(q) {
+            try { const v = this.viewer.getView(); if (!v || !q) return; this.viewer.setView(v.slice(0, 4).concat(q)); this.viewer.render(); } catch (e) { /* ignore */ }
+        }
+
         resetView() {
             this.viewer.zoomTo();
             this.viewer.render();
@@ -458,5 +468,7 @@
     }
 
     NS.MolViewer = MolViewer;
+    // shared with the SI structure pictures, so they look like this viewer
+    NS.VIEW_STYLE = { ELEMENT_COLORS, BALL_RADIUS, BOND_COLOR, BOND_RADIUS };
     NS.VIEWER_BACKGROUNDS = BACKGROUNDS;
 })(typeof window !== 'undefined' ? window : globalThis);
