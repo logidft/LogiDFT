@@ -231,6 +231,59 @@
     const mixWhite = (hex, t) => { const n = parseInt(hex.slice(1), 16), c = [n >> 16, (n >> 8) & 255, n & 255].map(v => Math.round(v + (255 - v) * t)); return '#' + c.map(v => v.toString(16).padStart(2, '0')).join(''); };
 
     /**
+     * Publication ball-and-stick (the look of the reference renders) for any projection.
+     * proj(v) takes a point [x, y, z] in the structure's own coordinates and returns [screen x, screen y, depth
+     * (larger = nearer), pixels per Angstrom there]. Bonds are flat cylinders from ball surface to ball surface,
+     * cut into short pieces that are depth-sorted with the balls, so a bond coming towards the reader lies over its
+     * ball and one going away disappears behind it. Depth cue: towards white with the square of the depth, 0.5 at the back.
+     * Returns {defs, body} (SVG markup); ids start with `id`. Atoms that are not drawn have keep[i] false.
+     */
+    function pubDraw(atoms, keep, bonds, rad, proj, id) {
+        const f = v => v.toFixed(1), P = atoms.map((a, i) => (keep[i] ? proj([a.x, a.y, a.z]) : null));
+        let zF = -1e9, zB = 1e9;
+        P.forEach(p => { if (p) { zF = Math.max(zF, p[2]); zB = Math.min(zB, p[2]); } });
+        const items = [];
+        P.forEach((p, i) => { if (p) items.push({ z: p[2] + 0.02, atom: i }); });
+        bonds.forEach(bd => {
+            if (!keep[bd.a] || !keep[bd.b]) return;
+            const A = atoms[bd.a], B = atoms[bd.b], d = [B.x - A.x, B.y - A.y, B.z - A.z], L = Math.hypot(d[0], d[1], d[2]);
+            const ra = rad(A), rb = rad(B);
+            if (L <= (ra + rb) * 0.9) return;
+            const u = d.map(v => v / L), t0 = ra * 0.97, t1 = L - rb * 0.97;
+            const metal = PUB_METAL.test(A.symbol) || PUB_METAL.test(B.symbol);
+            const N = Math.max(4, Math.ceil((t1 - t0) / 0.12));
+            const at = s => proj([A.x + u[0] * s, A.y + u[1] * s, A.z + u[2] * s]);
+            let prev = at(t0);
+            for (let k = 0; k < N; k++) {
+                const next = at(t0 + (t1 - t0) * (k + 1) / N);
+                items.push({ z: (prev[2] + next[2]) / 2, a: prev, b: next, s: (prev[3] + next[3]) / 2, metal });
+                prev = next;
+            }
+        });
+        items.sort((p1, p2) => p1.z - p2.z);
+        const fog = z => { if (zF - zB < 1e-6) return 0; const t = Math.min(1, Math.max(0, (zF - z) / (zF - zB))); return Math.round(24 * 0.5 * t * t) / 24; };
+        const used = {};
+        const body = items.map(it => {
+            const fg = fog(it.z);
+            if (it.atom === undefined) {
+                const w = Math.max(1, 2 * PUB_BOND_R * it.s * (it.metal ? 0.85 : 1));
+                return `<line x1="${f(it.a[0])}" y1="${f(it.a[1])}" x2="${f(it.b[0])}" y2="${f(it.b[1])}" stroke="${mixWhite(PUB_BOND, fg)}" stroke-width="${w.toFixed(2)}" stroke-linecap="round"/>`;
+            }
+            const a = atoms[it.atom], p = P[it.atom], key = a.symbol + '_' + Math.round(fg * 24);
+            used[key] = { sym: a.symbol, fog: fg };
+            const r = Math.max(2, rad(a) * p[3]);
+            return `<circle cx="${f(p[0])}" cy="${f(p[1])}" r="${r.toFixed(2)}" fill="url(#${id}${key})" stroke="${mixWhite('#111111', fg)}" stroke-width="${Math.max(0.6, 0.045 * r).toFixed(2)}"/>`;
+        }).join('');
+        const defs = Object.keys(used).map(key => {
+            const { sym, fog: fg } = used[key], c = PUB_COL[sym] || CPK[sym] || '#c070d0';
+            return `<radialGradient id="${id}${key}" cx="64%" cy="42%" r="72%"><stop offset="0" stop-color="${mixWhite(shade(c, 0.06), fg)}"/><stop offset="0.55" stop-color="${mixWhite(c, fg)}"/><stop offset="1" stop-color="${mixWhite(shade(c, -0.12), fg)}"/></radialGradient>`;
+        }).join('');
+        return { defs, body };
+    }
+    /** Radius (Angstrom) of an atom's ball in the publication look. */
+    const pubRadius = a => PUB_R[a.symbol] || (PUB_METAL.test(a.symbol) ? PUB_R.metal : PUB_R.default);
+
+    /**
      * Picture of a geometry as an SVG string (viewBox 0 0 W H), drawn like the Structures viewer: its element
      * colours, ball and bond sizes and display style, seen from the same direction.
      * opts: {rot: view quaternion [x,y,z,w] from the viewer (none = the file orientation, as the viewer opens it),
@@ -277,48 +330,11 @@
         const id = 'sg' + (++svgSeq), used = {};
         const f = v => v.toFixed(1);
         const bw = style === 'wire' ? 1.6 : style === 'stick' ? Math.max(1.6, 0.4 * sc) : Math.max(1.4, 2 * bondR * sc);
-        // depth cueing for the publication look: grows with the square of the depth, to 0.5 (towards white) at the back
-        let zF = -1e9, zB = 1e9;
-        Q.forEach((p, i) => { if (keep[i]) { zF = Math.max(zF, p[2]); zB = Math.min(zB, p[2]); } });
         if (pub) {
-            // bonds are cylinders from ball surface to ball surface, cut into short pieces that are depth-sorted
-            // with the balls: a bond coming towards the reader lies over its ball, one going away disappears behind it
-            const P3 = v => { const k = persp(v[2]); return [X([v[0] * k]), Y([0, v[1] * k]), k]; };
-            const it2 = [];
-            Q0.forEach((p, i) => { if (keep[i]) it2.push({ z: p[2] + 0.02, atom: i }); });
-            bonds.forEach(bd => {
-                const A = Q0[bd.a], B = Q0[bd.b], d = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], L = Math.hypot(d[0], d[1], d[2]);
-                const ra = rad(atoms[bd.a]), rb = rad(atoms[bd.b]);
-                if (L <= (ra + rb) * 0.9) return;
-                const u = d.map(v => v / L), t0 = ra * 0.97, t1 = L - rb * 0.97;
-                const metal = PUB_METAL.test(atoms[bd.a].symbol) || PUB_METAL.test(atoms[bd.b].symbol);
-                const N = Math.max(4, Math.ceil((t1 - t0) / 0.12));
-                for (let k = 0; k < N; k++) {
-                    const s0 = t0 + (t1 - t0) * k / N, s1 = t0 + (t1 - t0) * (k + 1) / N;
-                    const v0 = [A[0] + u[0] * s0, A[1] + u[1] * s0, A[2] + u[2] * s0], v1 = [A[0] + u[0] * s1, A[1] + u[1] * s1, A[2] + u[2] * s1];
-                    const zm = (v0[2] + v1[2]) / 2;
-                    it2.push({ z: zm, a: P3(v0), b: P3(v1), k: persp(zm), metal, cap: k === 0 || k === N - 1 });
-                }
-            });
-            it2.sort((p1, p2) => p1.z - p2.z);
-            const fog = z => { if (zF - zB < 1e-6) return 0; const t = Math.min(1, Math.max(0, (zF - z) / (zF - zB))); return Math.round(24 * 0.5 * t * t) / 24; };
-            const body = it2.map(it => {
-                const fg = fog(it.z);
-                if (it.atom === undefined) {
-                    const w = Math.max(1, 2 * PUB_BOND_R * sc * it.k * (it.metal ? 0.85 : 1));
-                    return `<line x1="${f(it.a[0])}" y1="${f(it.a[1])}" x2="${f(it.b[0])}" y2="${f(it.b[1])}" stroke="${mixWhite(PUB_BOND, fg)}" stroke-width="${w.toFixed(2)}" stroke-linecap="round"/>`;
-                }
-                const a = atoms[it.atom], p = Q[it.atom], key = a.symbol + '_' + Math.round(fg * 24);
-                used[key] = { sym: a.symbol, fog: fg };
-                const r = Math.max(2, rad(a) * sc * p[3]);
-                return `<circle cx="${f(X(p))}" cy="${f(Y(p))}" r="${r.toFixed(2)}" fill="url(#${id}${key})" stroke="${mixWhite('#111111', fg)}" stroke-width="${Math.max(0.6, 0.045 * r).toFixed(2)}"/>`;
-            }).join('');
-            const defs = Object.keys(used).map(key => {
-                const { sym, fog: fg } = used[key], c = PUB_COL[sym] || colourOf(sym);
-                return `<radialGradient id="${id}${key}" cx="64%" cy="42%" r="72%"><stop offset="0" stop-color="${mixWhite(shade(c, 0.06), fg)}"/><stop offset="0.55" stop-color="${mixWhite(c, fg)}"/><stop offset="1" stop-color="${mixWhite(shade(c, -0.12), fg)}"/></radialGradient>`;
-            }).join('');
+            const proj = v => { const r = rotateQ([v[0] - cx, v[1] - cy, v[2] - cz], q || [0, 0, 0, 1]); const k = persp(r[2]); return [X([r[0] * k]), Y([0, r[1] * k]), r[2], sc * k]; };
+            const out = pubDraw(atoms, keep, bonds, rad, proj, id);
             const size = opts.inches ? `width="${(+opts.inches.w).toFixed(2)}in" height="${(+opts.inches.h).toFixed(2)}in"` : `width="${W}" height="${H}"`;
-            return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" ${size}><defs>${defs}</defs>${body}</svg>`;
+            return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" ${size}><defs>${out.defs}</defs>${out.body}</svg>`;
         }
         const body = items.map(it => {
             if (it.seg) {
@@ -606,6 +622,6 @@
         return pdf;
     }
 
-    NS.SIDoc = { parseLevel, levelText, methodsText, blockFor, structureSVG, siView, siPictureSize, buildModel, previewHTML, buildDocx, buildPdf, pdfSafe };
+    NS.SIDoc = { pubDraw, pubRadius, parseLevel, levelText, methodsText, blockFor, structureSVG, siView, siPictureSize, buildModel, previewHTML, buildDocx, buildPdf, pdfSafe };
     if (typeof module !== 'undefined' && module.exports) module.exports = NS.SIDoc;
 })(typeof window !== 'undefined' ? window : globalThis);

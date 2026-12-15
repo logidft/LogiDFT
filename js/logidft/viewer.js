@@ -1,7 +1,7 @@
 /*
  * LogiDFT - 3D structure viewer (wrapper around 3Dmol.js).
  *
- * Features: display styles (ball & stick / stick / spacefill / wireframe), atom labels
+ * Features: display styles (ball & stick / stick / spacefill / wireframe / publication), atom labels
  * (symbol, number or both), hide hydrogens, background themes, auto-spin, click-to-measure
  * (distance / angle / dihedral), animation of the imaginary vibrational mode of a transition
  * state, PNG export and fullscreen.
@@ -40,7 +40,7 @@
     const BOND_COLOR = '#2b2b2b';
     const BOND_RADIUS = 0.13;
 
-    const STYLE_NAMES = ['ballstick', 'stick', 'sphere', 'wire'];
+    const STYLE_NAMES = ['ballstick', 'stick', 'sphere', 'wire', 'pub'];
 
     function elementStyle(style, el) {
         const color = ELEMENT_COLORS[el];
@@ -49,6 +49,7 @@
         if (style === 'stick') return { stick: Object.assign({ radius: 0.2 }, col) };
         if (style === 'sphere') return { sphere: Object.assign({ scale: 0.8 }, col) };
         if (style === 'wire') return { line: Object.assign({ linewidth: 2 }, col) };
+        // 'pub' is drawn by LogiDFT itself over the canvas (see syncPub); the canvas keeps ball & stick for picking
         return { stick: { radius: BOND_RADIUS, color: BOND_COLOR }, sphere: Object.assign({ radius: r }, col) };
     }
 
@@ -58,6 +59,14 @@
     const VIBRATION_MAX_SHIFT = 0.6; // Å, largest atomic displacement at the peak of the vibration
 
     const HIGHLIGHT = '#facc15';
+
+    let pubSeq = 0;
+    /** Rotates v by the unit quaternion q = [x, y, z, w] (as three.js applyQuaternion). */
+    function rotQ(v, q) {
+        const [x, y, z] = v, [qx, qy, qz, qw] = q;
+        const ix = qw * x + qy * z - qz * y, iy = qw * y + qz * x - qx * z, iz = qw * z + qx * y - qy * x, iw = -qx * x - qy * y - qz * z;
+        return [ix * qw + iw * -qx + iy * -qz - iz * -qy, iy * qw + iw * -qy + iz * -qx - ix * -qz, iz * qw + iw * -qz + ix * -qy - iy * -qx];
+    }
 
     function xyzFor(atoms, title, positions) {
         let s = `${atoms.length}\n${title}\n`;
@@ -129,6 +138,88 @@
             if (this.overlayModel && this.state.hideH) v.setStyle({ model: this.overlayModel, elem: 'H' }, {});
             // depth cue: atoms and bonds in the back fade towards the background, to roughly 70% opacity at the very back
             try { v.enableFog({ fogStart: 0.3, fogEnd: 2.5 }); } catch (e) { /* older 3Dmol builds */ }
+            this.syncPub();
+        }
+
+        // ---- publication style ---------------------------------------------------
+        // Flat bonds, nearly flat balls with a thin outline and a strong fade towards white at the back, as in
+        // published renders. 3Dmol cannot draw flat bonds, so the picture is an SVG layer over the canvas that follows
+        // its view (turning, zoom, spin) every frame. While measuring or animating the mode the canvas shows through.
+
+        pubOn() { return this.state.style === 'pub' && !this.state.measure && !this.vibrating; }
+
+        syncPub() {
+            if (this.state.style !== 'pub') { this.stopPub(); return; }
+            if (!this.pubLayer) {
+                const d = root.document.createElement('div');
+                d.className = 'pub-layer';
+                d.style.cssText = 'position:absolute;inset:0;background:#fff;pointer-events:none;z-index:2;overflow:hidden';
+                if (root.getComputedStyle(this.container).position === 'static') this.container.style.position = 'relative';
+                this.container.appendChild(d);
+                this.pubLayer = d;
+            }
+            this.pubSig = '';
+            if (!this.pubRaf) {
+                const tick = () => { this.pubRaf = root.requestAnimationFrame(tick); this.drawPub(); };
+                this.pubRaf = root.requestAnimationFrame(tick);
+            }
+            this.drawPub();
+        }
+
+        stopPub() {
+            if (this.pubRaf) { root.cancelAnimationFrame(this.pubRaf); this.pubRaf = 0; }
+            if (this.pubLayer) { this.pubLayer.remove(); this.pubLayer = null; }
+        }
+
+        /** SVG of the current view in the publication style (W x H CSS pixels), or '' when 3Dmol cannot project. */
+        pubSVG(W, H, scale) {
+            const v = this.viewer, NS2 = NS.SIDoc, q = this.getRotation();
+            if (!NS2 || !NS2.pubDraw || !q || !v.modelToScreen) return '';
+            const atoms = this.file.atoms;
+            if (!this.pubBonds || this.pubBonds.atoms !== atoms) {
+                const list = NS.chem && NS.chem.perceiveBonds3D ? NS.chem.perceiveBonds3D(atoms.map(a => ({ el: a.symbol, x: a.x, y: a.y, z: a.z }))) : [];
+                this.pubBonds = { atoms, list };
+            }
+            const keep = atoms.map(a => !(this.state.hideH && a.symbol === 'H'));
+            const box = this.container.getBoundingClientRect();
+            const qc = [-q[0], -q[1], -q[2], q[3]], ex = rotQ([0.5, 0, 0], qc);
+            const proj = p => {
+                const s = v.modelToScreen([{ x: p[0], y: p[1], z: p[2] }, { x: p[0] + ex[0], y: p[1] + ex[1], z: p[2] + ex[2] }]);
+                return [s[0].x - box.left, s[0].y - box.top, rotQ(p, q)[2], Math.hypot(s[1].x - s[0].x, s[1].y - s[0].y) / 0.5];
+            };
+            const out = NS2.pubDraw(atoms, keep, this.pubBonds.list, NS2.pubRadius, proj, 'pv' + (++pubSeq) + '_');
+            let labels = '';
+            const mode = this.state.labels;
+            if (mode && mode !== 'none') {
+                atoms.forEach((a, i) => {
+                    if (!keep[i] || i >= MAX_LABELS) return;
+                    let text = mode === 'symbol' ? a.symbol : mode === 'number' ? String(i + 1) : `${a.symbol}${i + 1}`;
+                    if (mode === 'charge') {
+                        const c = this.file.viewCharges ? this.file.viewCharges[i] : null;
+                        if (c === null || c === undefined) return;
+                        text = (c >= 0 ? '+' : '−') + Math.abs(c).toFixed(2);
+                    }
+                    const p = proj([a.x, a.y, a.z]);
+                    labels += `<text x="${p[0].toFixed(1)}" y="${(p[1] + 4).toFixed(1)}" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" font-weight="600" fill="#0f172a" stroke="#fff" stroke-width="3" paint-order="stroke">${text}</text>`;
+                });
+            }
+            const k = scale || 1;
+            return `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(W * k)}" height="${Math.round(H * k)}" viewBox="0 0 ${W} ${H}"><rect width="${W}" height="${H}" fill="#fff"/><defs>${out.defs}</defs>${out.body}${labels}</svg>`;
+        }
+
+        drawPub() {
+            const d = this.pubLayer;
+            if (!d) return;
+            const on = this.pubOn();
+            d.style.display = on ? '' : 'none';
+            if (!on) { this.pubSig = ''; return; }
+            let view;
+            try { view = this.viewer.getView(); } catch (e) { return; }
+            const W = this.container.clientWidth, H = this.container.clientHeight;
+            const sig = JSON.stringify([view, W, H, this.state.hideH, this.state.labels, this.file.atoms.length]);
+            if (sig === this.pubSig) return;
+            this.pubSig = sig;
+            d.innerHTML = this.pubSVG(W, H);
         }
 
         clearLabels() {
@@ -175,6 +266,7 @@
                     break;
                 case 'labels':
                     this.applyLabels();
+                    this.pubSig = '';
                     break;
                 case 'bg':
                     this.applyBackground();
@@ -219,7 +311,12 @@
             try { this.viewer.resize(); this.viewer.render(); } catch (e) { /* ignore */ }
         }
 
+        /** PNG (or, in the publication style, an SVG at 3x) of the current view as a data URL. */
         pngDataURL() {
+            if (this.pubOn()) {
+                const svg = this.pubSVG(this.container.clientWidth, this.container.clientHeight, 3);
+                if (svg) return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+            }
             this.viewer.render();
             return this.viewer.pngURI();
         }
@@ -453,6 +550,7 @@
         // ---- lifecycle ---------------------------------------------------------
 
         destroy() {
+            this.stopPub();
             try { this.viewer.spin(false); } catch (e) { /* ignore */ }
             this.stopAnimation();
             try { this.viewer.clear(); } catch (e) { /* ignore */ }
