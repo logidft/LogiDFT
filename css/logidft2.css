@@ -714,6 +714,8 @@ svg.ic.big{color:var(--gold)}
 .si-bar{align-items:center;gap:10px}.si-bar b{color:var(--hi)}#siName{color:var(--tx2);margin-right:auto}
 .top .tb span{display:inline}
 @media (max-width:1280px){.top .tb span{display:none}.top .lt-ver{display:none}}
+/* between the wrapping breakpoint and ~1220px the icon-only top bar still needs more room than the window: let it wrap */
+@media (min-width:981px) and (max-width:1220px){.top{flex-wrap:wrap;height:auto;min-height:32px;row-gap:2px}}
 @media (max-width:980px){.top{flex-wrap:wrap;height:auto;padding:4px 8px;row-gap:4px}.top .ws{order:3;width:100%;height:30px}.grow{display:none}.main,.main[data-ws]{display:flex;flex-direction:column}.explorer{max-height:200px}.drop.form{position:fixed;left:8px;right:8px;top:auto}}
 .center{grid-template-rows:minmax(0,1fr)}
 .out .row[draggable=true],.tbl tr[draggable=true]{cursor:grab}

@@ -35,7 +35,7 @@
             this.scale = 46; this.ox = 0; this.oy = 0;
             this.hover = null;       // {atom:i} | {bond:j}
             this.drag = null;
-            this.undoStack = []; this.redoStack = [];
+            this.undoStack = [this.snapshot()]; this.redoStack = [];   // the empty canvas, so the first action can be undone
             this.theme = 'dark';
             this.info = null;
             this.fitted = false;
@@ -64,6 +64,7 @@
         setMol(mol, opts) {
             opts = opts || {};
             this.mol = clone(mol);
+            this.hover = null;
             this.mol.bonds.forEach(b => { b.stereo = b.stereo || 0; });
             this.mol.atoms.forEach(a => { a.charge = a.charge || 0; });
             if (!opts.keepHistory) { this.undoStack = [this.snapshot()]; this.redoStack = []; }
@@ -76,6 +77,7 @@
             if (this.undoStack.length < 2) return false;
             this.redoStack.push(this.undoStack.pop());
             this.mol = JSON.parse(this.undoStack[this.undoStack.length - 1]);
+            this.hover = null;   // the hovered index may no longer exist
             this.changed('undo'); return true;
         }
         redo() {
@@ -83,9 +85,10 @@
             const s = this.redoStack.pop();
             this.undoStack.push(s);
             this.mol = JSON.parse(s);
+            this.hover = null;
             this.changed('redo'); return true;
         }
-        clear() { if (!this.mol.atoms.length) return; this.mol = { atoms: [], bonds: [] }; this.commit('clear'); }
+        clear() { if (!this.mol.atoms.length) return; this.mol = { atoms: [], bonds: [] }; this.hover = null; this.commit('clear'); }
         setTheme(t) { this.theme = t === 'light' ? 'light' : 'dark'; this.draw(); }
         _selChanged() { if (this.hooks.onSelect) this.hooks.onSelect(this.sel.size); }
         setSel(set) { this.sel = set; this._selChanged(); this.draw(); }
@@ -326,6 +329,7 @@
                 const s = sideScore(1) <= sideScore(-1) ? 1 : -1;
                 const cx = mxp + s * nx * ap, cy = myp + s * ny * ap;
                 const ids = [b.a, b.b];
+                const sharedHasDouble = this.mol.bonds.some(o => o.order >= 2 && (o.a === b.a || o.b === b.a || o.a === b.b || o.b === b.b));
                 // build the remaining vertices going around the centre from B back to A
                 const a0 = Math.atan2(B.y - cy, B.x - cx), a1 = Math.atan2(A.y - cy, A.x - cx);
                 let dir = ((a1 - a0 + 3 * Math.PI) % (2 * Math.PI)) - Math.PI;
@@ -339,6 +343,7 @@
                     const p = ring[k], q = ring[(k + 1) % n2];
                     let order = 1;
                     if (this.arom && n === 6 && b.order === 2) order = (k % 2 === 0) ? 2 : 1;   // alternate from the shared double bond (edge 0 = A-B)
+                    else if (this.arom && n === 6 && b.order === 1 && !sharedHasDouble) order = (k % 2 === 1) ? 2 : 1;   // shared single bond: the new edges carry the three double bonds
                     this.addBond(p, q, order, 0);
                 }
                 ids.length = 0;
@@ -582,6 +587,7 @@
             if (this.sel.size && (e.key === 'Delete' || e.key === 'Backspace')) { this.deleteSel(); e.preventDefault(); return; }
             const h = this.hover;
             if (!h) return;
+            if ((h.atom !== undefined && !this.mol.atoms[h.atom]) || (h.bond !== undefined && !this.mol.bonds[h.bond])) { this.hover = null; return; }
             const k = e.key;
             if (h.atom !== undefined) {
                 const map = { c: 'C', n: 'N', o: 'O', s: 'S', f: 'F', p: 'P', b: 'B', i: 'I', l: 'Cl', r: 'Br', h: 'H' };

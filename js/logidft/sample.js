@@ -182,6 +182,7 @@ ${geom(sh)}
  ----------------------------------------------------------------------
  Charge =  0 Multiplicity = 1
 ${body}
+ Energies reported relative to the TS energy of    ${spec.scf.toFixed(6)}
  Summary of reaction path following
  --------------------------------------------------------------------------
                          Energy    RxCoord
@@ -193,7 +194,7 @@ ${summary}
 
     /** GIAO NMR of the product (C shieldings) at the frequency geometry. */
     function makeNmrLog() {
-        const spec = SPECS[4], base = BASE_COORDS.slice(0, 3);
+        const spec = SPECS[5], base = BASE_COORDS.slice(0, 3);
         const coords = base.map((c, i) => {
             const dx = spec.shift * (i % 2 ? 1 : -1);
             return `${String(i + 1).padStart(7)}${String(c[0]).padStart(11)}${'0'.padStart(11)}${(c[1] + dx).toFixed(6).padStart(16)}${(c[2] - dx / 2).toFixed(6).padStart(12)}${(c[3] + dx / 3).toFixed(6).padStart(12)}`;

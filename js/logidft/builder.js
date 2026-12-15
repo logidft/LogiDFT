@@ -245,13 +245,14 @@
     function regen3D(nConf) {
         const mol = B.sk.mol;
         if (!mol.atoms.length) { clear3D(); return; }
-        if (mol.atoms.length > 150) { show3DMsg('Large structure (' + mol.atoms.length + ' heavy atoms): 3D generation is limited to 150 heavy atoms.'); return; }
+        // when no 3D model can be made, drop the old one so the input file never shows the previous molecule
+        if (mol.atoms.length > 150) { clear3D(); show3DMsg('Large structure (' + mol.atoms.length + ' heavy atoms): 3D generation is limited to 150 heavy atoms.'); return; }
         show3DMsg('');
         let res, g;
         try {
             g = C.buildGraph(mol);
             res = E.embed(g, { nConf: nConf || 1, seed: B.seed });
-        } catch (err) { show3DMsg('Could not build 3D coordinates: ' + err.message); return; }
+        } catch (err) { clear3D(); show3DMsg('Could not build 3D coordinates: ' + err.message); return; }
         B.source = 'sketch';
         B.g = g; B.confs = res.conformers; B.confIdx = 0;
         B.x = Float64Array.from(res.conformers[0]); B.x0 = Float64Array.from(B.x); B.hist = []; B.editBase = null;
@@ -273,7 +274,9 @@
     function autoMult() {
         if (!B.g) return 1;
         const ne = C.electronCount(B.g.atoms, B.exp.charge);
-        const unpaired = B.g.atoms.reduce((s, a) => s + (a.radical || 0), 0);
+        // a radical value counts missing H. Ground states: N/P atoms are quartets (3 unpaired); otherwise 3 or 4 missing H
+        // pair up two electrons (CH and B doublets, C and Si triplets)
+        const unpaired = B.g.atoms.reduce((s, a) => { const r = a.radical || 0; return s + (r <= 2 || /^(N|P|As|Sb|Bi)$/.test(a.el) ? r : r - 2); }, 0);
         if (unpaired && unpaired % 2 === ne % 2) return unpaired + 1;   // radicals drawn in the sketch
         return ne % 2 === 0 ? 1 : 2;
     }
@@ -595,7 +598,10 @@ ${plan && plan.ring ? '<div class="bhint">The rest of the molecule is relaxed au
     }
 
     function stripHydrogens(mol) {
-        const keep = mol.atoms.map(a => a.el !== 'H');
+        // an H drawn with a wedge or hash carries the stereo of its centre: keep it, so the configuration is not lost
+        const stereoH = new Set();
+        mol.bonds.forEach(b => { if (b.stereo) [b.a, b.b].forEach(i => { if (mol.atoms[i].el === 'H') stereoH.add(i); }); });
+        const keep = mol.atoms.map((a, i) => a.el !== 'H' || stereoH.has(i));
         const map = []; let k = 0;
         keep.forEach((v, i) => { map[i] = v ? k++ : -1; });
         mol.bonds = mol.bonds.filter(b => keep[b.a] && keep[b.b]).map(b => Object.assign({}, b, { a: map[b.a], b: map[b.b] }));
@@ -795,7 +801,7 @@ ${plan && plan.ring ? '<div class="bhint">The rest of the molecule is relaxed au
         sel('#bxJob', 'job'); sel('#bxBasis', 'basis'); sel('#bxSolv', 'solvent'); sel('#bxModel', 'solvModel');
         $('#bxFn').addEventListener('change', e => {
             B.exp.functional = e.target.value;
-            if (!B.exp.dispTouched) B.exp.dispersion = e.target.value === 'm062x' ? 'd3' : 'd3bj';
+            if (!B.exp.dispTouched) { const f = I.FUNCTIONALS[e.target.value]; B.exp.dispersion = f && f.group === 'Minnesota' ? 'd3' : 'd3bj'; }   // Minnesota functionals have zero-damping D3 parameters only
             syncExportForm(); updateExport();
         });
         $('#bxRef').addEventListener('change', e => { B.exp.reference = e.target.value; syncExportForm(); updateExport(); });

@@ -37,7 +37,7 @@
         ['b2plyp', 'B2PLYP (double hybrid)', 'b2plyp', 'B2PLYP', 'Double hybrid'], ['b2plypd3', 'B2PLYPD3', 'b2plypd3', null, 'Double hybrid', 'B'],
         ['mpw2plyp', 'mPW2PLYP', 'mpw2plyp', 'mPW2PLYP', 'Double hybrid'], ['mpw2plypd', 'mPW2PLYPD', 'mpw2plypd', null, 'Double hybrid', 'B'],
         ['blyp', 'BLYP', 'blyp', 'BLYP', 'Pure GGA'], ['bp86', 'BP86', 'bp86', 'BP86', 'Pure GGA'], ['bpbe', 'BPBE', 'bpbe', null, 'Pure GGA'],
-        ['pbepbe', 'PBE (PBEPBE)', 'pbepbe', 'PBE', 'Pure GGA'], ['bpw91', 'BPW91', 'pw91pw91', 'PW91', 'Pure GGA'], ['ohcth', 'HCTH/407', 'hcth407', 'HCTH407', 'Pure GGA'],
+        ['pbepbe', 'PBE (PBEPBE)', 'pbepbe', 'PBE', 'Pure GGA'], ['bpw91', 'BPW91', 'bpw91', 'BPW91', 'Pure GGA'], ['ohcth', 'HCTH/407', 'hcth407', 'HCTH407', 'Pure GGA'],
         ['hcth', 'HCTH', 'hcth', null, 'Pure GGA'], ['hcth93', 'HCTH93', 'hcth93', null, 'Pure GGA'], ['hcth147', 'HCTH147', 'hcth147', null, 'Pure GGA'],
         ['b97d', 'B97D', 'b97d', null, 'Pure GGA', 'B'], ['b97d3', 'B97D3', 'b97d3', 'B97-D3', 'Pure GGA', 'B'], ['g96lyp', 'G96LYP', 'g96lyp', null, 'Pure GGA'],
         ['mpwlyp', 'mPWLYP', 'mpwlyp', null, 'Pure GGA'], ['mpwpw91', 'mPWPW91', 'mpwpw91', null, 'Pure GGA'], ['vsxc', 'VSXC', 'vsxc', null, 'Pure meta-GGA'],
@@ -67,11 +67,11 @@
         ['6311ppgdp', '6-311++G(d,p)', '6-311++G(d,p)', '6-311++G**', 'Pople', 'P'], ['6311ppg2d2p', '6-311++G(2d,2p)', '6-311++G(2d,2p)', '6-311++G(2d,2p)', 'Pople', 'P'],
         ['6311ppg2df2pd', '6-311++G(2df,2pd)', '6-311++G(2df,2pd)', '6-311++G(2df,2pd)', 'Pople', 'P'], ['6311ppg3df3pd', '6-311++G(3df,3pd)', '6-311++G(3df,3pd)', '6-311++G(3df,3pd)', 'Pople', 'P'],
         ['def2sv', 'def2-SV(P)', 'def2SV', 'def2-SV(P)', 'Karlsruhe def2'], ['def2svp', 'def2-SVP', 'def2SVP', 'def2-SVP', 'Karlsruhe def2'],
-        ['def2svpd', 'def2-SVPD', 'def2SVPD', 'def2-SVPD', 'Karlsruhe def2'], ['def2tzvp', 'def2-TZVP', 'def2TZVP', 'def2-TZVP', 'Karlsruhe def2'],
-        ['def2tzvpp', 'def2-TZVPP', 'def2TZVPP', 'def2-TZVPP', 'Karlsruhe def2'], ['def2tzvpd', 'def2-TZVPD', 'def2TZVPD', 'def2-TZVPD', 'Karlsruhe def2'],
-        ['def2tzvppd', 'def2-TZVPPD', 'def2TZVPPD', 'def2-TZVPPD', 'Karlsruhe def2'], ['def2qzvp', 'def2-QZVP', 'def2QZVP', 'def2-QZVP', 'Karlsruhe def2'],
-        ['def2qzvpp', 'def2-QZVPP', 'def2QZVPP', 'def2-QZVPP', 'Karlsruhe def2'], ['def2qzvpd', 'def2-QZVPD', 'def2QZVPD', 'def2-QZVPD', 'Karlsruhe def2'],
-        ['def2qzvppd', 'def2-QZVPPD', 'def2QZVPPD', 'def2-QZVPPD', 'Karlsruhe def2'],
+        ['def2svpd', 'def2-SVPD (ORCA only)', null, 'def2-SVPD', 'Karlsruhe def2'], ['def2tzvp', 'def2-TZVP', 'def2TZVP', 'def2-TZVP', 'Karlsruhe def2'],
+        ['def2tzvpp', 'def2-TZVPP', 'def2TZVPP', 'def2-TZVPP', 'Karlsruhe def2'], ['def2tzvpd', 'def2-TZVPD (ORCA only)', null, 'def2-TZVPD', 'Karlsruhe def2'],
+        ['def2tzvppd', 'def2-TZVPPD (ORCA only)', null, 'def2-TZVPPD', 'Karlsruhe def2'], ['def2qzvp', 'def2-QZVP', 'def2QZVP', 'def2-QZVP', 'Karlsruhe def2'],
+        ['def2qzvpp', 'def2-QZVPP', 'def2QZVPP', 'def2-QZVPP', 'Karlsruhe def2'], ['def2qzvpd', 'def2-QZVPD (ORCA only)', null, 'def2-QZVPD', 'Karlsruhe def2'],
+        ['def2qzvppd', 'def2-QZVPPD (ORCA only)', null, 'def2-QZVPPD', 'Karlsruhe def2'],
         ['madef2svp', 'ma-def2-SVP (ORCA only)', null, 'ma-def2-SVP', 'Karlsruhe def2'], ['madef2tzvp', 'ma-def2-TZVP (ORCA only)', null, 'ma-def2-TZVP', 'Karlsruhe def2'],
         ['ccpvdz', 'cc-pVDZ', 'cc-pVDZ', 'cc-pVDZ', 'Dunning'], ['ccpvtz', 'cc-pVTZ', 'cc-pVTZ', 'cc-pVTZ', 'Dunning'], ['ccpvqz', 'cc-pVQZ', 'cc-pVQZ', 'cc-pVQZ', 'Dunning'],
         ['ccpv5z', 'cc-pV5Z', 'cc-pV5Z', 'cc-pV5Z', 'Dunning'], ['augccpvdz', 'aug-cc-pVDZ', 'aug-cc-pVDZ', 'aug-cc-pVDZ', 'Dunning'],
@@ -174,7 +174,7 @@
         if (disp !== 'none') {
             if (fn.disp === 'builtin') { dispUsed = 'none'; warnings.push(`${fn.label} already contains its own dispersion correction; no D3 keyword was added.`); }
             else if (fn.g === 'mp2') { dispUsed = 'none'; warnings.push('Empirical dispersion is not applicable to MP2; no D3 keyword was added.'); }
-            else if (fn.g === 'm062x' && disp === 'd3bj') warnings.push('M06-2X is normally used with D3 (zero damping); check that D3BJ parameters exist for your program version.');
+            else if (fn.group === 'Minnesota' && disp === 'd3bj') warnings.push(`${fn.label} is normally used with D3 (zero damping); D3BJ parameters may not exist for it in your program version.`);
         }
         const needsCoord = job === 'scan' || job === 'freeze';
         const co = opts.coord;
@@ -240,7 +240,7 @@
             if (opts.nbo) kw.push('pop=nbo');
             if (dispUsed === 'd3bj') kw.push('empiricaldispersion=gd3bj');
             else if (dispUsed === 'd3') kw.push('empiricaldispersion=gd3');
-            if (opts.brokenSym && ref === 'u' && mult === 1) kw.push('guess=mix');
+            if (opts.brokenSym && ref === 'u' && mult === 1) { const gi = kw.indexOf('guess=read'); if (gi >= 0) kw[gi] = 'guess=(read,mix)'; else kw.push('guess=mix'); }
             if (solv[1]) kw.push(`scrf=(${opts.solvModel === 'cpcm' ? 'cpcm' : 'smd'},solvent=${solv[1]})`);
             if (extra) kw.push(extra);
             if (!kw.length) kw.push('');
@@ -289,7 +289,8 @@
             else if (solv[3]) bang.push('CPCM');
             if (extra) bang.push(extra);
             lines.push(bang.join(' '));
-            lines.push(`%pal nprocs ${nproc} end`, `%maxcore ${Math.max(500, Math.floor(mem * 1000 / nproc))}`);
+            // ORCA can use more than %maxcore per core, so ask for about 75 % of the memory per core
+            lines.push(`%pal nprocs ${nproc} end`, `%maxcore ${Math.max(100, Math.floor(0.75 * mem * 1024 / nproc))}`);
             if (solv[3] && opts.solvModel !== 'cpcm') lines.push('%cpcm', '  smd true', `  SMDsolvent "${solv[3]}"`, 'end');
             if (job === 'irc') lines.push('%irc', `  MaxIter ${ircPts}`, '  Direction both', 'end');
             if (job === 'td') lines.push('%tddft', `  nroots ${nstates}`, 'end');
@@ -331,7 +332,7 @@
             job: 'sp', functional: sp.functional, basis: sp.basis, solvent: sp.solvent === 'same' || !sp.solvent ? opts.solvent : sp.solvent,
             name: base + '_sp', fromCheck: base, coord: null, nbo: false, extra: sp.extra || '', title: (opts.title || base) + ' | single point'
         });
-        if (sp.functional === 'm062x' && o.dispersion === 'd3bj') o.dispersion = 'd3';
+        if (FUNCTIONALS[sp.functional] && FUNCTIONALS[sp.functional].group === 'Minnesota' && o.dispersion === 'd3bj') o.dispersion = 'd3';
         // a def2 (or composite) single point covers every element itself: no heavy-atom basis, and no note about it
         const spBs = BASES[o.basis], spFn = FUNCTIONALS[o.functional];
         if ((spBs && spBs.group === 'Karlsruhe def2') || (spFn && spFn.composite)) o.ecp = 'none';

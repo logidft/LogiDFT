@@ -32,10 +32,28 @@
         return 'Unknown';
     }
 
+    const fnum = v => parseFloat(String(v).replace(/[dD]/, 'E'));
+    // post-SCF energies in the Gaussian archive, most accurate first
+    const ARCHIVE_POST = ['CCSD(T)', 'QCISD(T)', 'CCSD', 'QCISD', 'MP4SDTQ', 'MP4SDQ', 'MP3', 'MP2'];
+
     function parseElectronicEnergy(lines) {
-        // Search backwards: the last energy in the file belongs to the final geometry
+        // Search backwards: the last energy in the file belongs to the final geometry.
+        // For correlated methods (MP2, CCSD(T), double hybrids) the SCF energy is not the total energy.
         for (let i = lines.length - 1; i >= 0; i--) {
             const line = lines[i];
+            if (/^ 1\\1\\/.test(line)) {
+                let arch = '';
+                for (let j = i; j < Math.min(lines.length, i + 400); j++) { arch += lines[j].replace(/^ /, ''); if (lines[j].includes('@')) break; }
+                for (const k of ARCHIVE_POST) {
+                    const m = arch.match(new RegExp('\\\\' + k.replace(/[()]/g, '\\$&') + '=(-?\\d+\\.\\d+)'));
+                    if (m) return parseFloat(m[1]);
+                }
+                continue;
+            }
+            const dh = line.match(/\bE\((?!CORR\))[A-Z0-9-]+\)\s*=\s*(-?\d+\.\d+D[+-]\d+)/i);
+            if (dh) return fnum(dh[1]);
+            const mp = line.match(/\bEUMP2\s*=\s*(-?\d+\.\d+D[+-]\d+)/);
+            if (mp) return fnum(mp[1]);
             if (line.includes('SCF Done:')) {
                 const m = line.match(/=\s*(-?\d+\.\d+)/);
                 if (m) return parseFloat(m[1]);
@@ -193,14 +211,15 @@
         const limit = Math.min(lines.length, 4000);
         if (program === 'Gaussian') {
             for (let i = 0; i < limit; i++) {
-                if (/^\s*#[pPnNtT]?\s+\S/.test(lines[i])) {
+                if (/^\s*#(?:[pPnNtT]?\s+\S|[A-Za-z])/.test(lines[i])) {
+                    // Gaussian wraps the route echo at a fixed width, even mid-word: drop the one
+                    // leading space of each echo line and join without a separator
                     const parts = [lines[i].trim()];
-                    for (let j = i + 1; j < Math.min(i + 5, lines.length); j++) {
-                        const next = lines[j].trim();
-                        if (next === '' || next.startsWith('---')) break;
-                        parts.push(next);
+                    for (let j = i + 1; j < Math.min(i + 8, lines.length); j++) {
+                        if (lines[j].trim() === '' || lines[j].trim().startsWith('---')) break;
+                        parts.push(lines[j].replace(/^ /, '').replace(/\s+$/, ''));
                     }
-                    return parts.join(' ').replace(/^#[pPnNtT]?\s*/, '');
+                    return parts.join('').replace(/^#(?:[pPnNtT](?=\s))?\s*/, '').replace(/\s+/g, ' ').trim();
                 }
             }
         } else if (program === 'ORCA') {
@@ -208,7 +227,7 @@
             for (let i = 0; i < limit; i++) {
                 const m = lines[i].match(/^\|\s*\d+>\s*!\s*(.+)$/);
                 if (m) parts.push(m[1].trim());
-                else if (parts.length) break;
+                else if (parts.length && !/^\|\s*\d+>/.test(lines[i])) break;   // '!' lines can follow %blocks
             }
             if (parts.length) return parts.join(' ');
         }
@@ -216,7 +235,7 @@
     }
 
     function parseChargeMultiplicity(lines, program) {
-        const limit = Math.min(lines.length, 6000);
+        const limit = program === 'ORCA' ? lines.length : Math.min(lines.length, 20000);
         let charge = null;
         let multiplicity = null;
         for (let i = 0; i < limit; i++) {
@@ -235,7 +254,11 @@
     }
 
     function checkTermination(text, program) {
-        if (program === 'Gaussian') return text.includes('Normal termination of Gaussian');
+        if (program === 'Gaussian') {
+            // Link1 jobs: the last job must also have ended normally
+            const ok = text.lastIndexOf('Normal termination of Gaussian');
+            return ok >= 0 && ok > text.lastIndexOf('Error termination') && ok > text.lastIndexOf('Entering Link 1 =');
+        }
         if (program === 'ORCA') return text.includes('ORCA TERMINATED NORMALLY');
         return null;
     }

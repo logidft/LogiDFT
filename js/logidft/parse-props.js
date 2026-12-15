@@ -71,7 +71,7 @@
         let header = null;
         for (let i = start + 1; i < Math.min(lines.length, start + 20 + n3 * (n3 / 6 + 2)); i++) {
             const l = lines[i];
-            if (/^\s*(\d+\s+){0,5}\d+\s*$/.test(l) && l.trim()) { header = l.trim().split(/\s+/).map(Number); continue; }
+            if (/^\s*\d+(\s+\d+)*\s*$/.test(l)) { header = l.trim().split(/\s+/).map(Number); continue; }
             const m = l.match(/^\s*(\d+)\s+(-?\d+\.\d+.*)$/);
             if (header && m) {
                 const row = parseInt(m[1], 10), vals = m[2].trim().split(/\s+/).map(Number);
@@ -417,7 +417,11 @@
         if (rows.length < 2) return null;
         const eg = gaussianEnergyGeoms(lines);
         const absolute = rows.some(r => Math.abs(r.e) > 5);
-        const eTS = eg.length ? eg[0].energy : null;
+        // the TS energy Gaussian reports the path relative to; the first SCF of the file is only a fallback
+        // (with Opt=TS + Link1 IRC the first SCF belongs to the TS search)
+        const rel = lastIndex(lines, l => /Energies reported relative to the TS energy of/.test(l));
+        const relM = rel >= 0 ? lines[rel].match(/TS energy of\s*(-?\d+\.\d+)/) : null;
+        const eTS = relM ? parseFloat(relM[1]) : (eg.length ? eg[0].energy : null);
         const points = rows.map(r => {
             const abs = absolute ? r.e : (eTS !== null ? eTS + r.e : null);
             let atoms = null;

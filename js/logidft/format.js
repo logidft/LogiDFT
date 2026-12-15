@@ -206,7 +206,7 @@
             const b1 = sub(b, a), b2 = sub(c, b), b3 = sub(d, c);
             const n1 = cross(b1, b2), n2 = cross(b2, b3);
             const m1 = cross(n1, [b2[0] / norm(b2), b2[1] / norm(b2), b2[2] / norm(b2)]);
-            return deg(Math.atan2(dot(m1, n2), dot(n1, n2)));
+            return -deg(Math.atan2(dot(m1, n2), dot(n1, n2)));   // IUPAC sign (same as Gaussian / ORCA)
         }
     };
 

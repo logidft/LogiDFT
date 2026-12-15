@@ -333,7 +333,8 @@
             const a = parseInt(l.substr(0, 3), 10) - 1, b = parseInt(l.substr(3, 3), 10) - 1;
             let order = parseInt(l.substr(6, 3), 10);
             const st = parseInt(l.substr(9, 3), 10) || 0;
-            if (order > 3) order = 1;
+            if (order === 4) order = 1.5;   // aromatic, Kekulé-assigned below
+            else if (order > 3 || !(order >= 1)) order = 1;
             bonds.push({ a, b, order, stereo: st === 1 ? 1 : st === 6 ? -1 : 0 });
         }
         for (let i = cl + 1 + na + nb; i < L.length; i++) {
@@ -349,6 +350,7 @@
                 for (let k = 1; k + 1 < t.length; k += 2) if (atoms[t[k] - 1]) atoms[t[k] - 1].charge = t[k + 1];
             }
         }
+        if (bonds.some(b => b.order === 1.5)) kekulise(atoms, bonds, null, atoms.map(() => -1));
         return { atoms, bonds, hasZ, title: (L[0] || '').trim() };
     }
 
@@ -435,7 +437,7 @@
         atoms.forEach((a, i) => {
             if (hcount[i] < 0) return;
             const deficit = implicitH(sm, i, sums) - hcount[i];
-            if (deficit > 0 && deficit <= 2) a.radical = deficit;
+            if (deficit > 0) a.radical = deficit;   // [CH3] 1, [CH2] 2, [CH] 3, [C] 4: the stated H count is kept
         });
         return { atoms, bonds };
     }
@@ -484,6 +486,7 @@
             return false;
         }
         const ok = dfs(0);
+        if (!ok) throw new Error('Could not assign alternating single/double bonds to the aromatic ring(s) (check ring size and charges)');
         ab.forEach(b => {
             b.order = ok && match.get(b.a) === b.b ? 2 : 1;
         });

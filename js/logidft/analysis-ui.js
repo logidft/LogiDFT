@@ -43,6 +43,17 @@
     const note = t => `<p class="anote">${t}</p>`;
     const empty = t => `<p class="aempty">${t}</p>`;
     const fileSafe = t => String(t || 'structure').replace(/[^\w.-]+/g, '_');
+    /** Gives repeated names in a ZIP a numeric suffix (Int1.xyz, Int1_2.xyz) so no file overwrites another. */
+    const uniqueNames = files => {
+        const seen = new Set();
+        return files.map(f => {
+            let name = f.name, k = 1;
+            const dot = name.lastIndexOf('.'), stem = dot > 0 ? name.slice(0, dot) : name, ext = dot > 0 ? name.slice(dot) : '';
+            while (seen.has(name.toLowerCase())) name = `${stem}_${++k}${ext}`;
+            seen.add(name.toLowerCase());
+            return Object.assign({}, f, { name });
+        });
+    };
     const species = () => BL().state.files;
     const logs = () => BL().state.logs;
 
@@ -212,13 +223,15 @@
             <div class="af"><span>Groups</span><span class="abtns"><button type="button" class="mini blue" data-a="conf-auto">Group by name</button><button type="button" class="mini" data-a="conf-clear">Clear all groups</button></span></div>
         </div>` + note(`Structures with the same conformer group become one point in the profile. Weights use G (or E when there is no G) at ${fx(T, 2)} K. "Group by name" joins names such as <code>Int1_conf2</code>, <code>Int1-c3</code> or <code>TS2_rot1</code> that have the same atoms and charge.`));
         const gcards = Array.from(groups.values()).map(g => {
-            const E = g.members.map(m => (m.sumElecThermalG !== null ? m.sumElecThermalG : m.elecEnergy));
+            // same rule as the profile: G only when every conformer has it, otherwise E for all
+            const useG = g.members.every(m => m.sumElecThermalG !== null && m.sumElecThermalG !== undefined);
+            const E = g.members.map(m => (useG ? m.sumElecThermalG : m.elecEnergy));
             const w = A().boltzmannWeights(E, T);
-            const min = Math.min(...E.filter(v => v !== null));
+            const min = Math.min(...E.filter(v => v !== null && v !== undefined));
             const ens = A().ensembleEnergy(E, T, s.confMode);
-            const rows = g.members.map((m, i) => `<tr data-id="${esc(m.id)}"><td class="nm">${esc(m.title)}</td><td class="n">${f6(E[i])}</td><td class="n">${sg(conv(E[i] - min), d)}</td><td class="n"><span class="abar" style="--w:${((w[i] || 0) * 100).toFixed(1)}%"></span>${fx((w[i] || 0) * 100, 1)}%</td></tr>`).join('');
-            return card(`Group “${esc(g.name)}” · ${g.members.length} conformer${g.members.length === 1 ? '' : 's'}`, `<table class="tbl"><thead><tr><th>Conformer</th><th class="n">G (Eh)</th><th class="n">rel. (${esc(u.label)})</th><th class="n">Weight</th></tr></thead><tbody>${rows}</tbody></table>`
-                + note(`Combined value used in the profile: ${f6(ens)} Eh (${sg(conv(ens - min), d)} ${esc(u.label)} vs the lowest).${g.members.length < 2 ? ' A group needs at least two structures.' : ''}`));
+            const rows = g.members.map((m, i) => `<tr data-id="${esc(m.id)}"><td class="nm">${esc(m.title)}</td><td class="n">${f6(E[i])}</td><td class="n">${E[i] === null || E[i] === undefined ? 'n/a' : sg(conv(E[i] - min), d)}</td><td class="n"><span class="abar" style="--w:${((w[i] || 0) * 100).toFixed(1)}%"></span>${fx((w[i] || 0) * 100, 1)}%</td></tr>`).join('');
+            return card(`Group “${esc(g.name)}” · ${g.members.length} conformer${g.members.length === 1 ? '' : 's'}`, `<table class="tbl"><thead><tr><th>Conformer</th><th class="n">${useG ? 'G' : 'E'} (Eh)</th><th class="n">rel. (${esc(u.label)})</th><th class="n">Weight</th></tr></thead><tbody>${rows}</tbody></table>`
+                + note((ens === null || ens === undefined || !isFinite(ens) ? 'No combined value: a conformer has no energy.' : `Combined value used in the profile: ${f6(ens)} Eh (${sg(conv(ens - min), d)} ${esc(u.label)} vs the lowest).`) + (useG ? '' : ' Not every conformer has G, so the weights use E.') + `${g.members.length < 2 ? ' A group needs at least two structures.' : ''}`));
         }).join('');
         h += gcards || card('Groups', empty('No conformer groups yet. Use "Group by name", or type a group in the table below.'));
         h += card('Assign groups', `<div class="ascroll"><table class="tbl"><thead><tr><th>Structure</th><th>Formula</th><th>Conformer group</th></tr></thead><tbody>${list.map(sp => `<tr><td class="nm">${esc(sp.title)}</td><td>${esc(sp.formula)}</td><td><input class="fld" data-a="conf-set" data-id="${esc(sp.id)}" value="${esc(sp.confGroup || '')}" placeholder="none"></td></tr>`).join('')}</tbody></table></div>`);
@@ -784,7 +797,7 @@
             case 'exp-xyz-all': case 'exp-cif-all': {
                 const list = species().filter(s => s.atoms.length);
                 const files = list.map(sp => (a === 'exp-xyz-all' ? { name: fileSafe(sp.title) + '.xyz', text: NS.toXYZ(sp) } : { name: fileSafe(sp.title) + '.cif', text: A().cifFile(sp) }));
-                bl.download(new Blob([A().makeZip(files)], { type: 'application/zip' }), a === 'exp-xyz-all' ? 'LogiDFT_xyz.zip' : 'LogiDFT_cif.zip'); return;
+                bl.download(new Blob([A().makeZip(uniqueNames(files))], { type: 'application/zip' }), a === 'exp-xyz-all' ? 'LogiDFT_xyz.zip' : 'LogiDFT_cif.zip'); return;
             }
             case 'exp-fig': {
                 const f = buildFigure(); if (!f) { bl.toast('Nothing to export yet.', 'error'); return; }
@@ -830,7 +843,8 @@
             const isField = tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA';
             if (ev.type === 'click' && isField) return;
             if (ev.type === 'input' && !(el.type === 'range')) return;
-            if (ev.type === 'change' && el.type === 'range') return;
+            // re-rendering while a slider is dragged would end the drag: only the label follows it, the view updates on release
+            if (ev.type === 'input') { const lab = el.closest('label'); if (lab && lab.firstChild && lab.firstChild.nodeType === 3) lab.firstChild.textContent = lab.firstChild.textContent.replace(/\d+(?= \/)/, String(Number(el.value) + 1)); return; }
             onAction(el, ev);
         };
         view.addEventListener('click', handler);

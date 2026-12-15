@@ -19,7 +19,8 @@
     function parseLevel(route, program) {
         if (!route || program !== 'Gaussian') return null;
         const low = route.toLowerCase();
-        const mb = low.match(/(?:^|\s)(?:r|u|ro)?([a-z0-9\-+*()]+)\/([a-z0-9\-+*(),]+)/);
+        // R / U / RO reference prefix (rob3lyp, ub3lyp) - but not the r of revTPSS, revPBE, RPBE, rPW86
+        const mb = low.match(/(?:^|\s)(?:(?!rev|rpbe|rpw)(?:ro|r|u)(?=[a-z]))?([a-z0-9\-+*()]+)\/([a-z0-9\-+*(),]+)/);
         if (!mb) return null;
         let method = mb[1].toUpperCase(), basis = mb[2];
         if (/^def2/.test(basis)) basis = 'def2' + basis.slice(4).toUpperCase();
@@ -394,7 +395,11 @@
                 if (b.img) pdf.addImage(b.img.png, 'PNG', ML + CW - 1.7 * 72, y, 1.7 * 72, 1.7 * 72 * 212 / 300, undefined, 'FAST');
                 line(by => pdf.text(b.imag, ML + 2, by));
                 line(by => { pdf.text(b.energy[0], ML + 2, by); pdf.text(pdfSafe(b.energy[1]), ML + 2 + 1.6 * 72, by); });
-                b.rows.forEach(r => line(by => { pdf.text(r[0], ML + 2, by); pdf.text(r[1] + (r[2] || ''), ML + 2 + 3.4 * 72, by); }));
+                // long labels (the corrected-thermo rows) wrap so they never run into the value column
+                b.rows.forEach(r => {
+                    const lab = pdf.splitTextToSize(pdfSafe(r[0]), 3.4 * 72 - 8);
+                    lab.forEach((t, k) => line(by => { pdf.text(t, ML + 2, by); if (k === lab.length - 1) pdf.text(pdfSafe(r[1] + (r[2] || '')), ML + 2 + 3.4 * 72, by); }));
+                });
                 line(by => pdf.text(m.dots, ML + 2, by));
                 line(by => pdf.text('Cartesian Coordinates', ML + 2 + 0.68 * 72, by));
                 line(by => pdf.text(m.dots, ML + 2, by));

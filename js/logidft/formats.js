@@ -249,7 +249,8 @@
         atoms.forEach((a, i) => {
             cnt[a.el] = (cnt[a.el] || 0) + 1;
             const nm = (a.el + cnt[a.el]).slice(0, 4);
-            const nmf = a.el.length === 2 ? nm.padEnd(4) : (' ' + nm).padEnd(4);
+            // 4-character name field: a one-letter element starts in column 14 unless the name already fills all four
+            const nmf = (nm.length >= 4 || a.el.length === 2 ? nm : ' ' + nm).padEnd(4).slice(0, 4);
             L.push('HETATM' + String(i + 1).padStart(5) + ' ' + nmf + ' ' + 'LIG' + ' A' + '   1' + '    ' + f(a.x, 8, 3) + f(a.y, 8, 3) + f(a.z, 8, 3) + f(1, 6, 2) + f(0, 6, 2) + '          ' + a.el.toUpperCase().padStart(2) + '  ');
         });
         const adj = atoms.map(() => []);

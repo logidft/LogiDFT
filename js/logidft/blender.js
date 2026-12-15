@@ -26,6 +26,10 @@
     const THERMO_KEYS = ['thT', 'thQs', 'thCut', 'thQh', 'thScale', 'thSS', 'thConc', 'confMode', 'chargeScheme'];
     const PERSIST = Object.keys(DEFAULTS).filter(k => k !== 'refId');
     const PROJECT_FORMAT = 1;
+    // own keys only, so names such as "constructor" or "__proto__" are never taken for a unit, type or stage
+    const hasOwn = (o, k) => o !== null && o !== undefined && typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
+    const dict = () => Object.create(null);
+    const SI_DEFAULTS = () => ({ heading: 'DFT Calculations', methods: '', methodsEdited: false, caption: '', captionEdited: false, fig: true, sp: true, struct: true, first: 1, prefix: 'S' });
     const MENU_IDS = ['file', 'edit', 'view', 'export', 'window', 'help'];
 
     function loadSettings() {
@@ -34,8 +38,13 @@
             const st = JSON.parse(root.localStorage.getItem(KEY) || '{}');
             PERSIST.forEach(k => { if (st[k] !== undefined && typeof st[k] === typeof DEFAULTS[k]) s[k] = st[k]; });
         } catch (e) { /* storage unavailable */ }
-        if (!NS.UNITS[s.unit]) s.unit = DEFAULTS.unit;
-        if (!NS.ENERGY_TYPES[s.energyType]) s.energyType = DEFAULTS.energyType;
+        if (!hasOwn(NS.UNITS, s.unit)) s.unit = DEFAULTS.unit;
+        if (!hasOwn(NS.ENERGY_TYPES, s.energyType)) s.energyType = DEFAULTS.energyType;
+        if (s.decimals !== '' && !/^[0-6]$/.test(s.decimals)) s.decimals = DEFAULTS.decimals;
+        // numeric layout/appearance values from storage must be finite numbers in a sane range
+        [['dotSize', 3, 14], ['sw', 120, 1200], ['bh', 80, 1200], ['tw', 120, 1600], ['ew', 120, 1200], ['oh', 0, 1200]].forEach(([k, lo, hi]) => {
+            if (typeof s[k] === 'number' && !(isFinite(s[k]) && s[k] >= lo && s[k] <= hi)) s[k] = DEFAULTS[k];
+        });
         if (!['files', 'structures', 'table', 'profile', 'analysis', 'sidoc'].includes(s.ws)) s.ws = 'structures';
         if (!['none', 'grimme', 'truhlar'].includes(s.thQs)) s.thQs = 'none';
         if (!['lowest', 'boltzmann', 'ensemble'].includes(s.confMode)) s.confMode = 'boltzmann';
@@ -44,11 +53,11 @@
     }
 
     const state = {
-        logs: [], files: [], activeId: '', parents: {}, edgeStyles: {}, pointOffsets: {},
+        logs: [], files: [], activeId: '', parents: dict(), edgeStyles: dict(), pointOffsets: dict(),
         views: {},   // structure id -> last rotation in the Structures viewer, so the SI pictures match it
         settings: loadSettings(), viewer: null, tool: 'select', toastTimer: null,
         view: { style: 'ballstick', labels: 'none', hideH: false, bg: 'blender', spin: false, measure: false },
-        si: { heading: 'DFT Calculations', methods: '', methodsEdited: false, caption: '', captionEdited: false, fig: true, sp: true, struct: true, first: 1, prefix: 'S' },
+        si: SI_DEFAULTS(),
         retry: 0, projName: '', tree: { pa: true, bal: true }, dock: 'table', collapsed: {}
     };
     state.view.style = state.settings.style;
@@ -210,9 +219,9 @@
     function stageGraph(profile) {
         const plotted = profile.stages.filter(st => st.status === 'ok' && st.rel !== null);
         const keys = new Set(plotted.map(st => st.key));
-        const parents = {};
+        const parents = dict();
         plotted.forEach((st, i) => {
-            const own = state.parents[st.key];
+            const own = hasOwn(state.parents, st.key) && Array.isArray(state.parents[st.key]) ? state.parents[st.key] : undefined;
             parents[st.key] = own !== undefined ? own.filter(k => keys.has(k) && k !== st.key) : (i > 0 ? [plotted[i - 1].key] : []);
         });
         return { plotted, parents };
@@ -491,12 +500,12 @@
     function renderEdgeList() {
         const box = $('#edgeList'); if (!box) return;
         const edges = state.edges || [];
-        const sig = edges.map(e => e.id).join('|') + '#' + state.settings.lineStyle;
+        const sig = edges.map(e => e.id).join('|') + '#' + state.settings.lineStyle + '#' + state.settings.theme + '#' + JSON.stringify(state.edgeStyles);
         if (sig === state.edgeSig && box.innerHTML) return;
         state.edgeSig = sig;
         const sty = ['solid', 'dashed', 'dotted'];
         box.innerHTML = edges.map(e => {
-            const st = state.edgeStyles[e.id] || {};
+            const st = (hasOwn(state.edgeStyles, e.id) && state.edgeStyles[e.id]) || {};
             return `<div class="erow" data-edge="${esc(e.id)}"><span class="en">${esc(e.label)}${e.main ? ' <em>(main)</em>' : ''}</span>
                 <input type="color" data-ps-edge="color" value="${hexOk(st.color || e.defColor)}" aria-label="Line colour">
                 <input type="number" data-ps-edge="width" min="0.5" max="8" step="0.5" value="${st.width || 2.2}" aria-label="Line width">
@@ -529,7 +538,7 @@
             const eLbl = s.energyFormat === 'E_DFT' ? 'E(sp) DFT' : 'E(sp) HF';
             h += isec('Properties', `
                 ${irow('Type', nim ? `Transition state · ${nim} imag.` : (sp.role === 'balance' ? 'Balancing species' : 'Minimum'), nim ? 'ts' : '')}
-                ${irow('Composition', `${esc(sub(sp.formula || ''))} · ${electrons(sp)} e⁻ · charge ${sp.charge === null ? '?' : sp.charge}, mult. ${sp.multiplicity === null ? '?' : sp.multiplicity}`)}
+                ${irow('Composition', `${esc(sub(sp.formula || ''))} · ${electrons(sp)} e⁻ · charge ${sp.charge === null || sp.charge === undefined ? '?' : esc(String(sp.charge))}, mult. ${sp.multiplicity === null || sp.multiplicity === undefined ? '?' : esc(String(sp.multiplicity))}`)}
                 ${irow('Program', esc(sp.program))}
                 ${irow(eLbl, num(sp.elecEnergy), 'mono')}
                 ${corrKey ? irow(sym + ' corr.', num(sp[corrKey]), 'mono') : ''}
@@ -601,7 +610,7 @@
             if (!g || !svg || !svg.dataset.slot) return;
             const k = keyOf(g), r = svg.getBoundingClientRect(), vb = svg.viewBox.baseVal;
             const plot = svg.dataset.plot.split(' ').map(Number);
-            const o = state.pointOffsets[k] || { dx: 0, dy: 0 };
+            const o = (hasOwn(state.pointOffsets, k) && state.pointOffsets[k]) || { dx: 0, dy: 0 };
             const c = g.querySelector('circle');
             drag = { k, x0: e.clientX, y0: e.clientY, sx: vb.width / r.width, sy: vb.height / r.height, slot: +svg.dataset.slot, ploth: +svg.dataset.ploth,
                      dx0: o.dx || 0, dy0: o.dy || 0, cx: c ? +c.getAttribute('cx') : 0, cy: c ? +c.getAttribute('cy') : 0, plot, moved: false, id: e.pointerId };
@@ -979,7 +988,10 @@
             const c = doc.createElement('canvas');
             c.width = img.width; c.height = img.height;
             const x = c.getContext('2d');
-            x.fillStyle = '#2e2e2e'; x.fillRect(0, 0, c.width, c.height);
+            // the viewer canvas is transparent: fill with the colour actually shown behind it (light or dark)
+            let bg = '', node = $('#mol');
+            while (node && node.nodeType === 1) { const c2 = root.getComputedStyle(node).backgroundColor; if (c2 && !/rgba\(.*,\s*0\)$|transparent/.test(c2)) { bg = c2; break; } node = node.parentNode; }
+            x.fillStyle = bg || (state.settings.vpBg === 'light' ? '#f4f6f9' : '#2e2e2e'); x.fillRect(0, 0, c.width, c.height);
             x.drawImage(img, 0, 0);
             c.toBlob(b => download(b, `${active().title.replace(/[^\w.-]+/g, '_')}.png`), 'image/png');
         };
@@ -1057,7 +1069,7 @@
         if (state.files.length && !root.confirm('Close all loaded files?')) return;
         disposeViewer();
         state.projName = '';
-        state.logs = []; state.files = []; state.activeId = ''; state.settings.refId = ''; state.parents = {}; state.edgeStyles = {}; state.pointOffsets = {};
+        state.logs = []; state.files = []; state.activeId = ''; state.settings.refId = ''; state.parents = dict(); state.edgeStyles = dict(); state.pointOffsets = dict();
         renderAll();
         setWs('files');
     }
@@ -1118,8 +1130,8 @@
         const settings = {};
         if (st.coordFormat === 'atomic' || st.coordFormat === 'symbol') settings.coordFormat = st.coordFormat;
         if (['HF', 'E_DFT', 'PLAIN'].includes(st.energyFormat)) settings.energyFormat = st.energyFormat;
-        if (NS.UNITS[st.unit]) settings.unit = st.unit;
-        if (NS.ENERGY_TYPES[st.energyType]) settings.energyType = st.energyType;
+        if (hasOwn(NS.UNITS, st.unit)) settings.unit = st.unit;
+        if (hasOwn(NS.ENERGY_TYPES, st.energyType)) settings.energyType = st.energyType;
         ['showValues', 'gridLines', 'showRefLine', 'showTypes', 'showYAxis', 'showXAxis'].forEach(k => { if (typeof st[k] === 'boolean') settings[k] = st[k]; });
         if (['solid', 'dashed', 'dotted'].includes(st.lineStyle)) settings.lineStyle = st.lineStyle;
         if (num(st.dotSize)) settings.dotSize = Math.max(3, Math.min(14, st.dotSize));
@@ -1133,9 +1145,9 @@
         if (num(st.thScale) && st.thScale > 0.5 && st.thScale < 1.5) settings.thScale = st.thScale;
         if (num(st.thConc) && st.thConc > 0 && st.thConc < 1000) settings.thConc = st.thConc;
         if (typeof st.chargeScheme === 'string' && /^[a-z0-9]{0,12}$/.test(st.chargeScheme)) settings.chargeScheme = st.chargeScheme;
-        const parents = {};
+        const parents = dict();
         if (p.parents && typeof p.parents === 'object') Object.keys(p.parents).forEach(k => { if (Array.isArray(p.parents[k])) parents[k] = p.parents[k].filter(v => typeof v === 'string'); });
-        const edgeStyles = {};
+        const edgeStyles = dict();
         if (p.edgeStyles && typeof p.edgeStyles === 'object') Object.keys(p.edgeStyles).forEach(k => {
             const e = p.edgeStyles[k]; if (!e || typeof e !== 'object') return;
             const o = {};
@@ -1144,7 +1156,7 @@
             if (['solid', 'dashed', 'dotted'].includes(e.style)) o.style = e.style;
             edgeStyles[k] = o;
         });
-        const pointOffsets = {};
+        const pointOffsets = dict();
         if (p.pointOffsets && typeof p.pointOffsets === 'object') Object.keys(p.pointOffsets).forEach(k => {
             const o = p.pointOffsets[k];
             if (o && num(o.dx) && num(o.dy)) pointOffsets[k] = { dx: Math.max(-20, Math.min(20, o.dx)), dy: Math.max(-2, Math.min(2, o.dy)) };
@@ -1155,6 +1167,15 @@
     /** Drops extra fields of a project log that do not have the expected shape (untrusted file). */
     function sanitizeExtras(l, num) {
         const arrNum = v => Array.isArray(v) && v.every(num);
+        // scalars: energies are numbers or null, charge/multiplicity integers or null, text fields strings
+        Object.keys(l).forEach(k => { if (/(Energy|Corr)$|^sumElec/.test(k) && !num(l[k])) l[k] = null; });
+        ['charge', 'multiplicity'].forEach(k => { if (!Number.isInteger(l[k])) l[k] = null; });
+        if (l.multiplicity !== null && (l.multiplicity < 1 || l.multiplicity > 20)) l.multiplicity = null;
+        ['route', 'title', 'basisSet', 'method'].forEach(k => { if (l[k] !== undefined && l[k] !== null && typeof l[k] !== 'string') l[k] = null; });
+        if (typeof l.title !== 'string') l.title = l.fileName.replace(/\.[^/.]+$/, '');
+        if (typeof l.terminatedNormally !== 'boolean') l.terminatedNormally = null;
+        l.warnings = l.warnings.filter(w => typeof w === 'string');
+        l.atoms = l.atoms.map(a => ({ symbol: a.symbol.slice(0, 3), atomicNum: Number.isInteger(a.atomicNum) ? a.atomicNum : (NS.SYMBOL_TO_NUM && NS.SYMBOL_TO_NUM[a.symbol]) || 0, x: a.x, y: a.y, z: a.z }));
         if (!arrNum(l.freqs)) l.freqs = [];
         if (!arrNum(l.irIntensities)) l.irIntensities = [];
         if (!arrNum(l.imaginaryFreqs)) l.imaginaryFreqs = [];
@@ -1180,7 +1201,6 @@
     }
 
     async function openProject(file) {
-        if (file && file.name) state.projName = file.name.replace(/\.[^.]+$/, '');
         if (!file) return;
         if (file.size > 30 * 1024 * 1024) { toast('That file is too large to be a LogiDFT project.', 'error'); return; }
         if (state.files.length && !root.confirm('Opening a project replaces the files that are loaded now. Continue?')) return;
@@ -1188,12 +1208,14 @@
         try { proj = validateProject(JSON.parse(await readFileText(file))); }
         catch (err) { toast(err instanceof SyntaxError ? 'This is not a LogiDFT project file.' : err.message, 'error'); return; }
         disposeViewer();
+        state.projName = (file.name || '').replace(/\.[^.]+$/, '');   // only once the file is known to be a project
+        state.si = SI_DEFAULTS(); state.edgeSig = '';
         state.logs = proj.logs;
         state.files = proj.species;
         state.activeId = '';
         Object.assign(state.settings, proj.settings);
         rebuildSpecies();
-        state.parents = proj.parents; state.edgeStyles = proj.edgeStyles; state.pointOffsets = proj.pointOffsets || {};
+        state.parents = proj.parents; state.edgeStyles = proj.edgeStyles; state.pointOffsets = proj.pointOffsets || dict();
         save();
         renderAll();
         if (state.settings.ws === 'files') setWs('structures');
@@ -1246,7 +1268,7 @@
         'save-project': saveProject,
         'sample': loadSample,
         'new': clearAll,
-        'parents-reset': () => { state.parents = {}; state.edgeStyles = {}; state.pointOffsets = {}; state.edgeSig = ''; renderProps(); renderBottom(); toast('Pathway reset to sequential order.', 'ok'); },
+        'parents-reset': () => { state.parents = dict(); state.edgeStyles = dict(); state.pointOffsets = dict(); state.edgeSig = ''; renderProps(); renderBottom(); toast('Pathway reset to sequential order.', 'ok'); },
         'si-docx': () => exportSI('docx'), 'si-pdf': () => exportSI('pdf'),
         'si-reset-text': () => { state.si.methodsEdited = false; state.si.captionEdited = false; renderSIDoc(true); },
         'download-si': () => { if (!state.files.length) { toast('No files loaded.', 'error'); return; } downloadText(NS.allSIText(state.files, siOpts(), '='), `DFT_Supporting_Information_${stamp()}.txt`, 'text/plain'); },
@@ -1273,13 +1295,13 @@
         'export-profile-png': async () => { const b = profileSVG(currentProfile(), 'light'); if (!b.svg) { toast('Nothing to export yet.', 'error'); return; } const blob = await NS.svgToPngBlob(b.svg, 2); if (blob) download(blob, `LogiDFT_profile_${stamp()}.png`); else toast('Could not render the PNG.', 'error'); },
         'export-csv': () => { if (!state.files.length) { toast('Nothing to export yet.', 'error'); return; } downloadText(NS.buildCSV(state.files, currentProfile(), state.settings.unit, typeInfo().symbol), `LogiDFT_energies_${stamp()}.csv`, 'text/csv'); },
         'copy-xyz': () => { const sp = active(); if (!sp) { toast('No structure selected.', 'error'); return; } copyText(NS.toXYZ(sp), `Copied XYZ coordinates of ${sp.title}`); },
-        'edit-struct': () => { const sp = active(); if (!sp) return; $('#eName').value = sp.title; $('#eStage').value = sp.stageLabel || ''; $('#eConf').value = sp.confGroup || ''; $('#eConc').value = sp.concOverride || ''; const d = $('#editDlg'); d.returnValue = ''; if (d.showModal) d.showModal(); $('#eName').focus(); },
+        'edit-struct': () => { const sp = active(); if (!sp) return; state.editId = sp.id; $('#eName').value = sp.title; $('#eStage').value = sp.stageLabel || ''; $('#eConf').value = sp.confGroup || ''; $('#eConc').value = sp.concOverride || ''; const d = $('#editDlg'); d.returnValue = ''; if (d.showModal) d.showModal(); $('#eName').focus(); },
         'cancel-edit': () => { const d = $('#editDlg'); if (d.close) d.close('cancel'); },
         'privacy': () => { const d = $('#privDlg'); if (d.showModal) d.showModal(); },
         'about': () => { const d = $('#aboutDlg'); if (d.showModal) d.showModal(); },
         'show-warnings': () => { setWs('structures'); setDock('msg'); },
         'vp-full': () => { const vp = $('#vp'), on = !vp.classList.contains('full'); vp.classList.toggle('full', on); doc.body.classList.toggle('vp-full', on); $('#vpFullBtn').setAttribute('aria-pressed', String(on)); root.requestAnimationFrame(() => { if (state.viewer) state.viewer.resize(); }); },
-        'reset-appearance': () => { Object.assign(state.settings, { lineStyle: 'solid', gridLines: true, showValues: true, showTypes: true, showRefLine: true, showYAxis: true, showXAxis: true, dotSize: 6.5, minColor: '', tsColor: '' }); state.edgeStyles = {}; state.pointOffsets = {}; state.edgeSig = ''; save(); syncRibbon(); renderBottom(); toast('Profile appearance reset to the defaults.', 'ok'); },
+        'reset-appearance': () => { Object.assign(state.settings, { lineStyle: 'solid', gridLines: true, showValues: true, showTypes: true, showRefLine: true, showYAxis: true, showXAxis: true, dotSize: 6.5, minColor: '', tsColor: '' }); state.edgeStyles = dict(); state.pointOffsets = dict(); state.edgeSig = ''; save(); syncRibbon(); renderBottom(); toast('Profile appearance reset to the defaults.', 'ok'); },
         'copy-tsv': () => { if (!state.files.length) { toast('Nothing to copy yet.', 'error'); return; } copyText(NS.buildTSV(state.files, currentProfile(), state.settings.unit, typeInfo().symbol), 'Copied the energy table. Paste it into Excel.'); },
         'reset-colors': () => { state.settings.minColor = ''; state.settings.tsColor = ''; save(); renderProps(); renderBottom(); },
         'vib-save': openVibSave, 'vib-go': saveVibration, 'vib-cancel': () => { if (!vibBusy) { const d = $('#vibDlg'); if (d.close) d.close(); } },
@@ -1313,7 +1335,12 @@
         if (k !== 'refId') save();
         if (el.type === 'range' || el.type === 'color') { renderBottom(); return; }
         renderOutliner(); renderBottom();
-        if (k === 'unit' || k === 'energyType' || k === 'refId') renderProps();
+        if (k === 'unit' || k === 'energyType' || k === 'refId') {
+            renderProps();
+            // the SI and Analysis tabs show values in the unit / energy type too
+            if (s.ws === 'sidoc') renderSIDoc(true);
+            else if (s.ws === 'analysis' && NS.AnalysisUI && NS.AnalysisUI.render) NS.AnalysisUI.render();
+        }
     }
 
     function onViewControl(el) {
@@ -1414,7 +1441,7 @@
         });
         $('#editDlg').addEventListener('close', e => {
             const d = e.target; if (d.returnValue !== 'ok') return;
-            const sp = active(); if (!sp) return;
+            const sp = state.files.find(f => f.id === state.editId); if (!sp) return;   // the structure the dialog was opened for
             const v = $('#eName').value.trim(); if (v) sp.title = v;
             sp.stageLabel = $('#eStage').value.trim();
             sp.confGroup = $('#eConf').value.trim();
@@ -1461,6 +1488,7 @@
             if (mod && e.key.toLowerCase() === 'o') { e.preventDefault(); $('#fileInput').click(); return; }
             const tag = (e.target.tagName || '').toLowerCase();
             if (tag === 'input' || tag === 'select' || tag === 'textarea' || e.target.isContentEditable || mod || e.altKey) return;
+            if (doc.querySelector('dialog[open]')) return;   // never act on the structures behind a modal dialog
             const k = e.key.toLowerCase();
             if (k === 'arrowdown') { e.preventDefault(); step(1); }
             else if (k === 'arrowup') { e.preventDefault(); step(-1); }

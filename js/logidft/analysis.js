@@ -107,7 +107,9 @@
             else {
                 // the reference reproduces what the program printed (ORCA already uses Grimme's qRRHO entropy)
                 const ref = rrho(info, freqs, logT, mult, { qs: info.baseQs || 'none', cutoff: info.baseCutoff || 100 });
-                const neu = rrho(info, freqs, T, mult, { qs: settings.qs, cutoff: Number(settings.cutoff) || 100, qh: !!settings.qh, scale: Number(settings.scale) || 1 });
+                // "none" keeps the entropy model the program printed (harmonic in Gaussian, Grimme qRRHO in ORCA)
+                const keep = !settings.qs || settings.qs === 'none';
+                const neu = rrho(info, freqs, T, mult, { qs: keep ? (info.baseQs || 'none') : settings.qs, cutoff: keep ? (info.baseCutoff || 100) : (Number(settings.cutoff) || 100), qh: !!settings.qh, scale: Number(settings.scale) || 1 });
                 const add = (k, d) => { if (out[k] !== null && out[k] !== undefined) out[k] += d; };
                 add('zpeCorr', neu.zpe - ref.zpe);
                 add('thermalEnergyCorr', neu.U - ref.U);
@@ -177,7 +179,9 @@
         if (!ints.length) return { error: 'The cycle has no intermediate.' };
         const terms = [];
         ts.forEach(t => ints.forEach(i => {
-            const d = t.pos >= i.pos ? 0 : dGr;
+            // Kozuch-Shaik (Acc. Chem. Res. 2011, 44, 101): TOF = kT/h (e^(-ΔGr/RT) - 1) / Σ e^((Ti - Ij - δG'ij)/RT),
+            // δG'ij = ΔGr when the TS comes after the intermediate, 0 otherwise
+            const d = t.pos > i.pos ? dGr : 0;
             terms.push({ t, i, e: (t.G - i.G - d) / rt });
         }));
         const mx = Math.max(...terms.map(x => x.e));
@@ -194,7 +198,8 @@
         const dE = tof ? -rt * Math.log(tof / pre) : null;
         return {
             dGr, tof, dE, tdts: best.t.label, tdi: best.i.label,
-            simpleSpan: best.t.G - best.i.G - (best.t.pos >= best.i.pos ? 0 : dGr),
+            // energetic span: T - I, plus ΔGr when the TDTS comes before the TDI
+            simpleSpan: best.t.G - best.i.G + (best.t.pos < best.i.pos ? dGr : 0),
             tdtsBeforeTdi: best.t.pos < best.i.pos, xTS, xI, endergonic: num <= 0
         };
     }
@@ -370,7 +375,7 @@
         const toks = splitRoute(r);
         if (program === 'Gaussian') {
             const t = toks.find(x => x.includes('/') && !/^(opt|freq|scrf|empiricaldispersion|geom|guess|irc|scan)/i.test(x));
-            return t ? t.replace(/^[ru]o?(?=[a-z])/i, m => (/^(ro|r|u)$/i.test(m) ? '' : m)).toLowerCase() : '';
+            return t ? t.replace(/^(?!rev|rpbe|rpw)(?:ro|r|u)(?=[a-z])/i, '').toLowerCase() : '';
         }
         const skip = /^(opt|optts|freq|numfreq|anfreq|sp|ts|irc|neb.*|scan|tightscf|verytightscf|normalprint|miniprint|largeprint|nopop|keepdens|rijcosx|rij|ri|d3bj|d3zero|d4|defgrid\d|printbasis|moread|noautostart|tightopt|looseopt|veryTightOpt|uks|rks|uhf|rhf|nmr|cpcm.*|smd.*|def2\/j.*|def2\/jk.*|autoaux|ri-jk)$/i;
         const t = toks.filter(x => !skip.test(x));
@@ -492,7 +497,9 @@
             const m = p.match(/^(\d+)(?:-(\d+))?$/);
             if (!m) return;
             const a = parseInt(m[1], 10), b = m[2] ? parseInt(m[2], 10) : a;
-            for (let i = Math.min(a, b); i <= Math.max(a, b); i++) if (i >= 1 && (!max || i <= max)) set.add(i);
+            // capped, so a typo such as 1-100000000 cannot freeze the page
+            const hi = Math.min(Math.max(a, b), max || 100000);
+            for (let i = Math.max(1, Math.min(a, b)); i <= hi; i++) set.add(i);
         });
         return Array.from(set).sort((x, y) => x - y);
     }
@@ -516,14 +523,24 @@
 
     const SUP = { '⁰': '0', '¹': '1', '²': '2', '³': '3', '⁴': '4', '⁵': '5', '⁶': '6', '⁷': '7', '⁸': '8', '⁹': '9', '⁻': '-', '⁺': '+' };
     const SUB = { '₀': '0', '₁': '1', '₂': '2', '₃': '3', '₄': '4', '₅': '5', '₆': '6', '₇': '7', '₈': '8', '₉': '9' };
-    const GREEK = { 'ν': '\\nu', 'μ': '\\mu', 'η': '\\eta', 'ω': '\\omega', 'σ': '\\sigma', 'δ': '\\delta', 'ε': '\\varepsilon', 'λ': '\\lambda', 'Δ': '\\Delta', '‡': '^{\\ddagger}', '→': '\\rightarrow', '≥': '\\geq', '≤': '\\leq', '±': '\\pm', '×': '\\times', '−': '-' };
-    /** Escapes text for LaTeX and puts the Unicode symbols used in labels (Greek, super/subscripts, ‡) in math mode, so pdflatex compiles it. */
+    const GREEK = { '‡': '^{\\ddagger}', '→': '\\rightarrow', '≥': '\\geq', '≤': '\\leq', '±': '\\pm', '×': '\\times', '−': '-', '°': '^{\\circ}', 'ε': '\\varepsilon', 'µ': '\\mu' };
+    // every Greek letter (α-ω, and the capitals LaTeX has commands for)
+    ['alpha', 'beta', 'gamma', 'delta', 'epsilon', 'zeta', 'eta', 'theta', 'iota', 'kappa', 'lambda', 'mu', 'nu', 'xi', 'omicron', 'pi', 'rho', 'varsigma', 'sigma', 'tau', 'upsilon', 'phi', 'chi', 'psi', 'omega']
+        .forEach((n, k) => { const c = String.fromCharCode(0x3B1 + k); if (!GREEK[c]) GREEK[c] = n === 'omicron' ? 'o' : '\\' + n; });
+    ['Alpha', 'Beta', 'Gamma', 'Delta', 'Epsilon', 'Zeta', 'Eta', 'Theta', 'Iota', 'Kappa', 'Lambda', 'Mu', 'Nu', 'Xi', 'Omicron', 'Pi', 'Rho', '', 'Sigma', 'Tau', 'Upsilon', 'Phi', 'Chi', 'Psi', 'Omega']
+        .forEach((n, k) => { if (n) GREEK[String.fromCharCode(0x391 + k)] = /^(Gamma|Delta|Theta|Lambda|Xi|Pi|Sigma|Upsilon|Phi|Psi|Omega)$/.test(n) ? '\\' + n : '\\mathrm{' + n[0] + '}'; });
+    /** Escapes text for LaTeX and puts the Unicode symbols used in labels (Greek, super/subscripts, ‡) in math mode, so pdflatex compiles it.
+     *  Each symbol gets its own \ensuremath group, so neighbours (x²‡) never become a double superscript. */
     function latexEscape(s) {
-        return String(s).replace(/([&%$#_{}])/g, '\\$1').replace(/~/g, '\\textasciitilde{}').replace(/\^/g, '\\textasciicircum{}')
-            .replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺]+/g, m => '$^{' + [...m].map(c => SUP[c]).join('') + '}$')
-            .replace(/[₀₁₂₃₄₅₆₇₈₉]+/g, m => '$_{' + [...m].map(c => SUB[c]).join('') + '}$')
-            .replace(/[νμηωσδελΔ‡→≥≤±×−]/g, c => '$' + GREEK[c] + '$')
-            .replace(/\$\$/g, '');
+        return String(s).replace(/[\\&%$#_{}~^]|[⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺]+|[₀₁₂₃₄₅₆₇₈₉]+|[Α-Ωα-ω‡→≥≤±×−°µ]/g, m => {
+            if (m === '\\') return '\\textbackslash{}';
+            if (m === '~') return '\\textasciitilde{}';
+            if (m === '^') return '\\textasciicircum{}';
+            if (/^[&%$#_{}]$/.test(m)) return '\\' + m;
+            if (SUP[m[0]]) return '\\ensuremath{^{' + [...m].map(c => SUP[c]).join('') + '}}';
+            if (SUB[m[0]]) return '\\ensuremath{_{' + [...m].map(c => SUB[c]).join('') + '}}';
+            return GREEK[m] ? '\\ensuremath{' + GREEK[m] + '}' : m;
+        });
     }
 
     /** rows: array of arrays of strings; header: array; returns a booktabs table. */

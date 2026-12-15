@@ -54,12 +54,11 @@
         const partner = new Map();      // freq.id -> sp
         const usedSp = new Set();
 
-        sps.forEach(sp => {
-            const key = stem(sp.fileName, true);
-            let match = freqs.find(f => !partner.has(f.id) && stem(f.fileName, false) === key);
-            if (!match) match = freqs.find(f => !partner.has(f.id) && sameGeometry(f.atoms, sp.atoms));
-            if (match) { partner.set(match.id, sp); usedSp.add(sp.id); }
-        });
+        const take = (sp, match) => { if (match) { partner.set(match.id, sp); usedSp.add(sp.id); } };
+        // names first for every sp log (name.log + name_sp.log), so a geometry match can never take a freq log
+        // that another sp log is named after; then the geometry fallback for the logs still unpaired
+        sps.forEach(sp => { const key = stem(sp.fileName, true); take(sp, freqs.find(f => !partner.has(f.id) && stem(f.fileName, false) === key)); });
+        sps.forEach(sp => { if (!usedSp.has(sp.id)) take(sp, freqs.find(f => !partner.has(f.id) && sameGeometry(f.atoms, sp.atoms))); });
 
         const pairs = freqs.map(f => ({ freq: f, sp: partner.get(f.id) || null }));
         sps.filter(s => !usedSp.has(s.id)).forEach(s => pairs.push({ freq: null, sp: s }));
@@ -179,7 +178,8 @@
     /** Conformer-group name suggested from a structure name ("Int1_conf3" -> "Int1"), or ''. */
     function conformerStem(title) {
         const t = String(title || '');
-        const m = t.match(/^(.*?)[\s_\-.]*(?:conf(?:ormer)?|rot(?:amer)?|c)[\s_\-.]*\d+[a-z]?$/i);
+        // "conf2", "rotamer3", or a bare "c2" only after a separator ("Int1_c2"), so names like "NHC1" stay whole
+        const m = t.match(/^(.*?)(?:[\s_\-.]*(?:conf(?:ormer)?|rot(?:amer)?)|[\s_\-.]+c)[\s_\-.]*\d+[a-z]?$/i);
         return m && m[1] ? m[1] : '';
     }
 
@@ -199,7 +199,9 @@
         const merged = new Map();
         groups.forEach((members, g) => {
             if (members.length < 2) return;
-            const weights = A.boltzmannWeights(members.map(m => m.sumElecThermalG !== null ? m.sumElecThermalG : m.elecEnergy), T);
+            // one energy type for the whole group: G only when every member has it, otherwise E
+            const useG = members.every(m => m.sumElecThermalG !== null && m.sumElecThermalG !== undefined);
+            const weights = A.boltzmannWeights(members.map(m => (useG ? m.sumElecThermalG : m.elecEnergy)), T);
             let low = 0; weights.forEach((w, i) => { if (w !== null && (weights[low] === null || w > weights[low])) low = i; });
             const base = members[low];
             const ens = Object.assign({}, base, {
