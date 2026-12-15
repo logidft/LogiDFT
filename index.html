@@ -40,6 +40,7 @@
       <button type="button" role="tab" data-ws="table">Energy Table</button>
       <button type="button" role="tab" data-ws="profile">Energy Profile</button>
       <button type="button" role="tab" data-ws="analysis" title="Thermochemistry corrections, conformers, energetic span, health check, spectra, NMR, charges, IRC / scans, RMSD, distortion / interaction, follow-up inputs and exports">Analysis</button>
+      <button type="button" role="tab" data-ws="sidoc">SI</button>
     </div>
     <span class="sep"></span>
     <select class="tsel" id="rbRef" data-set="refId" title="Reference structure for ΔG" aria-label="Reference structure"></select>
@@ -164,6 +165,24 @@
         <span class="ph-btns"><button type="button" class="mini blue" data-do="open-logs" title="Add Gaussian / ORCA log files (Ctrl+O)">Add log files…</button><button type="button" class="mini" data-do="open-project" title="Open a saved .logidft project">Open project…</button><button type="button" class="mini" data-do="save-project" title="Save the project as a .logidft file (Ctrl+S)">Save project</button><button type="button" class="mini" data-do="clear">Close all</button></span></div>
       <div class="files-body" id="filesBody"></div>
     </section>
+    <section class="sidoc area" id="siView" aria-label="Supporting Information document">
+      <div class="ph"><span>Supporting Information</span><small id="siDocNote"></small>
+        <span class="ph-btns"><button type="button" class="mini blue" data-do="si-docx" title="Download the SI as a Word document">Download Word (.docx)</button><button type="button" class="mini blue" data-do="si-pdf" title="Download the SI as a PDF">Download PDF</button></span></div>
+      <div class="sid-wrap">
+        <div class="sid-opts" id="sidOpts">
+          <label>Section heading<input class="fld" type="text" id="sidHeading" value="DFT Calculations"></label>
+          <label>Methods paragraph <small>(auto-filled from the logs; edit freely)</small><textarea class="fld" id="sidMethods" rows="9"></textarea></label>
+          <label class="chk"><input type="checkbox" id="sidFig" checked>Energy profile figure</label>
+          <label>Figure caption<input class="fld" type="text" id="sidCaption"></label>
+          <label class="chk"><input type="checkbox" id="sidSP" checked>Single-point energies table</label>
+          <label class="chk"><input type="checkbox" id="sidStruct" checked>Optimized 3D structure for each block</label>
+          <label>First page number<span class="sid-row"><input class="fld" type="text" id="sidPrefix" value="S" maxlength="4" aria-label="Page prefix"><input class="fld" type="number" id="sidFirst" value="1" min="1" max="999" aria-label="First page number"></span></label>
+          <button type="button" class="mini" data-do="si-reset-text">Reset text to defaults</button>
+          <p class="sid-hint">Coordinates use the label format set under Properties. Energy lines follow the frequency job; the table lists the single-point energies.</p>
+        </div>
+        <div class="sid-sheetbox"><article class="sid-sheet" id="sidPreview"></article></div>
+      </div>
+    </section>
       </div>
     </section>
   </main>
@@ -270,7 +289,8 @@
 <script src="js/logidft/formats.js?v=2"></script>
 <script src="js/logidft/builder-sketch.js?v=3"></script>
 <script src="js/logidft/gif.js?v=3"></script>
-<script src="js/logidft/blender.js?v=21"></script>
+<script src="js/logidft/sidoc.js?v=3"></script>
+<script src="js/logidft/blender.js?v=23"></script>
 <script src="js/logidft/analysis-ui.js?v=1"></script>
 <script src="js/logidft/builder.js?v=8"></script>
 </body>

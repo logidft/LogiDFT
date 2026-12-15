@@ -36,7 +36,7 @@
         } catch (e) { /* storage unavailable */ }
         if (!NS.UNITS[s.unit]) s.unit = DEFAULTS.unit;
         if (!NS.ENERGY_TYPES[s.energyType]) s.energyType = DEFAULTS.energyType;
-        if (!['files', 'structures', 'table', 'profile', 'analysis'].includes(s.ws)) s.ws = 'structures';
+        if (!['files', 'structures', 'table', 'profile', 'analysis', 'sidoc'].includes(s.ws)) s.ws = 'structures';
         if (!['none', 'grimme', 'truhlar'].includes(s.thQs)) s.thQs = 'none';
         if (!['lowest', 'boltzmann', 'ensemble'].includes(s.confMode)) s.confMode = 'boltzmann';
         if (s.theme !== 'light') s.theme = 'dark';
@@ -47,6 +47,7 @@
         logs: [], files: [], activeId: '', parents: {}, edgeStyles: {},
         settings: loadSettings(), viewer: null, tool: 'select', toastTimer: null,
         view: { style: 'ballstick', labels: 'none', hideH: false, bg: 'blender', spin: false, measure: false },
+        si: { heading: 'DFT Calculations', methods: '', methodsEdited: false, caption: '', captionEdited: false, fig: true, sp: true, struct: true, first: 1, prefix: 'S' },
         retry: 0, projName: '', tree: { pa: true, bal: true }, dock: 'table', collapsed: {}
     };
     state.view.style = state.settings.style;
@@ -234,6 +235,115 @@
         });
     }
 
+
+    // ------------------------------------------------------------------ SI document (Word / PDF)
+
+    const LIBS = {
+        docx: { url: 'https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js', get: () => root.docx },
+        jspdf: { url: 'https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js', get: () => root.jspdf && root.jspdf.jsPDF }
+    };
+    function loadLib(name) {
+        const L = LIBS[name];
+        if (L.get()) return Promise.resolve(L.get());
+        return new Promise((resolve, reject) => {
+            const sc = doc.createElement('script');
+            sc.src = L.url; sc.async = true; sc.crossOrigin = 'anonymous';
+            sc.onload = () => (L.get() ? resolve(L.get()) : reject(new Error('library did not initialise')));
+            sc.onerror = () => reject(new Error('could not download the ' + name + ' library (offline or blocked?)'));
+            doc.head.appendChild(sc);
+        });
+    }
+
+    function siDefaults() {
+        const si = state.si, files = state.files;
+        if (!si.methodsEdited) si.methods = files.length ? NS.SIDoc.methodsText(files, unitInfo().label) : '';
+        if (!si.captionEdited) si.caption = `Figure 1: Energy profile diagram. Relative energies are in ${unitInfo().label}.`;
+    }
+
+    const structCache = new WeakMap();
+    function structSvg(file) {
+        if (!file.atoms || !file.atoms.length) return '';
+        if (!structCache.has(file.atoms)) structCache.set(file.atoms, NS.SIDoc.structureSVG(file.atoms));
+        return structCache.get(file.atoms);
+    }
+
+    function siModel(figure, structPngs) {
+        const si = state.si;
+        return NS.SIDoc.buildModel({
+            files: state.files, heading: si.heading, methods: si.methods, caption: si.fig ? si.caption : '', figure: si.fig ? figure : null,
+            includeSP: si.sp, structSvgs: si.struct ? state.files.map(structSvg) : null, structPngs: si.struct ? structPngs : null, firstPage: si.first, prefix: si.prefix, opts: siOpts()
+        });
+    }
+
+    function renderSIDoc(syncForm) {
+        const si = state.si, box = $('#sidPreview');
+        if (!box) return;
+        siDefaults();
+        if (syncForm) {
+            $('#sidHeading').value = si.heading; $('#sidMethods').value = si.methods; $('#sidCaption').value = si.caption;
+            $('#sidFig').checked = si.fig; $('#sidSP').checked = si.sp; $('#sidStruct').checked = si.struct; $('#sidFirst').value = si.first; $('#sidPrefix').value = si.prefix;
+        }
+        $('#siDocNote').textContent = state.files.length ? `${state.files.length} structure${state.files.length === 1 ? '' : 's'}` : '';
+        if (!state.files.length) { box.innerHTML = '<p class="sid-empty">Load frequency + single-point logs to build the SI document.</p>'; return; }
+        const fig = si.fig ? profileSVG(currentProfile(), 'light') : null;
+        const m = siModel(null);
+        box.innerHTML = NS.SIDoc.previewHTML(m, fig && fig.svg ? fig.svg : '');
+    }
+
+    async function siFigure() {
+        if (!state.si.fig) return null;
+        const b = profileSVG(currentProfile(), 'light');
+        if (!b.svg) return null;
+        const vb = b.svg.match(/viewBox="0 0 (\d+) (\d+)"/);
+        const blob = vb && await NS.svgToPngBlob(b.svg, 2);
+        if (!blob) return null;
+        return { png: new Uint8Array(await blob.arrayBuffer()), w: parseInt(vb[1], 10), h: parseInt(vb[2], 10) };
+    }
+
+    async function siStructPngs() {
+        if (!state.si.struct) return null;
+        const out = [];
+        for (const f of state.files) {
+            const svg = structSvg(f), blob = svg && await NS.svgToPngBlob(svg, 3);
+            out.push(blob ? { png: new Uint8Array(await blob.arrayBuffer()) } : null);
+        }
+        return out;
+    }
+
+    async function exportSI(kind) {
+        if (!state.files.length) { toast('No files loaded.', 'error'); return; }
+        siDefaults();
+        toast(kind === 'docx' ? 'Building the Word document…' : 'Building the PDF…');
+        try {
+            const figure = await siFigure();
+            const m = siModel(figure, await siStructPngs());
+            const name = `DFT_Supporting_Information_${stamp()}`;
+            if (kind === 'docx') {
+                const D = await loadLib('docx');
+                download(await D.Packer.toBlob(NS.SIDoc.buildDocx(m, D)), name + '.docx');
+            } else {
+                const J = await loadLib('jspdf');
+                download(NS.SIDoc.buildPdf(m, J).output('blob'), name + '.pdf');
+            }
+            toast(kind === 'docx' ? 'Word document downloaded.' : 'PDF downloaded.', 'success');
+        } catch (err) {
+            toast('Could not build the file: ' + (err && err.message ? err.message : err), 'error');
+        }
+    }
+
+    function initSIDoc() {
+        const si = state.si, g = id => $(id);
+        const on = (id, ev, fn) => { const el = g(id); if (el) el.addEventListener(ev, fn); };
+        on('#sidHeading', 'input', e => { si.heading = e.target.value; renderSIDoc(); });
+        on('#sidMethods', 'input', e => { si.methods = e.target.value; si.methodsEdited = true; renderSIDoc(); });
+        on('#sidCaption', 'input', e => { si.caption = e.target.value; si.captionEdited = true; renderSIDoc(); });
+        on('#sidFig', 'change', e => { si.fig = e.target.checked; renderSIDoc(); });
+        on('#sidSP', 'change', e => { si.sp = e.target.checked; renderSIDoc(); });
+        on('#sidStruct', 'change', e => { si.struct = e.target.checked; renderSIDoc(); });
+        on('#sidFirst', 'input', e => { si.first = Math.max(1, parseInt(e.target.value, 10) || 1); renderSIDoc(); });
+        on('#sidPrefix', 'input', e => { si.prefix = e.target.value; renderSIDoc(); });
+    }
+
     // ------------------------------------------------------------------ rendering
 
     function renderAll() {
@@ -242,6 +352,7 @@
         renderProps();
         renderBottom();
         renderFiles();
+        if (state.settings.ws === 'sidoc') renderSIDoc(true);
         showActive();
         if (state.settings.ws === 'analysis' && NS.AnalysisUI) NS.AnalysisUI.render();
     }
@@ -1024,6 +1135,7 @@
         setDock(name === 'table' ? 'table' : 'si');
         $$('.rb[data-ws]').forEach(b => b.classList.toggle('on', b.dataset.ws === name));
         $$('#wsTabs [data-ws]').forEach(b => { const on = b.dataset.ws === name; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
+        if (name === 'sidoc') renderSIDoc(true);
         root.requestAnimationFrame(() => {
             renderBottom();
             if (name === 'analysis' && NS.AnalysisUI) NS.AnalysisUI.render();
@@ -1055,6 +1167,8 @@
         'sample': loadSample,
         'new': clearAll,
         'parents-reset': () => { state.parents = {}; state.edgeStyles = {}; state.edgeSig = ''; renderProps(); renderBottom(); toast('Pathway reset to sequential order.', 'ok'); },
+        'si-docx': () => exportSI('docx'), 'si-pdf': () => exportSI('pdf'),
+        'si-reset-text': () => { state.si.methodsEdited = false; state.si.captionEdited = false; renderSIDoc(true); },
         'download-si': () => { if (!state.files.length) { toast('No files loaded.', 'error'); return; } downloadText(NS.allSIText(state.files, siOpts(), '='), `DFT_Supporting_Information_${stamp()}.txt`, 'text/plain'); },
         'add-folder': () => $('#dirInput').click(),
         'reparse': () => { if (!state.logs.length) { toast('No files loaded yet.', 'error'); return; } rebuildSpecies(); renderAll(); toast(`Re-parsed ${state.logs.length} log file(s) → ${state.files.length} structure(s).`, 'ok'); },
@@ -1393,6 +1507,7 @@
         initSplitters();
         applyTheme();
         applyLayout();
+        initSIDoc();
         setWs(state.settings.ws);
         renderAll();
     }
