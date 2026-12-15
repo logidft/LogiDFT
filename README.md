@@ -1,6 +1,6 @@
 <div align="center">
 
-<a href="https://harigroup.orgchem.iisc.ac.in/logidft.2.0.html">
+<a href="https://logidft.github.io/LogiDFT/">
   <img src="logidft_logo.svg" alt="LogiDFT logo" width="160">
 </a>
 
@@ -8,7 +8,7 @@
 
 <h3>DFT log parser, Supporting-Information generator and molecule builder for Gaussian and ORCA</h3>
 
-[![Website](https://img.shields.io/badge/launch-LogiDFT-263A67)](https://harigroup.orgchem.iisc.ac.in/logidft.2.0.html)
+[![Website](https://img.shields.io/badge/launch-LogiDFT-263A67)](https://logidft.github.io/LogiDFT/)
 [![Runs in](https://img.shields.io/badge/runs%20in-your%20browser-1f6feb)](#privacy)
 [![Built with](https://img.shields.io/badge/built%20with-HTML%20%7C%20CSS%20%7C%20JS-e34c26)](#technologies)
 [![License](https://img.shields.io/badge/licence-free%20for%20academia%20%26%20industry%2C%20non--commercial-f59e0b)](#license)
