@@ -29,7 +29,7 @@ LogiDFT has two workspaces, switched with the icons at the top left.
     - *Properties:* HOMO/LUMO and conceptual-DFT indices (μ, η, S, ω). Mulliken, NBO, Hirshfeld, CM5, APT and Löwdin charges, which can be drawn as labels in the 3D viewer. NMR shieldings converted to δ, with a linear-regression comparison to experiment. TD-DFT UV-Vis and IR spectra with broadening and scaling. ORCA `.hess` files are also read.
     - *Tools:* structure overlay and RMSD (Kabsch/Horn fit), distortion–interaction (activation-strain) analysis, and batch generation of follow-up inputs (IRC forward/reverse, freq, SP) as a .zip.
     - *Exports:* LaTeX (booktabs) and Word tables, .mol/.sdf/.cif/.xyz, and an energy-profile figure at journal column widths (SVG, or PNG at 300/600 dpi).
-- **Builder workspace:** draws a molecule in 2D (with one-click functional groups such as tBu, CO₂Me, OTf, Bpin and PPh₃), shows it in 3D, edits bonds, angles and dihedrals, and writes Gaussian or ORCA input files: optimisations, TS searches, scans, IRC, NMR and TD-DFT, a separate basis / ECP for metals (genecp or a %basis block), NBO, extra keywords, and a matching *name*_sp single-point file for composite energies.
+- **Builder workspace:** draws a molecule in 2D (with one-click functional groups such as tBu, CO₂Me, OTf, Bpin and PPh₃) or takes one pasted from ChemDraw (Edit ▸ Copy As ▸ MOL Text, SMILES or CDXML, then Ctrl+V in the drawing), shows it in 3D, edits bonds, angles and dihedrals, and writes Gaussian or ORCA input files: optimisations, TS searches, scans, IRC, NMR and TD-DFT, a separate basis / ECP for metals (genecp or a %basis block), NBO, extra keywords, and a matching *name*_sp single-point file for composite energies.
 
 ## Privacy
 

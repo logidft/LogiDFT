@@ -4,6 +4,8 @@
  * Tools: single / double / triple / wedge / hash bonds, element atoms, ring templates, functional groups, charge +/-,
  * move, erase, lasso (select part of a drawing: move, copy, delete, flip, rotate).  Keyboard while the pointer is over an atom or bond: C N O S F P B I L(Cl) R(Br) set the element,
  * 1 2 3 set the bond order, Delete removes, Ctrl+Z / Ctrl+Y undo / redo.
+ * Ctrl+C / Ctrl+X put the selection on the system clipboard as MOL text; Ctrl+V pastes a structure copied as text from
+ * another program (ChemDraw: Edit > Copy As > MOL Text / SMILES / CDXML) or from the drawing itself.
  * Coordinates are in "model units" (one bond = 1.0, y pointing down); the view scale is in pixels per unit.
  */
 (function (root) {
@@ -135,6 +137,52 @@
             const idx = Array.from(this.sel).sort((p, q) => p - q); const map = new Map(idx.map((v, k) => [v, k]));
             Sketcher.clip = { atoms: idx.map(i => { const a = this.mol.atoms[i]; return { el: a.el, x: a.x, y: a.y, charge: a.charge || 0, radical: a.radical || 0 }; }), bonds: this.mol.bonds.filter(b => map.has(b.a) && map.has(b.b)).map(b => ({ a: map.get(b.a), b: map.get(b.b), order: b.order, stereo: b.stereo || 0 })) };
             return true;
+        }
+        /** copy / cut event: the copied atoms also go to the system clipboard as MOL text (ChemDraw and others paste it). */
+        onCopy(e) {
+            const c = Sketcher.clip, cut = this._cutPending; this._cutPending = false;
+            if (!c || !c.atoms.length || !e.clipboardData || !this.hooks.writeClip) return;
+            if (e.type === 'copy' && !this.sel.size) return;
+            if (e.type === 'cut' && !cut) return;
+            let text = '';
+            try { text = this.hooks.writeClip(c); } catch (err) { text = ''; }
+            if (!text) return;
+            e.clipboardData.setData('text/plain', text);
+            Sketcher.clipText = text;
+            e.preventDefault();
+        }
+        /**
+         * paste event: a structure on the system clipboard as text (MOL / SDF V2000 or V3000, CDXML, SMILES) is added
+         * next to the drawing; otherwise the drawing's own clipboard is pasted as before.
+         */
+        handlePaste(e) {
+            if (this._pasteTimer) { clearTimeout(this._pasteTimer); this._pasteTimer = 0; }
+            const dt = e.clipboardData, text = dt ? (dt.getData('text/plain') || '') : '';
+            const image = !!dt && (Array.from(dt.types || []).some(t => /^image\//.test(t)) || (dt.files && dt.files.length > 0));
+            e.preventDefault();
+            if (text && Sketcher.clip && text === Sketcher.clipText) { this.paste(); return; }   // copied in this drawing
+            let mol = null, err = null;
+            if (text.trim() && this.hooks.readPaste) { try { mol = this.hooks.readPaste(text); } catch (x) { err = x; } }
+            if (mol && mol.atoms.length) { this.addFragment(mol); if (this.hooks.onPasted) this.hooks.onPasted({ mol }); return; }
+            if (!err && Sketcher.clip && Sketcher.clip.atoms.length) { this.paste(); return; }
+            if (this.hooks.onPasted) this.hooks.onPasted({ error: err, image, empty: !text.trim() });
+        }
+        /** Adds a molecule (model units, y down) beside what is drawn; it becomes the selection and can be undone. */
+        addFragment(mol) {
+            const m = clone(mol);
+            m.atoms.forEach(a => { a.charge = a.charge || 0; a.radical = a.radical || 0; });
+            m.bonds.forEach(b => { b.stereo = b.stereo || 0; });
+            if (!this.mol.atoms.length) { this.setMol(m, { keepHistory: true }); this.draw(); return; }
+            const box = A => { let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; A.forEach(a => { x0 = Math.min(x0, a.x); x1 = Math.max(x1, a.x); y0 = Math.min(y0, a.y); y1 = Math.max(y1, a.y); }); return [x0, x1, y0, y1]; };
+            const E = box(this.mol.atoms), P = box(m.atoms);
+            const dx = E[1] + 1.8 - P[0], dy = (E[2] + E[3]) / 2 - (P[2] + P[3]) / 2;
+            const base = this.mol.atoms.length;
+            m.atoms.forEach(a => this.mol.atoms.push({ el: a.el, x: a.x + dx, y: a.y + dy, charge: a.charge, radical: a.radical }));
+            m.bonds.forEach(b => this.mol.bonds.push({ a: b.a + base, b: b.b + base, order: b.order, stereo: b.stereo }));
+            this.sel = new Set(m.atoms.map((a, k) => base + k)); this._selChanged();
+            this.fit();
+            this.commit('paste');
+            this.draw();
         }
         paste() {
             const c = Sketcher.clip; if (!c || !c.atoms.length) return false;
@@ -397,6 +445,8 @@
             cv.addEventListener('pointerleave', () => { if (!this.drag) { this.hover = null; this.draw(); } });
             cv.addEventListener('wheel', e => this._wheel(e), { passive: false });
             cv.addEventListener('keydown', e => this._key(e));
+            cv.addEventListener('copy', e => this.onCopy(e));
+            cv.addEventListener('cut', e => this.onCopy(e));
             cv.addEventListener('dblclick', e => { const r = cv.getBoundingClientRect(); const px = e.clientX - r.left, py = e.clientY - r.top; if (this.tool !== 'lasso' && this.hitAtom(px, py) < 0 && this.hitBond(px, py) < 0) { this.fit(); this.draw(); } });
             if (root.ResizeObserver) new root.ResizeObserver(() => this.resize()).observe(cv);
         }
@@ -579,9 +629,16 @@
             if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) this.redo(); else this.undo(); return; }
             if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); this.redo(); return; }
             if (mod && e.key.toLowerCase() === 'a') { e.preventDefault(); this.selectAll(); return; }
-            if (mod && e.key.toLowerCase() === 'c') { if (this.copySel()) e.preventDefault(); return; }
-            if (mod && e.key.toLowerCase() === 'v') { if (this.paste()) e.preventDefault(); return; }
-            if (mod && e.key.toLowerCase() === 'x') { if (this.copySel()) { this.deleteSel(); e.preventDefault(); } return; }
+            // copy / cut / paste go through the browser's clipboard events (see onCopy, handlePaste), so a structure can
+            // come from (or go to) another program such as ChemDraw; the keys only prepare them
+            if (mod && e.key.toLowerCase() === 'c') { this.copySel(); return; }
+            if (mod && e.key.toLowerCase() === 'v') {
+                // browsers that send no paste event to a canvas: fall back to the drawing's own clipboard
+                clearTimeout(this._pasteTimer);
+                this._pasteTimer = setTimeout(() => { this._pasteTimer = 0; this.paste(); }, 200);
+                return;
+            }
+            if (mod && e.key.toLowerCase() === 'x') { if (this.copySel()) { this._cutPending = true; this.deleteSel(); } return; }
             if (mod || e.altKey) return;
             if (e.key === 'Escape' && this.sel.size) { this.clearSel(); return; }
             if (this.sel.size && (e.key === 'Delete' || e.key === 'Backspace')) { this.deleteSel(); e.preventDefault(); return; }
@@ -620,6 +677,7 @@
                 ctx.fillStyle = pal.ghost; ctx.font = '13px Inter, system-ui, sans-serif'; ctx.textAlign = 'center';
                 ctx.fillText('Click to place an atom, drag to draw a bond, or pick a ring', this.W / 2, this.H / 2 - 8);
                 ctx.fillText('Keys over an atom: C N O S F P B I L(Cl) R(Br) · over a bond: 1 2 3 · Del', this.W / 2, this.H / 2 + 14);
+                ctx.fillText('ChemDraw: Edit ▸ Copy As ▸ MOL Text, then Ctrl+V here', this.W / 2, this.H / 2 + 36);
                 return;
             }
             const info = this.analyse();
@@ -766,5 +824,6 @@
     }
 
     Sketcher.clip = null;
+    Sketcher.clipText = '';   // the MOL text last put on the system clipboard by a copy in the drawing
     NS.Sketcher = Sketcher;
 })(typeof window !== 'undefined' ? window : globalThis);

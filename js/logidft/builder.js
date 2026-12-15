@@ -638,6 +638,157 @@ ${plan && plan.ring ? '<div class="bhint">The rest of the molecule is relaxed au
         mol.atoms.forEach(a => { a.x *= f; a.y *= f; });
     }
 
+    // ------------------------------------------------------------------ clipboard (ChemDraw and other programs)
+    // Browsers give a web page only the text (and pictures) on the clipboard, never ChemDraw's own CDX data, so a
+    // structure is pasted from its text forms: ChemDraw > Edit > Copy As > MOL Text, SMILES or CDXML.
+
+    /** Atom list + bonds (order 1, 2, 3 or 4 = aromatic; stereo 1 wedge, 6 hash) -> V2000 molfile text (y up). */
+    function v2000(atoms, bonds, title) {
+        const f = v => v.toFixed(4).padStart(10);
+        const L = [title || '', '  LogiDFT          2D', ''];
+        L.push(String(atoms.length).padStart(3) + String(bonds.length).padStart(3) + '  0  0  0  0  0  0  0  0999 V2000');
+        atoms.forEach(a => L.push(f(a.x) + f(a.y) + f(0) + ' ' + a.el.padEnd(3) + ' 0  0  0  0  0  0  0  0  0  0  0  0'));
+        bonds.forEach(b => L.push(String(b.a + 1).padStart(3) + String(b.b + 1).padStart(3) + String(b.order).padStart(3) + String(b.stereo || 0).padStart(3)));
+        atoms.forEach((a, i) => { if (a.charge) L.push('M  CHG  1 ' + String(i + 1).padStart(3) + ' ' + String(a.charge).padStart(3)); });
+        atoms.forEach((a, i) => { if (a.radical) L.push('M  RAD  1 ' + String(i + 1).padStart(3) + ' ' + String(a.radical >= 2 ? 3 : 2).padStart(3)); });
+        L.push('M  END');
+        return L.join('\n') + '\n';
+    }
+
+    /** What a copy in the drawing puts on the system clipboard: a V2000 molfile of the copied atoms (ChemDraw scale). */
+    function clipToMolText(clip) {
+        const k = 1.5;   // one drawing unit = one bond; written at a C-C bond length in A, y up
+        return v2000(clip.atoms.map(a => ({ el: a.el, x: a.x * k, y: -a.y * k, charge: a.charge, radical: a.radical })),
+            clip.bonds.map(b => ({ a: b.a, b: b.b, order: b.order >= 1 && b.order <= 3 ? b.order : 1, stereo: b.stereo === 1 ? 1 : b.stereo === -1 ? 6 : 0 })), 'LogiDFT');
+    }
+
+    /** V3000 molfile (CTAB block) -> V2000 text, so it is read like any other molfile. */
+    function v3000ToV2000(text) {
+        const raw = text.replace(/\r/g, '').split('\n');
+        const L = [];
+        raw.forEach(l => { const m = /^M  V30 (.*)$/.exec(l); if (!m) { L.push(null); return; } const prev = L.length ? L[L.length - 1] : null; if (prev && prev.cont) prev.t = prev.t.slice(0, -1) + m[1]; else L.push({ t: m[1] }); const cur = L[L.length - 1]; cur.cont = /-$/.test(cur.t); });
+        const lines = L.filter(Boolean).map(o => o.t.trim());
+        const atoms = [], bonds = [], ids = new Map();
+        let blk = '';
+        lines.forEach(l => {
+            const be = /^(BEGIN|END)\s+(\w+)/.exec(l);
+            if (be) { blk = be[1] === 'BEGIN' ? be[2] : ''; return; }
+            const tok = l.match(/"[^"]*"|\S+/g) || [];
+            const kv = k => { const t = tok.find(x => x.toUpperCase().startsWith(k + '=')); return t ? t.slice(k.length + 1) : null; };
+            if (blk === 'ATOM' && tok.length >= 5) {
+                const el = tok[1].replace(/"/g, '');
+                ids.set(tok[0], atoms.length);
+                const rad = parseInt(kv('RAD') || '0', 10);
+                atoms.push({ el, x: parseFloat(tok[2]), y: parseFloat(tok[3]), charge: parseInt(kv('CHG') || '0', 10), radical: rad === 2 ? 1 : rad === 3 ? 2 : 0 });
+            } else if (blk === 'BOND' && tok.length >= 4) {
+                const cfg = parseInt(kv('CFG') || '0', 10), order = parseInt(tok[1], 10);
+                bonds.push({ a: ids.get(tok[2]), b: ids.get(tok[3]), order: order >= 1 && order <= 4 ? order : 1, stereo: cfg === 1 ? 1 : cfg === 3 ? 6 : 0 });
+            }
+        });
+        if (!atoms.length) throw new Error('No atoms in the V3000 molfile');
+        if (bonds.some(b => b.a === undefined || b.b === undefined)) throw new Error('A bond in the V3000 molfile names an unknown atom');
+        return v2000(atoms, bonds, 'V3000');
+    }
+
+    /** CDXML (ChemDraw XML) -> V2000 text. Nicknames such as Ph or OMe are expanded from the fragment ChemDraw stores in them. */
+    function cdxmlToV2000(text) {
+        if (!root.DOMParser) throw new Error('CDXML needs a browser');
+        const xml = new root.DOMParser().parseFromString(text, 'application/xml');
+        if (xml.getElementsByTagName('parsererror').length) throw new Error('The CDXML is not valid XML');
+        const page = xml.getElementsByTagName('page')[0] || xml.documentElement;
+        const tops = Array.from(page.getElementsByTagName('fragment')).filter(fr => !(fr.parentNode && fr.parentNode.nodeName === 'n'));
+        if (!tops.length) throw new Error('No structure in the CDXML');
+        const atoms = [], bonds = [], at = new Map();   // node id -> atom index
+        let expanded = false;
+        const SYM = C.ELEMENTS ? Object.keys(C.ELEMENTS) : [];
+        const symOf = z => { const e = SYM.find(s => C.Z && C.Z(s) === z); return e || null; };
+        function readFragment(fr) {
+            const kids = Array.from(fr.childNodes).filter(n => n.nodeType === 1);
+            kids.filter(n => n.nodeName === 'n').forEach(n => {
+                const type = n.getAttribute('NodeType') || 'Element';
+                const p = (n.getAttribute('p') || '0 0').split(/\s+/).map(Number);
+                if (type === 'ExternalConnectionPoint') { at.set(n.getAttribute('id'), { ext: true }); return; }
+                if (type === 'Fragment' || type === 'Nickname') {
+                    const inner = Array.from(n.childNodes).find(c => c.nodeType === 1 && c.nodeName === 'fragment');
+                    if (!inner) throw new Error('A label in the drawing has no structure behind it; expand it in ChemDraw first');
+                    expanded = true;
+                    const start = atoms.length;
+                    const innerBonds = readFragment(inner);
+                    // the outside bond reaches the atom bonded to the fragment's external connection point
+                    let link = -1;
+                    innerBonds.forEach(b => { const A = at.get(b.B), E = at.get(b.E); if (A && A.ext && E && E.i !== undefined) link = E.i; else if (E && E.ext && A && A.i !== undefined) link = A.i; });
+                    if (link < 0 && atoms.length > start) link = start;
+                    at.set(n.getAttribute('id'), { i: link });
+                    return;
+                }
+                if (type !== 'Element') throw new Error('The drawing contains a generic group (' + type + '), which cannot be built');
+                const z = parseInt(n.getAttribute('Element') || '6', 10), el = symOf(z);
+                if (!el) throw new Error('Unsupported element number ' + z);
+                const q = parseInt(n.getAttribute('Charge') || '0', 10);
+                const rad = n.getAttribute('Radical') || '';
+                at.set(n.getAttribute('id'), { i: atoms.length });
+                atoms.push({ el, x: p[0] / 14.4 * 1.5, y: -p[1] / 14.4 * 1.5, charge: q, radical: /Doublet/i.test(rad) ? 1 : /Triplet|Singlet/i.test(rad) ? 2 : 0 });
+            });
+            const own = kids.filter(n => n.nodeName === 'b').map(b => ({ B: b.getAttribute('B'), E: b.getAttribute('E'), order: b.getAttribute('Order') || '1', disp: b.getAttribute('Display') || '' }));
+            own.forEach(b => {
+                const A = at.get(b.B), E = at.get(b.E);
+                if (!A || !E || A.ext || E.ext || A.i < 0 || E.i < 0) return;
+                const o = b.order === '1.5' ? 4 : parseInt(b.order, 10);
+                let a = A.i, c = E.i, st = 0;
+                if (/^Wedge(Begin|End)$/.test(b.disp)) st = 1; else if (/^WedgedHash(Begin|End)$/.test(b.disp)) st = 6;
+                if (st && /End$/.test(b.disp)) { const t = a; a = c; c = t; }
+                bonds.push({ a, b: c, order: o >= 1 && o <= 4 ? o : 1, stereo: st });
+            });
+            return own;
+        }
+        tops.forEach(readFragment);
+        if (!atoms.length) throw new Error('No atoms in the CDXML');
+        return { text: v2000(atoms, bonds, 'CDXML'), expanded };
+    }
+
+    /**
+     * Text from the clipboard -> sketch molecule (model units, y down), or null when it is not a structure.
+     * Throws (with a reason) when it is a structure that cannot be used.
+     */
+    function readPastedStructure(text) {
+        const t = String(text || '').replace(/^\uFEFF/, '').trim();
+        if (!t) return null;
+        let molText = null, relayout = false, smiles = null;
+        if (/^<\?xml|<CDXML/i.test(t)) { const r = cdxmlToV2000(t); molText = r.text; relayout = r.expanded; }
+        else if (/V3000/.test(t) && !/V2000/.test(t)) molText = v3000ToV2000(t);
+        else if (/V2000/.test(t)) molText = t.split(/\n\$\$\$\$/)[0];
+        else if (/^InChI=/.test(t)) throw new Error('InChI cannot be pasted; in ChemDraw use Edit > Copy As > MOL Text or SMILES');
+        else {
+            const tok = t.split(/\s+/)[0];
+            if (t.split('\n').length > 2 || !/^[A-Za-z0-9@+\-\[\]()=#$:\/\\.%*]+$/.test(tok) || !/[BCNOPSFIcnops]/.test(tok)) return null;
+            smiles = tok;
+        }
+        let mol;
+        if (smiles) {
+            try { mol = C.parseSMILES(smiles); } catch (e) { return null; }   // ordinary text that is not SMILES
+            if (!mol.atoms.length) return null;
+            if (mol.atoms.length > 150) throw new Error('Limit is 150 heavy atoms');
+            NS.layout2D(mol);
+            return mol;
+        }
+        const m = C.parseMol(molText);
+        if (m.atoms.length > 600) throw new Error('Too many atoms (limit 600)');
+        mol = { atoms: m.atoms.map(a => ({ el: a.el, x: a.x, y: -a.y, charge: a.charge || 0, radical: a.radical || 0 })), bonds: m.bonds };
+        stripHydrogens(mol);
+        if (!mol.atoms.length) return null;
+        normaliseBondLength(mol);
+        if (relayout) NS.layout2D(mol, { keep: true });
+        return mol;
+    }
+
+    function pasteResult(r) {
+        if (r.mol) { toast(`Pasted ${r.mol.atoms.length} atom${r.mol.atoms.length === 1 ? '' : 's'}`, 'success'); return; }
+        if (r.error) { toast('Could not paste: ' + r.error.message, 'error'); return; }
+        toast(r.image || r.empty
+            ? 'The clipboard holds only a picture of the structure (a plain ChemDraw copy). In ChemDraw use Edit ▸ Copy As ▸ MOL Text (or SMILES), then paste here.'
+            : 'The clipboard text is not a structure. Copy from ChemDraw with Edit ▸ Copy As ▸ MOL Text, SMILES or CDXML.', 'info');
+    }
+
     function importSMILES(text) {
         const mol = C.parseSMILES(text);
         if (mol.atoms.length > 150) throw new Error('Limit is 150 heavy atoms');
@@ -907,8 +1058,15 @@ ${plan && plan.ring ? '<div class="bhint">The rest of the molecule is relaxed au
         const main = $('#builderMain');
         main.innerHTML = markup();
         restorePanes();
-        B.sk = new NS.Sketcher($('#bCanvas'), { onChange: onSketchChange, onSelect: n => { const bar = $('#bSelBar'); if (bar) { bar.hidden = !n; $('#bSelN').textContent = n + (n === 1 ? ' atom' : ' atoms') + ' selected'; } } });
+        B.sk = new NS.Sketcher($('#bCanvas'), { onChange: onSketchChange, readPaste: readPastedStructure, writeClip: clipToMolText, onPasted: pasteResult, onSelect: n => { const bar = $('#bSelBar'); if (bar) { bar.hidden = !n; $('#bSelN').textContent = n + (n === 1 ? ' atom' : ' atoms') + ' selected'; } } });
         bind();
+        // Ctrl+V anywhere in the Builder (not in a text box) pastes into the drawing
+        doc.addEventListener('paste', e => {
+            const t = e.target;
+            if (!inBuilder() || e.defaultPrevented || (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)))) return;
+            if (t && t.closest && t.closest('dialog[open]')) return;
+            B.sk.handlePaste(e);
+        });
         selectTool($('#builderMain [data-tool="bond"]'));
         syncExportForm();
         updateAll();
