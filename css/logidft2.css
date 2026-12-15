@@ -804,3 +804,30 @@ svg.ic.big{color:var(--gold)}
 
 .about-links a{color:#7ea6e8;text-decoration:none}.about-links a:hover{text-decoration:underline}
 :root[data-theme=light] .about-links a{color:var(--bl2)}
+
+/* SI document workspace */
+.sidoc{display:none;flex:1;min-height:0;flex-direction:column;background:var(--bg3);border-radius:4px;overflow:hidden}
+.main[data-ws=sidoc] .sidoc{display:flex}
+.main[data-ws=sidoc] .split,.main[data-ws=sidoc] .dock{display:none}
+.main[data-ws=sidoc] .docbody{grid-template-rows:minmax(0,1fr)}
+.sid-wrap{flex:1;min-height:0;display:grid;grid-template-columns:300px minmax(0,1fr)}
+.sid-opts{overflow:auto;padding:10px 12px;display:flex;flex-direction:column;gap:10px;border-right:1px solid var(--bg1);font-size:12px}
+.sid-opts label{display:flex;flex-direction:column;gap:4px;color:var(--tx2)}
+.sid-opts label.chk{flex-direction:row;align-items:center;gap:6px;color:var(--tx)}
+.sid-opts textarea.fld{resize:vertical;font-family:inherit;font-size:12px;line-height:1.45;min-height:120px}
+.sid-opts small{font-weight:400;color:var(--tx2)}
+.sid-row{display:flex;gap:6px}.sid-row .fld:first-child{width:56px;flex:none}
+.sid-hint{color:var(--tx2);font-size:11.5px;line-height:1.45;margin:0}
+.sid-sheetbox{overflow:auto;padding:16px;background:var(--bg2,#2a2a2a)}
+.sid-sheet{background:#fff;color:#000;max-width:8.5in;margin:0 auto;padding:.8in 1in;box-shadow:0 2px 12px rgba(0,0,0,.4);font:11pt/1.4 "Times New Roman",Times,serif;min-height:60%}
+.sid-sheet .sid-h{font-size:14pt;margin:0 0 10px}
+.sid-sheet .sid-p{text-align:justify;margin:0 0 8px}
+.sid-sheet .sid-fig{text-align:center;margin:10px 0 4px}.sid-sheet .sid-fig svg{max-width:100%;height:auto}
+.sid-sheet .sid-cap{text-align:center;font-size:10.5pt;margin:0 0 10px}
+.sid-sheet .sid-ul{margin:12px 0 6px;padding-left:20px;font-weight:700}
+.sid-sheet .sid-t{border-collapse:collapse;width:100%;font-size:10.5pt}.sid-sheet .sid-t th,.sid-sheet .sid-t td{border:1px solid #000;padding:2px 6px;text-align:left}
+.sid-sheet .sid-t th:last-child,.sid-sheet .sid-t td:last-child{text-align:center}.sid-sheet .sid-t th{font-weight:700}
+.sid-sheet .sid-nm{font-weight:700;margin:14px 0 3px}
+.sid-sheet .sid-pre{font:8.5pt/1.25 "Courier New",Courier,monospace;margin:0;white-space:pre;overflow-x:auto}
+.sid-empty{color:#666;font-style:italic}
+@media(max-width:900px){.sid-wrap{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}.sid-opts{border-right:0;border-bottom:1px solid var(--bg1);max-height:40%}}
