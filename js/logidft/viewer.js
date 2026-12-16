@@ -48,7 +48,7 @@
         const r = BALL_RADIUS[el] || BALL_RADIUS.default;
         if (style === 'stick') return { stick: Object.assign({ radius: 0.2 }, col) };
         if (style === 'sphere') return { sphere: Object.assign({ scale: 0.8 }, col) };
-        if (style === 'wire') return { line: Object.assign({ linewidth: 2 }, col) };
+        if (style === 'wire') return { stick: Object.assign({ radius: 0.06 }, col) };   // thin sticks: WebGL draws lines 1 px wide whatever linewidth says, too faint to read
         // 'pub' is drawn by LogiDFT itself over the canvas (see syncPub); the canvas keeps ball & stick for picking
         return { stick: { radius: BOND_RADIUS, color: BOND_COLOR }, sphere: Object.assign({ radius: r }, col) };
     }

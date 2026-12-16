@@ -18,7 +18,7 @@
         unit: 'kcal', energyType: 'G', refId: '', decimals: '', energyFormat: 'HF', coordFormat: 'atomic',
         showValues: true, showTypes: true, gridLines: true, showRefLine: true, lineStyle: 'solid',
         dotSize: 6.5, minColor: '', tsColor: '', showYAxis: true, showXAxis: true, overlays: true, ptab: 'species', ws: 'structures',
-        style: 'ballstick', labels: 'none', hideH: false,
+        style: 'pub', styleSet: false, labels: 'none', hideH: false,
         sw: 320, bh: 270, tw: 480, ew: 270, oh: 0, hidden: '', theme: 'dark', vpBg: 'light', vpBgSet: false,
         // thermochemistry and conformers (Analysis ▸ Thermochemistry / Conformers)
         thT: '', thQs: 'none', thCut: 100, thQh: false, thScale: 1, thSS: false, thConc: 1, confMode: 'boltzmann', chargeScheme: ''
@@ -40,6 +40,8 @@
         } catch (e) { /* storage unavailable */ }
         // the 3D viewer starts light in either theme; a dark background is kept only when it was chosen by hand
         if (!s.vpBgSet || !['light', 'dark'].includes(s.vpBg)) s.vpBg = 'light';
+        // Publication is the default style; another style is kept only when it was chosen by hand
+        if (!s.styleSet || !['ballstick', 'stick', 'sphere', 'wire', 'pub'].includes(s.style)) s.style = 'pub';
         if (!hasOwn(NS.UNITS, s.unit)) s.unit = DEFAULTS.unit;
         if (!hasOwn(NS.ENERGY_TYPES, s.energyType)) s.energyType = DEFAULTS.energyType;
         if (s.decimals !== '' && !/^[0-6]$/.test(s.decimals)) s.decimals = DEFAULTS.decimals;
@@ -58,7 +60,7 @@
         logs: [], files: [], activeId: '', parents: dict(), edgeStyles: dict(), pointOffsets: dict(),
         views: {},   // structure id -> last rotation in the Structures viewer, so the SI pictures match it
         settings: loadSettings(), viewer: null, tool: 'select', toastTimer: null,
-        view: { style: 'ballstick', labels: 'none', hideH: false, bg: 'blender', spin: false, measure: false },
+        view: { style: 'pub', labels: 'none', hideH: false, bg: 'blender', spin: false, measure: false },
         si: SI_DEFAULTS(),
         retry: 0, projName: '', tree: { pa: true, bal: true }, dock: 'table', collapsed: {}
     };
@@ -913,7 +915,9 @@
     function setView(prop, value) {
         state.view[prop] = value;
         if (prop === 'style' || prop === 'labels' || prop === 'hideH') {
-            state.settings[prop] = value; save();
+            state.settings[prop] = value;
+            if (prop === 'style') state.settings.styleSet = true;
+            save();
         }
         if (state.viewer) state.viewer.set(prop, value);
         if (prop === 'measure' && !value) setMeasureTag('');

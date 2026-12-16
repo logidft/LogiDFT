@@ -39,7 +39,7 @@
         inited: false, sk: null, viewer: null,
         g: null, x: null, x0: null, confs: [], confIdx: 0, hist: [], editBase: null,
         source: 'sketch', dirty3d: false, sel: [], side: 'end', relax: false,
-        view: { style: 'ballstick', labels: 'none', hideH: false, bg: 'light', spin: false },
+        view: { style: 'pub', labels: 'none', hideH: false, bg: 'light', spin: false },
         exp: { program: 'gaussian', job: 'optfreq', functional: 'b3lyp', basis: 'def2svp', reference: 'auto', dispersion: 'd3bj', dispTouched: false, brokenSym: false, solvent: 'none', solvModel: 'smd', charge: 0, mult: 1, nproc: 8, memGB: 16, name: 'molecule', step: 10, n: 36, multTouched: false, chargeTouched: false,
                ecp: 'none', nstates: 10, ircPoints: 50, nbo: false, extra: '', spOn: false, spFn: 'm062x', spBasis: 'def2tzvp', spSolv: 'same' },
         stale: false, importCharge: 0, regenTimer: 0, seed: 1
@@ -314,7 +314,7 @@
         const s = B.view.style;
         if (s === 'stick') return { stick: Object.assign({ radius: 0.2 }, col) };
         if (s === 'sphere') return { sphere: Object.assign({ scale: 0.8 }, col) };
-        if (s === 'wire') return { line: Object.assign({ linewidth: 2 }, col) };
+        if (s === 'wire') return { stick: Object.assign({ radius: 0.06 }, col) };   // thin sticks: WebGL draws lines 1 px wide whatever linewidth says, too faint to read
         return { stick: { radius: 0.13, color: '#2b2b2b' }, sphere: Object.assign({ radius: r }, col) };
     }
 
@@ -1109,6 +1109,7 @@ ${plan && plan.ring ? '<div class="bhint">The rest of the molecule is relaxed au
         // 3D toolbar
         $('#bStyle').addEventListener('change', e => { B.view.style = e.target.value; try { localStorage.setItem('logidft.builder.style', B.view.style); } catch (x) { /* storage may be unavailable */ } render3D(false); syncPub(); });
         try { if (localStorage.getItem('logidft.builder.bg') === 'dark') { B.view.bg = 'dark'; $('#bBg').value = 'dark'; $('.b3wrap').classList.remove('bglight'); } } catch (x) { /* ignore */ }
+        $('#bStyle').value = B.view.style;   // Publication unless another style was chosen before (below)
         try { const st = localStorage.getItem('logidft.builder.style'); if (st && $('#bStyle').querySelector(`option[value="${st}"]`)) { B.view.style = st; $('#bStyle').value = st; } } catch (x) { /* ignore */ }
         $('#bLabels').addEventListener('change', e => { B.view.labels = e.target.value; render3D(false); });
         $('#bHideH').addEventListener('click', e => { B.view.hideH = !B.view.hideH; e.currentTarget.setAttribute('aria-pressed', String(B.view.hideH)); render3D(false); });
