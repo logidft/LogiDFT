@@ -294,11 +294,16 @@
     }
 
     // ------------------------------------------------------------------ 3Dmol rendering
+    // Same look as the Analyse viewer: a transparent canvas over the panel colour (CSS), with the depth fog towards a matching grey.
+    function viewerBg() {
+        const T = NS.VIEWER_BACKGROUNDS || {}, b = T[B.view.bg === 'light' ? 'blenderlight' : 'blender'];
+        return b ? { color: b.color, alpha: b.alpha === undefined ? 1 : b.alpha } : { color: B.view.bg === 'light' ? '0xf4f6f9' : '0x171b22', alpha: 1 };
+    }
     function ensureViewer() {
         if (B.viewer) return B.viewer;
         if (!root.$3Dmol) { show3DMsg('The 3D library (3Dmol.js) did not load, so the 3D view is unavailable. The 2D sketch and the input-file generator still work.'); return null; }
-        const bg = B.view.bg === 'light' ? '0xe2e8f0' : '0x020617';
-        B.viewer = root.$3Dmol.createViewer($('#b3d'), { backgroundColor: bg, antialias: true });
+        const bg = viewerBg();
+        B.viewer = root.$3Dmol.createViewer($('#b3d'), { backgroundColor: bg.color, backgroundAlpha: bg.alpha, antialias: true });
         return B.viewer;
     }
 
@@ -922,7 +927,15 @@ ${plan && plan.ring ? '<div class="bhint">The rest of the molecule is relaxed au
         'sel-clear': () => { B.sel = []; B.editBase = null; B.relax = false; render3D(false); updateEditPanel(); },
         swap: () => { B.side = B.side === 'end' ? 'start' : 'end'; B.editBase = null; render3D(false); updateEditPanel(); },
         frame: () => { if (B.viewer) { B.viewer.zoomTo(); B.viewer.render(); } },
-        png: () => { if (!B.viewer) return; if (B.view.style === 'pub' && savePubPNG()) return; B.viewer.render(); const uri = B.viewer.pngURI(); const a = doc.createElement('a'); a.href = uri; a.download = (B.exp.name || 'structure') + '.png'; doc.body.appendChild(a); a.click(); a.remove(); },
+        png: () => { if (!B.viewer) return; if (B.view.style === 'pub' && savePubPNG()) return; B.viewer.render();
+            // the canvas is transparent: fill with the panel colour shown behind it, as the Analyse viewer does
+            const img = new Image();
+            img.onload = () => {
+                const c = doc.createElement('canvas'); c.width = img.width; c.height = img.height;
+                const x = c.getContext('2d'); x.fillStyle = getComputedStyle($('.b3wrap')).backgroundColor || '#f4f6f9'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0);
+                c.toBlob(bl => { if (!bl) return; const a = doc.createElement('a'); a.href = URL.createObjectURL(bl); a.download = (B.exp.name || 'structure') + '.png'; doc.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }, 'image/png');
+            };
+            img.src = B.viewer.pngURI(); },
         ptable: () => openPeriodic(),
         'pt-close': () => { const d = $('#bPtDlg'); if (d.close) d.close(); },
         save: () => openSave(),
@@ -1099,7 +1112,7 @@ ${plan && plan.ring ? '<div class="bhint">The rest of the molecule is relaxed au
         try { const st = localStorage.getItem('logidft.builder.style'); if (st && $('#bStyle').querySelector(`option[value="${st}"]`)) { B.view.style = st; $('#bStyle').value = st; } } catch (x) { /* ignore */ }
         $('#bLabels').addEventListener('change', e => { B.view.labels = e.target.value; render3D(false); });
         $('#bHideH').addEventListener('click', e => { B.view.hideH = !B.view.hideH; e.currentTarget.setAttribute('aria-pressed', String(B.view.hideH)); render3D(false); });
-        $('#bBg').addEventListener('change', e => { B.view.bg = e.target.value; try { localStorage.setItem('logidft.builder.bg', B.view.bg); } catch (x) { /* storage may be unavailable */ } $('.b3wrap').classList.toggle('bglight', B.view.bg === 'light'); if (B.viewer) { B.viewer.setBackgroundColor(B.view.bg === 'light' ? '0xe2e8f0' : '0x020617'); } render3D(false); });
+        $('#bBg').addEventListener('change', e => { B.view.bg = e.target.value; try { localStorage.setItem('logidft.builder.bg', B.view.bg); } catch (x) { /* storage may be unavailable */ } $('.b3wrap').classList.toggle('bglight', B.view.bg === 'light'); if (B.viewer) { const bg = viewerBg(); B.viewer.setBackgroundColor(bg.color, bg.alpha); } render3D(false); });
         $('#bConfN').addEventListener('change', e => {
             const n = parseInt(e.target.value, 10);
             if (B.source !== 'sketch' || !B.sk.mol.atoms.length) { e.target.value = '1'; if (n > 1) toast('Conformers are generated from a drawn structure.', 'error'); return; }

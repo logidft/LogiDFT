@@ -793,6 +793,7 @@ svg.ic.big{color:var(--gold)}
 /* v13: flat viewport colour, drop box matches it */
 :root{--vpc:#171b22}
 :root[data-theme=light]{--vpc:#e6eaf0}
+.vp{--vpc:#171b22}   /* Dark bg stays dark in either theme; .vp.bglight below sets the light colour */
 .vp,:root:not([data-theme=light]) .vp,:root[data-theme=light] .vp{background:var(--vpc)!important}
 .vp.bglight{--vpc:#f4f6f9;background:#f4f6f9!important}
 .floor{display:none!important}
