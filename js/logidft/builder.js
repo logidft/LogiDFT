@@ -144,7 +144,7 @@
       <div class="bmsg" id="b3dMsg" hidden></div></div>
     <div class="b3bar">
       <span class="b3g">
-      <select id="bStyle" title="Style" aria-label="Style"><option value="ballstick">Ball &amp; Stick</option><option value="stick">Stick</option><option value="sphere">Spacefill</option><option value="wire">Wireframe</option></select>
+      <select id="bStyle" title="Style" aria-label="Style"><option value="ballstick">Ball &amp; Stick</option><option value="stick">Stick</option><option value="sphere">Spacefill</option><option value="wire">Wireframe</option><option value="pub">Publication</option></select>
       <select id="bLabels" title="Atom labels" aria-label="Atom labels"><option value="none">Labels: off</option><option value="symbol">Labels: symbol</option><option value="number">Labels: number</option><option value="both">Labels: both</option></select>
       <button type="button" class="vf-b" id="bHideH" aria-pressed="false" title="Show / hide hydrogens">Hide H</button>
       <select id="bBg" title="Viewer background" aria-label="Viewer background"><option value="dark">Dark bg</option><option value="light">Light bg</option></select>
@@ -267,6 +267,7 @@
     function clear3D() {
         B.g = null; B.x = null; B.confs = []; B.sel = [];
         if (B.viewer) { try { B.viewer.removeAllModels(); B.viewer.removeAllShapes(); B.viewer.removeAllLabels(); B.viewer.render(); } catch (e) { /* ignore */ } }
+        if (B.pubLayer) B.pubLayer.style.display = 'none';
         show3DMsg('Draw a molecule to see it in 3D');
         updateAll();
     }
@@ -329,6 +330,102 @@
         if (zoom || !view) v.zoomTo(); else { try { v.setView(view); } catch (e) { /* ignore */ } }
         v.spin(false);
         v.render();
+        B.pubVer = (B.pubVer || 0) + 1;
+        syncPub();
+    }
+
+    // ------------------------------------------------------------------ publication style
+    // Same look as the Structures panel (flat bonds, nearly flat balls, fade to white at the back): an SVG layer over
+    // the 3Dmol canvas that follows its view every frame. Clicks pass through to the canvas, so picking atoms works;
+    // the selection, the moving side and the value are drawn in the layer.
+    function syncPub() {
+        const host = $('#b3d');
+        if (B.view.style !== 'pub' || !host) { stopPub(); return; }
+        if (!B.pubLayer) {
+            const d = doc.createElement('div');
+            d.className = 'pub-layer';
+            d.style.cssText = 'position:absolute;inset:0;background:#fff;pointer-events:none;z-index:1;overflow:hidden';
+            host.appendChild(d);
+            B.pubLayer = d;
+        }
+        B.pubSig = '';
+        if (!B.pubRaf) { const tick = () => { B.pubRaf = root.requestAnimationFrame(tick); drawPub(); }; B.pubRaf = root.requestAnimationFrame(tick); }
+        drawPub();
+    }
+    function stopPub() {
+        if (B.pubRaf) { root.cancelAnimationFrame(B.pubRaf); B.pubRaf = 0; }
+        if (B.pubLayer) { B.pubLayer.remove(); B.pubLayer = null; }
+    }
+    function rotQ(v, q) {
+        const [x, y, z] = v, [qx, qy, qz, qw] = q;
+        const ix = qw * x + qy * z - qz * y, iy = qw * y + qz * x - qx * z, iz = qw * z + qx * y - qy * x, iw = -qx * x - qy * y - qz * z;
+        return [ix * qw + iw * -qx + iy * -qz - iz * -qy, iy * qw + iw * -qy + iz * -qx - ix * -qz, iz * qw + iw * -qz + ix * -qy - iy * -qx];
+    }
+    /** SVG of the current 3D view in the publication style (W x H CSS pixels, drawn `scale` times larger), or ''. */
+    function pubSVG(W, H, scale) {
+        const v = B.viewer, SD = NS.SIDoc;
+        if (!v || !B.g || !B.x || !SD || !SD.pubDraw || !v.modelToScreen) return '';
+        let view; try { view = v.getView(); } catch (e) { return ''; }
+        const q = [view[4], view[5], view[6], view[7]].map(Number);
+        const box = $('#b3d').getBoundingClientRect();
+        const ex = rotQ([0.5, 0, 0], [-q[0], -q[1], -q[2], q[3]]);
+        const proj = p => {
+            const s = v.modelToScreen([{ x: p[0], y: p[1], z: p[2] }, { x: p[0] + ex[0], y: p[1] + ex[1], z: p[2] + ex[2] }]);
+            return [s[0].x - box.left, s[0].y - box.top, rotQ(p, q)[2], Math.hypot(s[1].x - s[0].x, s[1].y - s[0].y) / 0.5];
+        };
+        const atoms = modelAtoms().map(a => ({ symbol: a.el, x: a.x, y: a.y, z: a.z }));
+        const t0 = atoms.length ? proj([atoms[0].x, atoms[0].y, atoms[0].z]) : null;
+        if (!t0 || !t0.every(Number.isFinite)) return '';   // canvas has no size yet
+        const keep = atoms.map(a => !(B.view.hideH && a.symbol === 'H'));
+        const out = SD.pubDraw(atoms, keep, B.g.bonds.map(b => ({ a: b.a, b: b.b })), SD.pubRadius, proj, 'bp' + B.pubVer + '_');
+        const P = i => proj([atoms[i].x, atoms[i].y, atoms[i].z]);
+        const f = x => x.toFixed(1);
+        const tag = (x, y, text, size, anchor) => `<text x="${f(x)}" y="${f(y)}" text-anchor="${anchor || 'middle'}" font-family="Arial,sans-serif" font-size="${size}" font-weight="700" fill="#111827" stroke="#facc15" stroke-width="5" stroke-linejoin="round" paint-order="stroke">${esc(text)}</text>`;
+        let deco = '', under = '';
+        const plan = currentPlan();   // moving side: a soft glow drawn under the molecule so the atom colours stay true
+        if (plan && plan.ok && plan.atoms && !plan.ring) plan.atoms.forEach(i => { if (!keep[i]) return; const p = P(i); under += `<circle cx="${f(p[0])}" cy="${f(p[1])}" r="${f(0.5 * p[3])}" fill="#3b82f6" fill-opacity="0.22"/>`; });
+        for (let k = 0; k + 1 < B.sel.length; k++) { const p = P(B.sel[k]), r = P(B.sel[k + 1]); deco += `<line x1="${f(p[0])}" y1="${f(p[1])}" x2="${f(r[0])}" y2="${f(r[1])}" stroke="#d4a106" stroke-width="2.5" stroke-dasharray="6 4"/>`; }
+        B.sel.forEach((i, k) => { const p = P(i), r = 0.46 * p[3]; deco += `<circle cx="${f(p[0])}" cy="${f(p[1])}" r="${f(r)}" fill="#facc15" fill-opacity="0.55" stroke="#d4a106" stroke-width="1.5"/>` + tag(p[0] + r * 0.8, p[1] - r * 0.8, String(k + 1), 11, 'start'); });
+        const val = selValue();
+        if (val) { const pts = B.sel.map(P); const m = pts.length === 2 ? [(pts[0][0] + pts[1][0]) / 2, (pts[0][1] + pts[1][1]) / 2] : [pts[1][0], pts[1][1]]; deco += tag(m[0], m[1] - 10, val.text, 13); }
+        const mode = B.view.labels;
+        if (mode !== 'none' && atoms.length <= 400) atoms.forEach((a, i) => {
+            if (!keep[i]) return;
+            const p = P(i), text = mode === 'symbol' ? a.symbol : mode === 'number' ? String(i + 1) : a.symbol + (i + 1);
+            deco += `<text x="${f(p[0])}" y="${f(p[1] + 4)}" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" font-weight="600" fill="#0f172a" stroke="#fff" stroke-width="3" paint-order="stroke">${esc(text)}</text>`;
+        });
+        const k = scale || 1;
+        return `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(W * k)}" height="${Math.round(H * k)}" viewBox="0 0 ${W} ${H}"><rect width="${W}" height="${H}" fill="#fff"/><defs>${out.defs}</defs>${under}${out.body}${deco}</svg>`;
+    }
+    function drawPub() {
+        const d = B.pubLayer;
+        if (!d) return;
+        const on = !!(B.g && B.x && B.viewer);
+        d.style.display = on ? '' : 'none';
+        if (!on) { B.pubSig = ''; return; }
+        const host = $('#b3d'), W = host.clientWidth, H = host.clientHeight;
+        if (!W || !H) return;
+        let view; try { view = B.viewer.getView(); } catch (e) { return; }
+        let sx = 0; for (let i = 0; i < B.x.length; i += 7) sx += B.x[i];
+        const sig = JSON.stringify([view, W, H, B.pubVer, sx, B.sel, B.side, B.view.hideH, B.view.labels]);
+        if (sig === B.pubSig) return;
+        const svg = pubSVG(W, H);
+        if (!svg) return;
+        B.pubSig = sig;
+        d.innerHTML = svg;
+    }
+    function savePubPNG() {
+        const host = $('#b3d'), W = host.clientWidth, H = host.clientHeight;
+        const svg = pubSVG(W, H, 3);
+        if (!svg) return false;
+        const img = new Image();
+        img.onload = () => {
+            const c = doc.createElement('canvas'); c.width = img.width; c.height = img.height;
+            const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0);
+            c.toBlob(b => { if (!b) return; const a = doc.createElement('a'); a.href = URL.createObjectURL(b); a.download = (B.exp.name || 'structure') + '.png'; doc.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }, 'image/png');
+        };
+        img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+        return true;
     }
 
     function decorate3D(v, atoms) {
@@ -825,7 +922,7 @@ ${plan && plan.ring ? '<div class="bhint">The rest of the molecule is relaxed au
         'sel-clear': () => { B.sel = []; B.editBase = null; B.relax = false; render3D(false); updateEditPanel(); },
         swap: () => { B.side = B.side === 'end' ? 'start' : 'end'; B.editBase = null; render3D(false); updateEditPanel(); },
         frame: () => { if (B.viewer) { B.viewer.zoomTo(); B.viewer.render(); } },
-        png: () => { if (!B.viewer) return; B.viewer.render(); const uri = B.viewer.pngURI(); const a = doc.createElement('a'); a.href = uri; a.download = (B.exp.name || 'structure') + '.png'; doc.body.appendChild(a); a.click(); a.remove(); },
+        png: () => { if (!B.viewer) return; if (B.view.style === 'pub' && savePubPNG()) return; B.viewer.render(); const uri = B.viewer.pngURI(); const a = doc.createElement('a'); a.href = uri; a.download = (B.exp.name || 'structure') + '.png'; doc.body.appendChild(a); a.click(); a.remove(); },
         ptable: () => openPeriodic(),
         'pt-close': () => { const d = $('#bPtDlg'); if (d.close) d.close(); },
         save: () => openSave(),
@@ -997,7 +1094,8 @@ ${plan && plan.ring ? '<div class="bhint">The rest of the molecule is relaxed au
             if (b && co) { const u = co.type === 'bond' ? 'Å' : '°'; const d = co.type === 'bond' ? 3 : 1; b.textContent = `${fmt(co.value, d)} → ${fmt(co.value + co.step * co.n, d)} ${u}`; }
         });
         // 3D toolbar
-        $('#bStyle').addEventListener('change', e => { B.view.style = e.target.value; render3D(false); });
+        $('#bStyle').addEventListener('change', e => { B.view.style = e.target.value; try { localStorage.setItem('logidft.builder.style', B.view.style); } catch (x) { /* storage may be unavailable */ } render3D(false); syncPub(); });
+        try { const st = localStorage.getItem('logidft.builder.style'); if (st && $('#bStyle').querySelector(`option[value="${st}"]`)) { B.view.style = st; $('#bStyle').value = st; } } catch (x) { /* ignore */ }
         $('#bLabels').addEventListener('change', e => { B.view.labels = e.target.value; render3D(false); });
         $('#bHideH').addEventListener('click', e => { B.view.hideH = !B.view.hideH; e.currentTarget.setAttribute('aria-pressed', String(B.view.hideH)); render3D(false); });
         $('#bBg').addEventListener('change', e => { B.view.bg = e.target.value; if (B.viewer) { B.viewer.setBackgroundColor(B.view.bg === 'light' ? '0xe2e8f0' : '0x020617'); } render3D(false); });
