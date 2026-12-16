@@ -144,9 +144,26 @@
         // ---- publication style ---------------------------------------------------
         // Flat bonds, nearly flat balls with a thin outline and a strong fade towards white at the back, as in
         // published renders. 3Dmol cannot draw flat bonds, so the picture is an SVG layer over the canvas that follows
-        // its view (turning, zoom, spin) every frame. While measuring or animating the mode the canvas shows through.
+        // its view (turning, zoom, spin) every frame. While measuring the canvas shows through; the TS mode is animated in the
+        // layer itself (vibPose), with the bonds of the resting geometry so they do not flicker on and off.
 
-        pubOn() { return this.state.style === 'pub' && !this.state.measure && !this.vibrating; }
+        pubOn() { return this.state.style === 'pub' && !this.state.measure && !this.capturing; }
+
+        /** Atoms of the first imaginary mode displaced by t (−1…1) times `amp` Å at the largest shift. */
+        vibPose(t, amp) {
+            const atoms = this.file.atoms, mode = this.file.imaginaryModes && this.file.imaginaryModes[0];
+            if (!mode) return atoms;
+            let maxNorm = 0;
+            mode.disp.forEach(d => { maxNorm = Math.max(maxNorm, Math.hypot(d[0], d[1], d[2])); });
+            const k = maxNorm > 0 ? t * (amp || VIBRATION_MAX_SHIFT) / maxNorm : 0;
+            return atoms.map((a, i) => Object.assign({}, a, { x: a.x + k * mode.disp[i][0], y: a.y + k * mode.disp[i][1], z: a.z + k * mode.disp[i][2] }));
+        }
+
+        /** Phase of the live animation, matching the canvas (one cycle = VIBRATION_FRAMES x VIBRATION_INTERVAL ms). */
+        vibPhase() {
+            const period = VIBRATION_FRAMES * VIBRATION_INTERVAL;
+            return Math.sin(2 * Math.PI * (((root.performance ? root.performance.now() : Date.now()) - (this.vibStart || 0)) % period) / period);
+        }
 
         syncPub() {
             if (this.state.style !== 'pub') { this.stopPub(); return; }
@@ -172,13 +189,14 @@
         }
 
         /** SVG of the current view in the publication style (W x H CSS pixels), or '' when 3Dmol cannot project. */
-        pubSVG(W, H, scale) {
+        pubSVG(W, H, scale, opts) {
+            opts = opts || {};
             const v = this.viewer, NS2 = NS.SIDoc, q = this.getRotation();
             if (!NS2 || !NS2.pubDraw || !q || !v.modelToScreen) return '';
-            const atoms = this.file.atoms;
-            if (!this.pubBonds || this.pubBonds.atoms !== atoms) {
-                const list = NS.chem && NS.chem.perceiveBonds3D ? NS.chem.perceiveBonds3D(atoms.map(a => ({ el: a.symbol, x: a.x, y: a.y, z: a.z }))) : [];
-                this.pubBonds = { atoms, list };
+            const rest = this.file.atoms, atoms = opts.atoms || rest;   // opts.atoms: a displaced pose of the same atoms
+            if (!this.pubBonds || this.pubBonds.atoms !== rest) {
+                const list = NS.chem && NS.chem.perceiveBonds3D ? NS.chem.perceiveBonds3D(rest.map(a => ({ el: a.symbol, x: a.x, y: a.y, z: a.z }))) : [];
+                this.pubBonds = { atoms: rest, list };
             }
             const keep = atoms.map(a => !(this.state.hideH && a.symbol === 'H'));
             const box = this.container.getBoundingClientRect();
@@ -190,7 +208,7 @@
             // 3Dmol cannot project while its canvas has no size (hidden workspace): skip this frame
             const t0 = atoms.length ? proj([atoms[0].x, atoms[0].y, atoms[0].z]) : [0, 0, 0, 1];
             if (!t0.every(Number.isFinite)) return '';
-            const out = NS2.pubDraw(atoms, keep, this.pubBonds.list, NS2.pubRadius, proj, 'pv' + (++pubSeq) + '_');
+            const out = NS2.pubDraw(atoms, keep, this.pubBonds.list, NS2.pubRadius, proj, 'pv' + (++pubSeq) + '_', opts.fogTo);
             let labels = '';
             const mode = this.state.labels;
             if (mode && mode !== 'none') {
@@ -207,7 +225,7 @@
                 });
             }
             const k = scale || 1;
-            return `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(W * k)}" height="${Math.round(H * k)}" viewBox="0 0 ${W} ${H}"><rect width="${W}" height="${H}" fill="#fff"/><defs>${out.defs}</defs>${out.body}${labels}</svg>`;
+            return `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(W * k)}" height="${Math.round(H * k)}" viewBox="0 0 ${W} ${H}">${opts.noBg ? '' : `<rect width="${W}" height="${H}" fill="#fff"/>`}<defs>${out.defs}</defs>${out.body}${labels}</svg>`;
         }
 
         drawPub() {
@@ -220,9 +238,10 @@
             try { view = this.viewer.getView(); } catch (e) { return; }
             const W = this.container.clientWidth, H = this.container.clientHeight;
             if (!W || !H) return;   // hidden (another workspace): draw when it is shown again
-            const sig = JSON.stringify([view, W, H, this.state.hideH, this.state.labels, this.file.atoms.length]);
+            const t = this.vibrating ? Math.round(this.vibPhase() * 500) / 500 : null;
+            const sig = JSON.stringify([view, W, H, this.state.hideH, this.state.labels, this.file.atoms.length, t]);
             if (sig === this.pubSig) return;
-            const svg = this.pubSVG(W, H);
+            const svg = this.pubSVG(W, H, 1, t === null ? null : { atoms: this.vibPose(t) });
             if (!svg) return;   // try again next frame
             this.pubSig = sig;
             d.innerHTML = svg;
@@ -459,6 +478,7 @@
             v.setClickable({}, false, () => {});
             v.removeAllModels();
             this.vibrating = true;
+            this.vibStart = root.performance ? root.performance.now() : Date.now();
             v.addModelsAsFrames(frames.join(''), 'xyz');
             this.applyStyle();
             v.animate({ loop: 'forward', reps: 0, interval: VIBRATION_INTERVAL });
@@ -493,7 +513,9 @@
                 xyz.push(xyzFor(atoms, `${this.file.title} ${f + 1}`, atoms.map((a, i) => ({ x: a.x + t * scale * mode.disp[i][0], y: a.y + t * scale * mode.disp[i][1], z: a.z + t * scale * mode.disp[i][2] }))));
             }
             const v = this.viewer, c = this.container, out = [];
+            const pub = this.state.style === 'pub' && !this.state.measure;   // save the frames in the publication look
             const prevStyle = c.getAttribute('style');
+            this.capturing = true;
             let view = null; try { view = v.getView(); } catch (e) { view = null; }
             try {
                 this.clearLabels(); this.clearMeasureShapes(); this.picks = [];
@@ -513,7 +535,16 @@
                 if (!src) throw new Error('The 3D canvas is not available.');
                 const big = document.createElement('canvas'); big.width = src.width; big.height = src.height;
                 const bctx = big.getContext('2d', { willReadFrequently: true });
-                const draw = async f => { await v.setFrame(f); v.render(); bctx.drawImage(src, 0, 0); };
+                const draw = pub ? async f => {
+                    // the same SVG drawing as the live publication layer, over the chosen background colour
+                    const pose = this.vibPose(Math.sin(2 * Math.PI * f / n), amp);
+                    const svg = this.pubSVG(RW / dpr, RH / dpr, dpr, { atoms: pose, noBg: true, fogTo: bg.rgb });
+                    bctx.fillStyle = `rgb(${bg.rgb.join(',')})`; bctx.fillRect(0, 0, big.width, big.height);
+                    if (!svg) return;
+                    const img = new Image();
+                    await new Promise((res, rej) => { img.onload = res; img.onerror = () => rej(new Error('Could not draw the publication frame.')); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); });
+                    bctx.drawImage(img, 0, 0, big.width, big.height);
+                } : async f => { await v.setFrame(f); v.render(); bctx.drawImage(src, 0, 0); };
                 // 1) where is the molecule?  The motion is linear in sin(t), so the two extremes and the rest position bound every frame
                 let x0 = big.width, y0 = big.height, x1 = 0, y1 = 0;
                 const tol = 14, [br, bgc, bb] = bg.rgb;
@@ -544,6 +575,7 @@
                     if (f % 4 === 3) await new Promise(r => setTimeout(r, 0));   // keep the page responsive
                 }
             } finally {
+                this.capturing = false;
                 if (prevStyle === null) c.removeAttribute('style'); else c.setAttribute('style', prevStyle);
                 try { v.resize(); } catch (e) { /* ignore */ }
                 this.rebuild(false);

@@ -852,3 +852,8 @@ svg.ic.gh{fill:currentColor;stroke:none;width:17px;height:17px}
 .prof .ph .ph-save{display:flex;gap:6px;margin-left:4px;padding-left:10px;border-left:1px solid var(--ln);text-transform:none;letter-spacing:0}
 .prof .ph .ph-save .mini{display:inline-flex;align-items:center;gap:4px}
 .prof .ph .ph-save svg.ic{width:13px;height:13px}
+
+/* v30: the mode / measure tag sits above the viewer toolbar and never blocks its buttons; chips readable on the light background */
+.vp .tag{bottom:50px;pointer-events:none}
+.vp.bglight .pchip{color:#1f2937;border-color:#8a94a6}
+.vp.bglight .pchip button{color:#64748b}

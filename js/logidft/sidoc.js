@@ -238,7 +238,11 @@
      * ball and one going away disappears behind it. Depth cue: towards white with the square of the depth, 0.5 at the back.
      * Returns {defs, body} (SVG markup); ids start with `id`. Atoms that are not drawn have keep[i] false.
      */
-    function pubDraw(atoms, keep, bonds, rad, proj, id) {
+    function pubDraw(atoms, keep, bonds, rad, proj, id, fogTo) {
+        // the back fades towards white (paper), or towards fogTo [r, g, b] when drawn over another background colour
+        const mix = !fogTo ? mixWhite : (hex, t) => { const n = parseInt(hex.slice(1), 16), c = [n >> 16, (n >> 8) & 255, n & 255].map((v, k) => Math.round(v + (fogTo[k] - v) * t)); return '#' + c.map(v => v.toString(16).padStart(2, '0')).join(''); };
+        // over a dark background the near-black bonds would vanish: draw them light grey there
+        const bondCol = fogTo && (0.3 * fogTo[0] + 0.59 * fogTo[1] + 0.11 * fogTo[2]) < 110 ? '#a3a8b0' : PUB_BOND;
         const f = v => v.toFixed(1), P = atoms.map((a, i) => (keep[i] ? proj([a.x, a.y, a.z]) : null));
         let zF = -1e9, zB = 1e9;
         P.forEach(p => { if (p) { zF = Math.max(zF, p[2]); zB = Math.min(zB, p[2]); } });
@@ -267,16 +271,16 @@
             const fg = fog(it.z);
             if (it.atom === undefined) {
                 const w = Math.max(1, 2 * PUB_BOND_R * it.s * (it.metal ? 0.85 : 1));
-                return `<line x1="${f(it.a[0])}" y1="${f(it.a[1])}" x2="${f(it.b[0])}" y2="${f(it.b[1])}" stroke="${mixWhite(PUB_BOND, fg)}" stroke-width="${w.toFixed(2)}" stroke-linecap="round"/>`;
+                return `<line x1="${f(it.a[0])}" y1="${f(it.a[1])}" x2="${f(it.b[0])}" y2="${f(it.b[1])}" stroke="${mix(bondCol, fg)}" stroke-width="${w.toFixed(2)}" stroke-linecap="round"/>`;
             }
             const a = atoms[it.atom], p = P[it.atom], key = a.symbol + '_' + Math.round(fg * 24);
             used[key] = { sym: a.symbol, fog: fg };
             const r = Math.max(2, rad(a) * p[3]);
-            return `<circle cx="${f(p[0])}" cy="${f(p[1])}" r="${r.toFixed(2)}" fill="url(#${id}${key})" stroke="${mixWhite('#111111', fg)}" stroke-width="${Math.max(0.6, 0.045 * r).toFixed(2)}"/>`;
+            return `<circle cx="${f(p[0])}" cy="${f(p[1])}" r="${r.toFixed(2)}" fill="url(#${id}${key})" stroke="${mix('#111111', fg)}" stroke-width="${Math.max(0.6, 0.045 * r).toFixed(2)}"/>`;
         }).join('');
         const defs = Object.keys(used).map(key => {
             const { sym, fog: fg } = used[key], c = PUB_COL[sym] || CPK[sym] || '#c070d0';
-            return `<radialGradient id="${id}${key}" cx="64%" cy="42%" r="72%"><stop offset="0" stop-color="${mixWhite(shade(c, 0.06), fg)}"/><stop offset="0.55" stop-color="${mixWhite(c, fg)}"/><stop offset="1" stop-color="${mixWhite(shade(c, -0.12), fg)}"/></radialGradient>`;
+            return `<radialGradient id="${id}${key}" cx="64%" cy="42%" r="72%"><stop offset="0" stop-color="${mix(shade(c, 0.06), fg)}"/><stop offset="0.55" stop-color="${mix(c, fg)}"/><stop offset="1" stop-color="${mix(shade(c, -0.12), fg)}"/></radialGradient>`;
         }).join('');
         return { defs, body };
     }
