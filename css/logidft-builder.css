@@ -75,6 +75,7 @@
 
 /* 3D */
 .b3wrap{position:relative;flex:1;min-height:200px;background:#020617}
+.b3wrap.bglight{background:#e2e8f0}
 .b3d{position:absolute;inset:0}
 .bmsg{position:absolute;left:0;right:0;top:40%;text-align:center;color:var(--tx2);padding:0 24px;pointer-events:none;font-size:13px}
 .bstale{position:absolute;left:10px;right:10px;top:10px;display:flex;align-items:center;gap:10px;background:rgba(250,204,21,.16);border:1px solid var(--gold,#facc15);padding:6px 10px;font-size:12px;z-index:5}
@@ -263,3 +264,4 @@ input[type=range]{width:100%;accent-color:var(--blue)}
 #app .vf-b svg.ic, #app .bt2 svg.ic { width:16px; height:16px; margin:0 }
 #app .seg2 > button { box-sizing:border-box; height:28px; min-height:28px; font-size:12px; line-height:1; display:inline-flex; align-items:center; justify-content:center; padding-top:0; padding-bottom:0 }
 #app .vf select, #app .b3bar select, #app .vf .seg button { box-sizing:border-box; height:28px }
+.b3wrap.bglight .bmsg{color:#475569}

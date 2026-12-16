@@ -39,7 +39,7 @@
         inited: false, sk: null, viewer: null,
         g: null, x: null, x0: null, confs: [], confIdx: 0, hist: [], editBase: null,
         source: 'sketch', dirty3d: false, sel: [], side: 'end', relax: false,
-        view: { style: 'ballstick', labels: 'none', hideH: false, bg: 'dark', spin: false },
+        view: { style: 'ballstick', labels: 'none', hideH: false, bg: 'light', spin: false },
         exp: { program: 'gaussian', job: 'optfreq', functional: 'b3lyp', basis: 'def2svp', reference: 'auto', dispersion: 'd3bj', dispTouched: false, brokenSym: false, solvent: 'none', solvModel: 'smd', charge: 0, mult: 1, nproc: 8, memGB: 16, name: 'molecule', step: 10, n: 36, multTouched: false, chargeTouched: false,
                ecp: 'none', nstates: 10, ircPoints: 50, nbo: false, extra: '', spOn: false, spFn: 'm062x', spBasis: 'def2tzvp', spSolv: 'same' },
         stale: false, importCharge: 0, regenTimer: 0, seed: 1
@@ -139,7 +139,7 @@
   </section>
   <section class="bp" aria-label="3D structure">
     <div class="bph"><b>3D structure</b><span class="bmock" id="bTag">force-field start geometry</span><small id="b3dInfo"></small></div>
-    <div class="b3wrap"><div id="b3d" class="b3d"></div>
+    <div class="b3wrap bglight"><div id="b3d" class="b3d"></div>
       <div class="bstale" id="bStale" hidden><span>The sketch changed after you edited the 3D geometry.</span><button type="button" class="bt2 wide blue" data-b="regen">Rebuild 3D from sketch</button></div>
       <div class="bmsg" id="b3dMsg" hidden></div></div>
     <div class="b3bar">
@@ -147,7 +147,7 @@
       <select id="bStyle" title="Style" aria-label="Style"><option value="ballstick">Ball &amp; Stick</option><option value="stick">Stick</option><option value="sphere">Spacefill</option><option value="wire">Wireframe</option><option value="pub">Publication</option></select>
       <select id="bLabels" title="Atom labels" aria-label="Atom labels"><option value="none">Labels: off</option><option value="symbol">Labels: symbol</option><option value="number">Labels: number</option><option value="both">Labels: both</option></select>
       <button type="button" class="vf-b" id="bHideH" aria-pressed="false" title="Show / hide hydrogens">Hide H</button>
-      <select id="bBg" title="Viewer background" aria-label="Viewer background"><option value="dark">Dark bg</option><option value="light">Light bg</option></select>
+      <select id="bBg" title="Viewer background" aria-label="Viewer background"><option value="light">Light bg</option><option value="dark">Dark bg</option></select>
       </span>
       <span class="b3g">
       <button type="button" class="vf-b blue" data-b="clean3d" title="Optimise the 3D structure with the built-in force field: relaxes the geometry and searches for a lower-energy conformer (keeps stereochemistry)">Clean up</button>
@@ -1095,10 +1095,11 @@ ${plan && plan.ring ? '<div class="bhint">The rest of the molecule is relaxed au
         });
         // 3D toolbar
         $('#bStyle').addEventListener('change', e => { B.view.style = e.target.value; try { localStorage.setItem('logidft.builder.style', B.view.style); } catch (x) { /* storage may be unavailable */ } render3D(false); syncPub(); });
+        try { if (localStorage.getItem('logidft.builder.bg') === 'dark') { B.view.bg = 'dark'; $('#bBg').value = 'dark'; $('.b3wrap').classList.remove('bglight'); } } catch (x) { /* ignore */ }
         try { const st = localStorage.getItem('logidft.builder.style'); if (st && $('#bStyle').querySelector(`option[value="${st}"]`)) { B.view.style = st; $('#bStyle').value = st; } } catch (x) { /* ignore */ }
         $('#bLabels').addEventListener('change', e => { B.view.labels = e.target.value; render3D(false); });
         $('#bHideH').addEventListener('click', e => { B.view.hideH = !B.view.hideH; e.currentTarget.setAttribute('aria-pressed', String(B.view.hideH)); render3D(false); });
-        $('#bBg').addEventListener('change', e => { B.view.bg = e.target.value; if (B.viewer) { B.viewer.setBackgroundColor(B.view.bg === 'light' ? '0xe2e8f0' : '0x020617'); } render3D(false); });
+        $('#bBg').addEventListener('change', e => { B.view.bg = e.target.value; try { localStorage.setItem('logidft.builder.bg', B.view.bg); } catch (x) { /* storage may be unavailable */ } $('.b3wrap').classList.toggle('bglight', B.view.bg === 'light'); if (B.viewer) { B.viewer.setBackgroundColor(B.view.bg === 'light' ? '0xe2e8f0' : '0x020617'); } render3D(false); });
         $('#bConfN').addEventListener('change', e => {
             const n = parseInt(e.target.value, 10);
             if (B.source !== 'sketch' || !B.sk.mol.atoms.length) { e.target.value = '1'; if (n > 1) toast('Conformers are generated from a drawn structure.', 'error'); return; }

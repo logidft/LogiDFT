@@ -19,7 +19,7 @@
         showValues: true, showTypes: true, gridLines: true, showRefLine: true, lineStyle: 'solid',
         dotSize: 6.5, minColor: '', tsColor: '', showYAxis: true, showXAxis: true, overlays: true, ptab: 'species', ws: 'structures',
         style: 'ballstick', labels: 'none', hideH: false,
-        sw: 320, bh: 270, tw: 480, ew: 270, oh: 0, hidden: '', theme: 'dark', vpBg: 'dark',
+        sw: 320, bh: 270, tw: 480, ew: 270, oh: 0, hidden: '', theme: 'dark', vpBg: 'light', vpBgSet: false,
         // thermochemistry and conformers (Analysis ▸ Thermochemistry / Conformers)
         thT: '', thQs: 'none', thCut: 100, thQh: false, thScale: 1, thSS: false, thConc: 1, confMode: 'boltzmann', chargeScheme: ''
     };
@@ -38,6 +38,8 @@
             const st = JSON.parse(root.localStorage.getItem(KEY) || '{}');
             PERSIST.forEach(k => { if (st[k] !== undefined && typeof st[k] === typeof DEFAULTS[k]) s[k] = st[k]; });
         } catch (e) { /* storage unavailable */ }
+        // the 3D viewer starts light in either theme; a dark background is kept only when it was chosen by hand
+        if (!s.vpBgSet || !['light', 'dark'].includes(s.vpBg)) s.vpBg = 'light';
         if (!hasOwn(NS.UNITS, s.unit)) s.unit = DEFAULTS.unit;
         if (!hasOwn(NS.ENERGY_TYPES, s.energyType)) s.energyType = DEFAULTS.energyType;
         if (s.decimals !== '' && !/^[0-6]$/.test(s.decimals)) s.decimals = DEFAULTS.decimals;
@@ -1439,7 +1441,7 @@
         tbar.addEventListener('change', onCtl);
         tbar.addEventListener('input', e => { const t = e.target.type; if (t === 'range' || t === 'color') onCtl(e); });
         $('#styleSel').addEventListener('change', e => setView('style', e.target.value));
-        $('#bgSel').addEventListener('change', e => { state.settings.vpBg = e.target.value; save(); applyVpBg(); });
+        $('#bgSel').addEventListener('change', e => { state.settings.vpBg = e.target.value; state.settings.vpBgSet = true; save(); applyVpBg(); });
         $('#labelsSel').addEventListener('change', e => setView('labels', e.target.value));
         $('#filterIn').addEventListener('input', e => { state.filter = e.target.value; renderOutliner(); });
         $('#sortSel').addEventListener('change', e => {
@@ -1620,7 +1622,6 @@
 
     function toggleTheme() {
         state.settings.theme = state.settings.theme === 'light' ? 'dark' : 'light';
-        state.settings.vpBg = state.settings.theme === 'light' ? 'light' : 'dark';
         save(); applyTheme(); renderBottom(); syncHeader();
     }
 
