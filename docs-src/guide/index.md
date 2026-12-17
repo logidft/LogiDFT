@@ -9,7 +9,7 @@ LogiDFT turns Gaussian and ORCA output files into Supporting-Information text, 3
 | Workspace | What it does |
 | --- | --- |
 | **Analyse** | Reads log files: energies, thermochemistry, the energy profile, 3D structures, properties and the DFT part of the SI. |
-| **Builder** | Draws a molecule in 2D, shows it in 3D, edits its geometry and writes input files. |
+| **Builder** | Draws a molecule in 2D, edits it directly in 3D (atoms, groups, bonds, symmetry, coordinates) and writes Gaussian or ORCA input files. |
 | **SI Writer** | Writes the whole SI: procedures, characterization data, spectra and references, with checks and Word / PDF export. |
 
 ## Requirements
@@ -31,11 +31,11 @@ LogiDFT turns Gaussian and ORCA output files into Supporting-Information text, 3
 2. Pick a workspace at the top left.
 3. Drop your files on the page, or use the workspace's open button.
 
-The [Basic Usage](./analyse) pages walk through each workspace.
+The [Basic Usage](./analyse) pages walk through each workspace. In the app, the book icon at the top right opens this guide.
 
 ## Your data and privacy
 
-Files are read in your browser. LogiDFT has no upload, no server-side storage and no login, so unpublished data never leave your computer.
+Files are read in your browser. LogiDFT has no upload, no server-side storage and no login, so unpublished data never leave your computer. The one exception is a Builder lookup by name or CAS number: only the name you type is sent to PubChem.
 
 - **Analyse and Builder** keep their work until the page is closed. Save a project to keep it (Analyse: **Save project**, a `.logidft` file).
 - **SI Writer** saves the open project in the browser as you type (pictures included), so it is still there when you open the page again. Use **Save project** for a `.json` file you can move to another computer or back up.

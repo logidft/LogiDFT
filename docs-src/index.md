@@ -4,7 +4,6 @@ layout: home
 hero:
   name: LogiDFT
   text: Documentation
-  tagline: From DFT log files to Supporting Information
   image:
     src: /hero.svg
     alt: LogiDFT

@@ -29,6 +29,17 @@ Drop spectrum pictures (PNG, JPEG, PDF pages) on a compound, or paste one copied
 
 Sections hold paragraphs, sub-headings, general procedures, figures (with captions), tables and coordinate blocks. A short paragraph can be set to **Centred label** (for example a label under a DFT structure).
 
+### Pictures in rows
+
+Select a section and click **+ Figure**, then **+ Picture…** to add one or more pictures (PNG, JPEG, ChemDraw EMF/WMF or PDF pages). In the figure's options:
+
+- **Pictures per row**: 1, 2 or 3. More pictures wrap onto the next row. Each picture gets an equal share of the text width, so the rows line up.
+- **Gap**: the space between pictures and between rows, from 6 pt to 30 pt.
+- **Size**: shrink the whole figure (75 %, 50 %, 35 %).
+- **Caption**: an optional line under the figure.
+
+The page preview, the PDF and the Word file use the same layout. Figures imported from a Word SI keep all their pictures in one row; choose a number of pictures per row to rearrange them.
+
 ## The DFT section
 
 SI Writer can fill the DFT section from the Analyse workspace: energies, imaginary frequencies, coordinates and structure pictures.

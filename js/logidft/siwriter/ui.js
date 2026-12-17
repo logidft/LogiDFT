@@ -243,11 +243,30 @@
         const sc = Math.min(1, avail / (tw || 1)) * Math.min(1, Number(scale) || 1);
         return list.map(im => ({ id: im.id, w: Math.max(4, Math.round((im.w || 100) * sc)), h: Math.max(4, Math.round((im.h || 100) * sc)), ole: im.ole }));
     }
-    const picHTML = (L, alt) => L.map(im => { const u = SIW.store.url(im.id); return u ? `<img src="${u}" alt="${esc(alt || 'Figure')}" style="width:${im.w}px;height:${im.h}px">` : `<span class="sw-noimg" style="display:inline-flex;width:${im.w}px;height:${im.h}px">picture missing</span>`; }).join('');
+    // gap: points between pictures (and below the row, vb); without it the older fixed spacing applies
+    const picHTML = (L, alt, gap, vb) => L.map((im, i) => { const u = SIW.store.url(im.id), m = gap === undefined ? '' : `;margin:0 0 ${vb || 0}px ${i ? gap : 0}px`; return u ? `<img src="${u}" alt="${esc(alt || 'Figure')}" style="width:${im.w}px;height:${im.h}px${m}">` : `<span class="sw-noimg" style="display:inline-flex;width:${im.w}px;height:${im.h}px${m}">picture missing</span>`; }).join('');
+    const FIG_GAPS = [[6, 'Small (6 pt)'], [12, 'Medium (12 pt)'], [20, 'Large (20 pt)'], [30, 'Extra large (30 pt)']];
+    /** Rows of at most perRow pictures; every picture fits an equal slot of the text width, so rows line up. */
+    function figRows(b) {
+        const G = geom(), n = Math.max(1, Math.min(3, Number(b.perRow) || 3)), gap = Number(b.gap) >= 0 ? Number(b.gap) : 12;
+        const slot = (G.bodyW - 1 - gap * (n - 1)) / n, sc0 = Math.min(1, Number(b.scale) || 1), list = (b.imgs || []).filter(Boolean), rows = [];
+        for (let i = 0; i < list.length; i += n) rows.push(list.slice(i, i + n).map(im => { const w = im.w || 100, h = im.h || 100, sc = Math.min(1, slot / w) * sc0; return { id: im.id, w: Math.max(4, Math.floor(w * sc)), h: Math.max(4, Math.floor(h * sc)), ole: im.ole }; }));
+        return { rows, gap };
+    }
     function figItems(k, b, refNum, extra) {
-        const L = figLayout(b.imgs, b.scale), out = [];
+        const out = [], g = 'fg:' + (b.id || k);
+        if (b.perRow) {
+            const R = figRows(b);
+            if (!R.rows.length) return [{ k, kind: 'ph', html: '<span class="swph">Figure without a picture: select it and choose one.</span>' }];
+            R.rows.forEach((L, ri) => {
+                const last = ri === R.rows.length - 1;
+                out.push(Object.assign({ k, g, kind: 'fig', imgs: L, gap: R.gap, rowGap: last ? 0 : R.gap, keepNext: !last || has(b.cap), html: picHTML(L, plain(b.cap), R.gap, last ? 0 : R.gap) }, extra || {}));
+            });
+            if (has(b.cap)) out.push({ k, g, kind: 'cap', html: F.toHTML(F.richText(b.cap, { refNumber: refNum })) });
+            return out;
+        }
+        const L = figLayout(b.imgs, b.scale);
         if (!L.length) return [{ k, kind: 'ph', html: '<span class="swph">Figure without a picture: select it and choose one.</span>' }];
-        const g = 'fg:' + (b.id || k);
         out.push(Object.assign({ k, g, kind: 'fig', imgs: L, keepNext: has(b.cap), html: picHTML(L, plain(b.cap)) }, extra || {}));
         if (has(b.cap)) out.push({ k, g, kind: 'cap', html: F.toHTML(F.richText(b.cap, { refNumber: refNum })) });
         return out;
@@ -635,7 +654,9 @@
         let h = `<div class="sw-figs">${imgs.map((im, i) => { const u = SIW.store.url(im.id); return `<div class="sw-figt">${u ? `<img src="${u}" alt="">` : '<span class="sw-noimg">missing</span>'}<span class="sw-mini">${Math.round(im.w)} × ${Math.round(im.h)} pt</span><span class="sw-row" style="gap:3px">${i ? `<button type="button" class="sw-bt sm" data-sw="fig-mv" data-s="${scope}" data-i="${i}" data-d="-1" title="Move left" aria-label="Move left">←</button>` : ''}<button type="button" class="sw-bt sm danger" data-sw="fig-del" data-s="${scope}" data-i="${i}" title="Remove picture" aria-label="Remove picture">✕</button></span></div>`; }).join('')}</div>`;
         h += `<div class="sw-row" style="margin:6px 0"><button type="button" class="sw-bt sm" data-sw="fig-add" data-s="${scope}">+ Picture…</button><span class="sw-mini">PNG, JPEG, EMF/WMF (ChemDraw), PDF</span></div>`;
         if (scope === 'blk') {
-            h += `<div class="sw-fl" style="--c:2"><label>Size<select data-b="blk|scale" data-rr="1">${[[1, 'Original (fit to page)'], [0.75, '75 %'], [0.5, '50 %'], [0.35, '35 %']].map(([v, l]) => `<option value="${v}"${Number(b.scale || 1) === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label></div>`;
+            h += `<div class="sw-fl" style="--c:3"><label>Pictures per row<select data-b="blk|perRow" data-rr="1">${[['', 'All in one row'], [1, '1'], [2, '2'], [3, '3']].map(([v, l]) => `<option value="${v}"${String(b.perRow || '') === String(v) ? ' selected' : ''}>${l}</option>`).join('')}</select></label>`
+                + `<label>Gap<select data-b="blk|gap" data-rr="1"${b.perRow ? '' : ' disabled title="Choose 1, 2 or 3 pictures per row to set the gap"'}>${FIG_GAPS.map(([v, l]) => `<option value="${v}"${Number(b.gap === undefined ? 12 : b.gap) === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>`
+                + `<label>Size<select data-b="blk|scale" data-rr="1">${[[1, 'Original (fit to page)'], [0.75, '75 %'], [0.5, '50 %'], [0.35, '35 %']].map(([v, l]) => `<option value="${v}"${Number(b.scale || 1) === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label></div>`;
             h += `<label class="sw-mini" for="swFigCap">Caption (optional)</label><textarea rows="2" id="swFigCap" data-b="blk|cap" aria-label="Caption" placeholder="Figure S1: …">${esc(b.cap || '')}</textarea>`;
         }
         return h;
@@ -1087,7 +1108,7 @@
             return path === 'type' ? 'structural' : true;
         }
         else if (scope === 'sec') { const s = p.sections.find(x => x.id === S.sel.sid); if (s) s[path] = val; }
-        else if (scope === 'blk') { const f = findBlock(S.sel.bid); if (f) f.b[path] = path === 'scale' ? Number(val) || 1 : val; }
+        else if (scope === 'blk') { const f = findBlock(S.sel.bid); if (f) f.b[path] = path === 'scale' ? Number(val) || 1 : path === 'perRow' ? (Number(val) || 0) : path === 'gap' ? (Number(val) >= 0 ? Number(val) : 12) : val; }
         else if (scope === 'tc') { const f = findBlock(S.sel.bid), [ri, ci] = path.split('.').map(Number); const c = f && f.b.rows && f.b.rows[ri] && f.b.rows[ri].cells[ci]; if (c) c.t = val; }
         else if (scope.startsWith('ref:')) { const r = p.references.find(x => x.id === scope.slice(4)); if (r) r[path] = val; }
         else {
@@ -1168,7 +1189,7 @@
             const s = P().sections.find(x => x.id === S.sel.sid); if (!s) return;
             const type = t.dataset.t, b = { id: M.uid('b'), type, text: '' };
             if (type === 'table') { delete b.text; b.cap = ''; b.rows = [0, 1, 2].map(r => ({ h: r === 0, cells: [0, 1, 2].map(() => ({ t: r === 0 ? '**Header**' : '' })) })); }
-            if (type === 'fig') { delete b.text; b.cap = ''; b.imgs = []; b.scale = 1; }
+            if (type === 'fig') { delete b.text; b.cap = ''; b.imgs = []; b.scale = 1; b.perRow = 3; b.gap = 12; }
             if (type === 'gp') b.title = 'General Procedure ' + String.fromCharCode(65 + s.blocks.filter(x => x.type === 'gp').length);
             s.blocks.push(b);
             S.sel = { kind: 'block', bid: b.id, sid: s.id };

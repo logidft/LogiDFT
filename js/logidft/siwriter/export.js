@@ -88,11 +88,12 @@
             return { data, preview: pv || await images(id), ext: pv ? o.ext || 'emf' : 'png', prog: o.prog || 'ChemDraw.Document.6.0', w, h, floats };
         }
         const mark = o => { oles.push(o); return new D.TextRun({ text: OLE_MARK + (oles.length - 1) + OLE_MARK }); };   // replaced by embedOle after packing
-        const pics = async (L, floatOk) => {   // pictures at their preview size (points); floatOk: one picture centred in the text column
+        const pics = async (L, floatOk, gap) => {   // pictures at their preview size (points); floatOk: one picture centred in the text column; gap: points between them
             const out = [];
             for (const im of L || []) {
                 const data = await images(im.id); if (!data) continue;
-                if (out.length) out.push(new D.TextRun({ text: '  ' }));
+                // a 1-pt space widened by character spacing gives an exact gap
+                if (out.length) out.push(gap === undefined ? new D.TextRun({ text: '  ' }) : new D.TextRun({ text: ' ', size: 2, characterSpacing: Math.max(0, Math.round(gap * 20) - 5) }));
                 const o = im.ole && (!(im.ole.floats || []).length || (floatOk && L.length === 1)) ? await objEntry(im.id, im.ole, im.w, im.h, (G.bodyW - im.w) / 2) : null;
                 out.push(o ? mark(o) : new D.ImageRun({ data, transformation: { width: Math.round(im.w * PX_PER_PT), height: Math.round(im.h * PX_PER_PT) } }));
             }
@@ -135,8 +136,9 @@
                 continue;
             }
             if (it.kind === 'fig') {
-                const runs0 = await pics(it.imgs, true);
-                if (runs0.length) kids.push(new D.Paragraph({ children: runs0, alignment: D.AlignmentType.CENTER, keepNext: !!it.keepNext, spacing: { after: it.keepNext ? 60 : after * 2 } }));
+                const runs0 = await pics(it.imgs, true, it.gap);
+                const sAfter = it.rowGap ? Math.round(it.rowGap * 20) : it.keepNext ? 60 : after * 2;
+                if (runs0.length) kids.push(new D.Paragraph({ children: runs0, alignment: D.AlignmentType.CENTER, keepNext: !!it.keepNext, keepLines: true, spacing: { after: sAfter } }));
                 continue;
             }
             const e = elOf(it.kind);

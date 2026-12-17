@@ -1,9 +1,15 @@
 # Release Notes
 
+## Site
+
+- The app's **Guide** button (book icon, top right) opens this guide.
+- A **Developer** page (person icon, next to GitHub).
+
 ## December 2026
 
 ### SI Writer
 
+- **Pictures in rows**: a figure can hold up to 3 pictures in a row, with a gap you choose, in the preview, the PDF and Word.
 - **Link buttons** in the pages, the PDF and Word take the shape of the app's buttons, in the colour you choose.
 - **Editable objects in Word**: ChemDraw schemes, MestReNova spectra and the structures floating on them stay editable in the exported Word file.
 - **Word import**: tables, figures, ChemDraw drawings, spectra and their links, centred labels and the title page are read from an existing SI.
@@ -15,6 +21,10 @@
 
 ### Builder
 
+- **Edit in 3D**: Pick, Move, Build (elements and groups on any hydrogen or atom), Link (make, change or break bonds) and Gauge tools over the 3D view, with undo and redo. The 2D drawing follows.
+- **Auto-optimise** while editing, with the built-in force field.
+- **Coordinates** panel (XYZ, Z-matrix, table), **Symmetry** (point group, elements, Symmetrise) and **Layers** (overlays with alignment and RMSD).
+- **My fragments**, structures by name or CAS number from **PubChem**, and saving an opened Gaussian or ORCA input with the edited structure.
 - **Paste from ChemDraw** and other programs (MOL, SMILES, CDXML).
 - **Publication** 3D style, matching the SI pictures, is the default.
 - **Clean-up** draws molecules like a textbook.
