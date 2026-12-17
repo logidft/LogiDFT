@@ -48,7 +48,13 @@
         return {
             app: 'LogiDFT-SIWriter', version: VERSION,
             meta: { title: '', authors: '', affiliation: '', email: '', paperRef: '' },
-            settings: { preset: 'acs', page: 'A4', journal: 'acs', hrmsTolPpm: 5, eaTol: 0.4, linkMode: 'type', linkLabel: 'View {type}' },
+            settings: {
+                journal: 'acs', hrmsTolPpm: 5, eaTol: 0.4,
+                // spectra pages and the links between them and the compound entries
+                linkMode: 'type', linkLook: 'button', linkLabel: 'View {type}', backLink: true, backLabel: 'View Procedure',
+                captionNMR: '{type} ({freq} MHz, {solvent}) spectra of compound {id}.', captionOther: '{type} of compound {id}.', perPage: 2
+            },
+            style: SIW.style ? SIW.style.preset('acs') : null,
             sections: SECTION_DEFAULTS.map(([title, kind]) => ({ id: uid('s'), title, kind, blocks: [] })),
             compounds: [], references: [], generalProcedures: []
         };
@@ -100,6 +106,7 @@
         P = Object.assign({}, base, P);
         P.meta = Object.assign({}, base.meta, P.meta);
         P.settings = Object.assign({}, base.settings, P.settings);
+        if (SIW.style) P.style = SIW.style.upgrade(P.style);
         P.compounds = (P.compounds || []).map(c => {
             const d = newCompound();
             const out = Object.assign({}, d, c);
@@ -127,14 +134,6 @@
     }
     const toJSON = P => JSON.stringify(P, null, 1);
 
-    // ------------------------------------------------------------------ example (an empty project with one placeholder entry)
-    function example() {
-        const P = newProject();
-        P.meta = { title: 'Example Supporting Information', authors: 'A. Author and B. Author*', affiliation: 'Department of Chemistry, Example University', email: 'corresponding@example.edu', paperRef: '' };
-        addCompound(P, P.sections[1].id, '1a', 'Example compound');
-        return P;
-    }
-
     SIW.model = { KEY, VERSION, ROLES, uid, newProject, newCompound, compoundById, sectionOf, sectionNumber, refNumber, orderedCompounds,
-        addCompound, renameCompound, removeCompound, upgrade, load, save, fromJSON, toJSON, example };
+        addCompound, renameCompound, removeCompound, upgrade, load, save, fromJSON, toJSON };
 })(typeof window !== 'undefined' ? window : globalThis);

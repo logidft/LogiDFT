@@ -65,7 +65,7 @@
 .sw-mid{background:var(--sw-canvas)}
 .sw-ctb{height:34px;flex:none;display:flex;align-items:center;gap:6px;padding:0 10px;border-bottom:1px solid var(--sw-line);background:var(--bg2)}
 .sw-ctb .r{margin-left:auto;display:flex;gap:6px;align-items:center;color:var(--tx2)}
-.sw-pages{flex:1;overflow:auto;padding:18px 0 30px;display:flex;flex-direction:column;align-items:center;gap:16px;scroll-behavior:smooth}
+.sw-pages{flex:1;overflow:auto;padding:18px 0 30px;display:flex;flex-direction:column;align-items:center;gap:16px}
 .sw-measure{position:absolute;left:-10000px;top:0;visibility:hidden}
 
 /* the page itself (document look, independent of the app theme) */
@@ -87,10 +87,10 @@
 .sw-flow a.sw-lk-compound:hover,.sw-flow a.sw-lk-ref:hover{text-decoration:underline}
 .sw-flow .sw-nu{font-family:"Times New Roman",Times,serif;font-size:12px}
 .sw-flow .bad{background:#fee2e2;color:#991b1b;border-radius:2px;padding:0 2px}
-.sw-flow .ph{color:#9ca3af;font-style:italic}
+.sw-flow .swph{color:#9ca3af;font-style:italic}
 .sw-flow .ttl{text-align:center}
-.sw-flow .toc{display:flex;gap:6px;padding:0 0 10px;text-align:left}
-.sw-flow .toc .dots{flex:1;border-bottom:1px dotted #999;margin-bottom:5px}
+.sw-flow .toc{display:flex;align-items:baseline;gap:6px;padding:0 0 10px;text-align:left}
+.sw-flow .toc .dots{flex:1;height:0;border-bottom:1.2px dotted #777;margin:0 2px}
 .sw-flow .ref{padding:0 0 6px 26px;text-indent:-26px;text-align:left}
 .sw-page [data-k]{cursor:pointer}
 .sw-page [data-k]:hover{outline:1px dashed rgba(37,99,235,.45);outline-offset:2px}
@@ -101,7 +101,7 @@
 
 /* inspector */
 .sw-tabs{display:flex;border-bottom:1px solid var(--sw-line);flex:none}
-.sw-tabs button{flex:1;padding:9px 0 8px;color:var(--tx2);font:600 12px Inter,system-ui,sans-serif;border-bottom:2px solid transparent;background:none;cursor:pointer}
+.sw-tabs button{flex:1 1 auto;min-width:0;padding:9px 2px 8px;white-space:nowrap;color:var(--tx2);font:600 12px Inter,system-ui,sans-serif;border-bottom:2px solid transparent;background:none;cursor:pointer}
 .sw-tabs button.on{color:var(--hi);border-bottom-color:var(--sw-acc)}
 .sw-tabs button:focus-visible{outline:2px solid var(--sw-blue);outline-offset:-2px}
 .sw-tabs .cnt{display:inline-block;min-width:16px;padding:0 4px;margin-left:4px;border-radius:8px;font-size:10px;background:var(--bg5);color:var(--tx)}
@@ -157,7 +157,7 @@ table.sw-pk td.x button:hover{color:var(--sw-err)}
   .sw-col{border-right:0;border-bottom:1px solid var(--sw-line)}
   .sw-page{zoom:.56}
 }
-.sw-flow .blk.last{padding-bottom:14px}
+.swmain .sw-flow .blk.last,#swPrint .sw-flow .blk.last{padding-bottom:16px}
 .sw-gi:empty{display:none}
 .sw-gi .sw-iss{margin-top:6px}
 .sw-grp .gh .st{margin-right:6px;font-weight:500}
@@ -168,3 +168,65 @@ table.sw-pk td.x button:hover{color:var(--sw-err)}
   .app[data-mode=siwriter] .swmain{overflow:hidden}
 }
 @media (max-width:700px){.app[data-mode=siwriter] .swmain{overflow:auto}}
+
+/* ---- spectra in the page */
+.sw-flow .img{text-align:center!important;padding-bottom:14px}
+.sw-flow .img img{display:inline-block;vertical-align:top}
+.sw-flow .sw-noimg{display:inline-flex;align-items:center;justify-content:center;background:#f3f4f6;color:#9ca3af;border:1px dashed #d1d5db;font-size:10px}
+.sw-flow .cap{padding-bottom:4px}
+.sw-flow a.sw-vb{background:#1f2f86;color:#fff!important;font-weight:700;font-size:.8em;padding:1px 5px;border-radius:2px;text-decoration:none!important;white-space:nowrap;text-indent:0}
+.sw-flow a.sw-vt{color:#1d4ed8;text-decoration:underline;white-space:nowrap}
+.sw-flow a.sw-vb:hover{background:#2a3fb0}
+.sw-page .sw-stysel{outline:1.5px dashed #2563eb;outline-offset:2px}
+.sw-pages .sw-page [data-el]{cursor:pointer}
+.swmain.sw-dropping .sw-mid:after{content:"Drop the spectra here";position:absolute;inset:44px 12px 12px;border:2px dashed var(--sw-blue);border-radius:10px;background:rgba(37,99,235,.08);display:flex;align-items:center;justify-content:center;color:var(--hi);font:600 15px Inter,system-ui,sans-serif;pointer-events:none;z-index:5}
+.sw-mid{position:relative}
+.sw-ctb #swPageInfo{margin-right:6px}
+/* ---- Spectra tab */
+.sw-drop{border:1.5px dashed var(--sw-line);border-radius:8px;padding:12px;text-align:center;color:var(--tx2);font-size:12px;line-height:1.5;margin-bottom:10px;display:flex;flex-direction:column;gap:2px}
+.swmain.sw-dropping .sw-drop{border-color:var(--sw-blue);background:rgba(37,99,235,.08)}
+.sw-thumbs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.sw-th{border:1px solid var(--sw-line);border-radius:6px;padding:5px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.sw-th img{width:100%;height:104px;object-fit:contain;background:#fff;border-radius:3px;cursor:pointer}
+.sw-th select{flex:1;min-width:0}
+.sw-th input{width:100%}
+.sw-unm{display:flex;gap:8px;align-items:flex-start;padding:6px 0;border-top:1px solid var(--sw-line)}
+.sw-unm:first-child{border-top:0}
+.sw-unm img{width:64px;height:48px;object-fit:contain;background:#fff;border-radius:3px;flex:none}
+.sw-unm .tx{display:flex;flex-direction:column;min-width:0;flex:1}
+.sw-unm .tx b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sw-unm select{min-width:0;flex:1}
+.sw-chips{display:flex;flex-wrap:wrap;gap:5px}
+.sw-chip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--sw-line);border-radius:12px;padding:2px 8px;font-size:11.5px;color:var(--tx);background:var(--bg3);cursor:pointer;text-decoration:none}
+.sw-chip:hover{border-color:var(--sw-blue)}
+.sw-chip.warn{border-color:var(--sw-warn)}
+/* ---- Links tab */
+.sw-lrow{display:flex;gap:8px;align-items:flex-start;padding:5px 0;border-top:1px solid var(--sw-line)}
+.sw-lrow:first-child{border-top:0}
+.sw-lrow .cid{font-weight:700;color:var(--sw-blue);min-width:34px;padding-top:2px}
+.sw-lrow .lks{display:flex;flex-wrap:wrap;gap:4px}
+[data-lk]{cursor:pointer}
+/* ---- Style tab */
+.sw-stybar{display:flex;align-items:center;gap:6px;padding:6px 8px;border:1px solid var(--sw-blue);border-radius:6px;background:rgba(37,99,235,.08);margin-bottom:8px}
+.sw-fonts td{padding:2px 2px}
+.sw-fonts select,.sw-fonts input:not([type=checkbox]){width:100%;height:24px;padding:0 4px}
+.sw-fonts input[type=color]{padding:0 1px;width:28px;cursor:pointer}
+.sw-fonts tr.on td{background:rgba(37,99,235,.12)}
+.sw-elbt{background:none;border:0;color:var(--tx);font:12px Inter,system-ui,sans-serif;padding:3px 2px;cursor:pointer;text-align:left;width:100%}
+.sw-elbt:hover{color:var(--hi);text-decoration:underline}
+/* ---- Export tab */
+.sw-exp{display:grid;grid-template-columns:auto 1fr;gap:8px 10px;align-items:center}
+.sw-exp .sw-bt{justify-content:flex-start;gap:6px;display:inline-flex;align-items:center}
+.sw-exp .ic{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6}
+/* ---- printing (Export > PDF): only the pages */
+#swPrint{display:none}
+@media print{
+  html.sw-printing,html.sw-printing body{height:auto!important;overflow:visible!important;background:#fff!important}
+  html.sw-printing body>*:not(#swPrint){display:none!important}
+  html.sw-printing #swPrint{display:block}
+  #swPrint .sw-page{zoom:1.3333;margin:0;box-shadow:none;break-after:page;page-break-after:always;overflow:hidden}
+  #swPrint .sw-page:last-child{break-after:auto;page-break-after:auto}
+  #swPrint .sw-flow a.sw-vb{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+.sw-fonts input[type=number]{-moz-appearance:textfield;appearance:textfield}
+.sw-fonts input[type=number]::-webkit-inner-spin-button,.sw-fonts input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}

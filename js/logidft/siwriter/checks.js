@@ -146,6 +146,13 @@
         // other values
         if (has(d.tlc.rf) && !(Number(d.tlc.rf) > 0 && Number(d.tlc.rf) < 1)) add('warn', 'tlc', `Rf ${d.tlc.rf} should be between 0 and 1.`);
         if (has(d.mp.lo) && has(d.mp.hi) && Number(d.mp.lo) > Number(d.mp.hi)) add('warn', 'mp', 'Melting point range is reversed.');
+        // ---- spectra pictures (what the data says the compound should have)
+        const X = SIW.spectra;
+        if (X) {
+            const got = (c.spectra || []).map(x => x.type);
+            X.expected(c).filter(t => !got.includes(t)).forEach(t => add(t === 'hplc' || !c.known ? 'warn' : 'info', 'spectra', `No ${X.TYPES[t].label} ${t === 'hplc' ? 'trace' : 'spectrum'} attached${t === 'hplc' ? ' for the ee' : ''}.`));
+            if (c.chiral && got.includes('hplc') && !got.includes('hplcrac')) add('info', 'spectra', 'HPLC trace of the racemate not attached (usually shown next to the enantioenriched one).');
+        }
         return out;
     }
 
@@ -191,7 +198,7 @@
         return {
             procedure: has(c.procedure) ? 'ok' : 'no',
             data: mine.some(i => i.level === 'error' && dataFields.includes(i.field)) ? 'no' : mine.some(i => i.level === 'warn' && dataFields.includes(i.field)) ? 'warn' : 'ok',
-            spectra: (c.spectra || []).length ? 'ok' : 'no',
+            spectra: !(c.spectra || []).length ? 'no' : mine.some(i => i.field === 'spectra' && i.level !== 'info') ? 'warn' : 'ok',
             errors: mine.filter(i => i.level === 'error').length, warnings: mine.filter(i => i.level === 'warn').length
         };
     }

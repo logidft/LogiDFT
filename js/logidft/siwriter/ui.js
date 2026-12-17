@@ -6,15 +6,14 @@
     'use strict';
     const NS = root.LogiDFT, doc = root.document;
     if (!doc || !NS || !NS.SIW || !NS.SIW.model) return;
-    const SIW = NS.SIW, F = SIW.fmt, M = SIW.model, K = SIW.checks, C = SIW.chem;
+    const SIW = NS.SIW, F = SIW.fmt, M = SIW.model, K = SIW.checks, C = SIW.chem, X = SIW.spectra;
     const $ = (s, c) => (c || doc).querySelector(s);
     const $$ = (s, c) => Array.from((c || doc).querySelectorAll(s));
     const esc = s => String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const has = v => v !== undefined && v !== null && String(v).trim() !== '';
     const ic = d => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
 
-    const PAGE_H = 842, PAGE_TOP = 72, PAGE_BOTTOM = 72, BODY_H = PAGE_H - PAGE_TOP - PAGE_BOTTOM;
-    const S = { P: null, sel: { kind: 'meta' }, tab: 'edit', zoom: 1, built: false, issues: [], saveT: 0, prevT: 0, search: '', collapsed: new Set(), pageOf: {}, saveWarned: false };
+    const S = { P: null, sel: { kind: 'meta' }, tab: 'edit', zoom: 1, built: false, issues: [], saveT: 0, prevT: 0, search: '', collapsed: new Set(), pageOf: {}, saveWarned: false, aids: {}, aidN: 0, unmatched: [], styleEl: 'bl', items: [] };
 
     // ------------------------------------------------------------------ helpers
     function toast(msg, kind) {
@@ -77,7 +76,7 @@
     <div class="sw-ctb">
       <button type="button" class="sw-bt sm" data-sw="zoom-out" title="Zoom out" aria-label="Zoom out">−</button><span id="swZoom" class="sw-mini">100%</span><button type="button" class="sw-bt sm" data-sw="zoom-in" title="Zoom in" aria-label="Zoom in">+</button>
       <button type="button" class="sw-bt sm" data-sw="zoom-fit" title="Fit the page width">Fit</button>
-      <span class="r"><span id="swPageInfo"></span></span>
+      <span class="r"><span id="swPageInfo" class="sw-mini"></span><button type="button" class="sw-bt sm" data-sw="page-prev" title="Previous page" aria-label="Previous page">◀</button><button type="button" class="sw-bt sm" data-sw="page-next" title="Next page" aria-label="Next page">▶</button></span>
     </div>
     <div class="sw-pages" id="swPages" tabindex="-1"></div>
     <div class="sw-measure" aria-hidden="true"><div class="sw-flow" id="swMeasure"></div></div>
@@ -147,12 +146,14 @@
         if (focusKey) { const r = tree.querySelector(`[data-key="${CSS.escape(focusKey)}"]`); if (r) r.focus(); }
         const p = P(), st = $('#swStats');
         const errs = S.issues.filter(i => i.level === 'error').length, warns = S.issues.filter(i => i.level === 'warn').length;
-        st.innerHTML = `<b>${p.compounds.length}</b> compounds · <b>${p.references.length}</b> references · ${errs ? `<span class="sw-errc">${errs} error${errs === 1 ? '' : 's'}</span>` : '<span class="sw-ok">no errors</span>'}${warns ? ` · <span class="sw-warnc">${warns} warning${warns === 1 ? '' : 's'}</span>` : ''}`;
+        const nSp = p.compounds.reduce((n, c) => n + (c.spectra || []).length, 0);
+        st.innerHTML = `<b>${p.compounds.length}</b> compounds · <b>${nSp}</b> spectra · <b>${p.references.length}</b> references · ${errs ? `<span class="sw-errc">${errs} error${errs === 1 ? '' : 's'}</span>` : '<span class="sw-ok">no errors</span>'}${warns ? ` · <span class="sw-warnc">${warns} warning${warns === 1 ? '' : 's'}</span>` : ''}`;
     }
 
     function select(sel, opts) {
         S.sel = sel;
-        if (S.tab !== 'edit' && !(opts && opts.keepTab)) S.tab = 'edit';
+        // the Spectra and Style tabs stay open while you move through the outline
+        if (!['edit', 'spectra', 'style'].includes(S.tab) && !(opts && opts.keepTab)) S.tab = 'edit';
         renderOutline(); renderTabs(); renderInspector(); markPreviewSelection(opts && opts.scroll !== false);
     }
     function selFromKey(key, row) {
@@ -175,69 +176,113 @@
     }
 
     // ------------------------------------------------------------------ preview: document items
+    // kind: what the block is (Word paragraph type and style element); el: the Style tab element it uses
+    const EL_OF = { p: 'body', ttl: 'body', toc: 'body', space: 'body', h1: 'h1', h2: 'h2', cn: 'cn', bl: 'bl', blc: 'bl', cap: 'cap', img: 'cap', ref: 'ref', ph: 'body' };
+    const CLS_OF = { p: 'blk', ttl: 'blk ttl', toc: 'blk toc', space: 'sp', h1: 'blk h1', h2: 'blk h2', cn: 'blk cn', bl: 'blk bl tight', blc: 'blk bl cont', cap: 'blk cap', img: 'blk img', ref: 'blk ref', ph: 'blk' };
+    const aid = anchor => { if (!anchor) return ''; if (!S.aids[anchor]) S.aids[anchor] = 'swa' + (++S.aidN); return S.aids[anchor]; };
+    const style = () => P().style;
+    const geom = () => SIW.style.geom(style());
+
+    function viewLinks(c) {
+        const st = P().settings, sp = c.spectra || [];
+        if (!sp.length || st.linkMode === 'none') return '';
+        const cls = st.linkLook === 'text' ? 'sw-lk sw-vt' : 'sw-lk sw-vb';
+        const a = (s, label) => `<a class="${cls}" data-link="spectrum:${esc(s.id)}" href="#${aid('spectrum:' + s.id)}">${esc(label)}</a>`;
+        if (st.linkMode === 'one') return ' ' + a(sp[0], X.linkLabel(st, ''));
+        const seen = {};
+        return ' ' + sp.map(s => { seen[s.type] = (seen[s.type] || 0) + 1; return a(s, X.linkLabel(st, s.type) + (sp.filter(x => x.type === s.type).length > 1 ? ' ' + seen[s.type] : '')); }).join(' ');
+    }
     function compoundItems(p, c, refNum) {
         const k = 'c:' + c.id, g = 'g:' + c.id, out = [];
         const exists = id => !!M.compoundById(p, id);
         const mark = runs => runs.map(r => (r.link && r.link.kind === 'compound' && !exists(r.link.id) ? Object.assign({}, r, { cls: 'bad' }) : r));
-        out.push({ k, g, keepNext: true, anchor: 'compound:' + c.id, cls: 'blk cn', html: `${esc(c.name || 'Unnamed compound')} (${esc(c.id)})` });
-        if (has(c.procedure)) {
-            const runs = mark(F.richText(c.procedure, { refNumber: refNum, product: F.productRuns(c) }));
-            out.push({ k, g, cls: 'blk', html: F.toHTML(runs) });
-        } else out.push({ k, g, cls: 'blk', html: '<span class="ph">Procedure not written yet.</span>' });
+        out.push({ k, g, kind: 'cn', keepNext: true, anchor: 'compound:' + c.id, html: `${esc(c.name || 'Unnamed compound')} (${esc(c.id)})` });
+        const links = viewLinks(c);
+        if (has(c.procedure)) out.push({ k, g, kind: 'p', html: F.toHTML(mark(F.richText(c.procedure, { refNumber: refNum, product: F.productRuns(c) }))) + links });
+        else out.push({ k, g, kind: links ? 'p' : 'ph', html: '<span class="swph">Procedure not written yet.</span>' + links });
         const d = c.data, bullets = [
             F.tlcRuns(d.tlc), F.nmrRuns('h1', d.h1), F.nmrRuns('c13', d.c13), F.nmrRuns('f19', d.f19), F.nmrRuns('p31', d.p31),
             F.nmrRuns('b11', d.b11), F.nmrRuns('si29', d.si29), F.irRuns(d.ir), F.hrmsRuns(d.hrms, C), F.eaRuns(d.ea, C, c.formula),
             F.mpRuns(d.mp), F.rotationRuns(d.rot), has(d.other) ? F.richText(d.other, { refNumber: refNum }) : null
         ].filter(Boolean);
-        bullets.forEach(r => out.push({ k, g, cls: 'blk bl tight', html: F.toHTML(r) }));
+        bullets.forEach(r => out.push({ k, g, kind: 'bl', html: F.toHTML(r) }));
         if (c.known) {
-            const refs = (c.refs || []).map(id => ({ id, n: refNum(id) }));
-            const sup = refs.map(r => `<a class="sw-lk sw-lk-ref" data-link="ref:${esc(r.id)}" href="#"><sup>${r.n === null ? '?' : r.n}</sup></a>`).join('<sup>,</sup>');
-            out.push({ k, g, cls: 'blk bl cont', html: `The characterization data matched the reported values.${sup}` });
+            const sup = (c.refs || []).map(id => { const n = refNum(id); return `<a class="sw-lk sw-lk-ref" data-link="ref:${esc(id)}" href="#${aid('ref:' + id)}"><sup>${n === null ? '?' : n}</sup></a>`; }).join('<sup>,</sup>');
+            out.push({ k, g, kind: 'blc', html: `The characterization data matched the reported values.${sup}` });
         }
-        out[out.length - 1].cls += ' last';
+        out[out.length - 1].last = true;
+        return out;
+    }
+
+    function spectraItems(p, s) {
+        const st = p.settings, G = geom(), out = [];
+        const per = Number(st.perPage) === 1 ? 1 : 2;
+        const maxH = per === 1 ? G.bodyH - 90 : G.bodyH / 2 - 62;
+        let first = true;
+        M.orderedCompounds(p).forEach(c => (c.spectra || []).forEach(sp => {
+            const k = 'c:' + c.id, g = 'sp:' + sp.id;
+            const cap = has(sp.caption) ? F.toHTML(F.richText(sp.caption)) : X.caption(X.captionTemplate(st, sp.type), sp, c, F);
+            const back = st.backLink ? ` <a class="sw-lk ${st.linkLook === 'text' ? 'sw-vt' : 'sw-vb'}" data-link="compound:${esc(c.id)}" href="#${aid('compound:' + c.id)}">${esc(st.backLabel || 'View Procedure')}</a>` : '';
+            out.push({ k, g, kind: 'cap', keepNext: true, breakBefore: per === 1 && !first, anchor: 'spectrum:' + sp.id, html: cap + back });
+            const sc = Math.min(G.bodyW / (sp.w || 1), maxH / (sp.h || 1));
+            const w = Math.round((sp.w || 1) * sc), h = Math.round((sp.h || 1) * sc), u = SIW.store.url(sp.id);
+            out.push({ k, g, kind: 'img', sid: sp.id, w, h, html: u ? `<img src="${u}" alt="${esc(X.TYPES[sp.type] ? X.TYPES[sp.type].label : 'Spectrum')} of ${esc(c.id)}" style="width:${w}px;height:${h}px">` : `<div class="sw-noimg" style="width:${w}px;height:${h}px">picture missing</div>` });
+            first = false;
+        }));
+        if (!out.length) out.push({ k: 's:' + s.id, kind: 'ph', html: '<span class="swph">No spectra yet. Open the Spectra tab and drop the files (for example 1c_1H.png, 1c_13C.pdf).</span>' });
         return out;
     }
 
     function documentItems() {
-        const p = P(), items = [];
+        const p = P(), items = [], E = style().el;
         const refNum = id => M.refNumber(p, id);
         // title page
-        items.push({ k: 'meta', cls: 'blk ttl', html: '<div style="height:120px"></div><div style="font-size:16px">Supporting Information</div><div style="font-size:12px;margin:4px 0 18px">for</div>' });
-        items.push({ k: 'meta', cls: 'blk ttl', html: `<div style="font-size:17px;font-weight:700;line-height:1.35">${esc(p.meta.title || 'Title of the paper')}</div>` });
-        items.push({ k: 'meta', cls: 'blk ttl', html: `<div style="font-size:12.5px;margin-top:6px">${esc(p.meta.authors || 'Authors')}</div><div style="height:60px"></div><div>${esc(p.meta.affiliation || '')}</div><div>${p.meta.email ? 'Email: ' + esc(p.meta.email) : ''}</div>` });
+        const t = (html, size, bold) => items.push({ k: 'meta', kind: 'ttl', size, bold: !!bold, css: `font-size:${size}px;font-weight:${bold ? 700 : 400}`, html });
+        items.push({ k: 'meta', kind: 'space', h: 110, html: '' });
+        t('Supporting Information', E.body.size + 5); t('for', E.body.size + 1);
+        t(esc(p.meta.title || 'Title of the paper'), E.body.size + 6, true);
+        t(esc(p.meta.authors || 'Authors'), E.body.size + 1.5);
+        items.push({ k: 'meta', kind: 'space', h: 50, html: '' });
+        if (p.meta.affiliation) t(esc(p.meta.affiliation), E.body.size);
+        if (p.meta.email) t('Email: ' + esc(p.meta.email), E.body.size);
         // table of contents
-        items.push({ k: 'toc', breakBefore: true, cls: 'blk h1', html: 'Table of Contents' });
-        p.sections.forEach((s, i) => items.push({ k: 's:' + s.id, cls: 'blk toc', html: `<span>${i + 1}. ${esc(s.title)}</span><span class="dots"></span><span data-pg="${esc(s.id)}">S?</span>`, link: s.id }));
+        items.push({ k: 'toc', kind: 'h1', breakBefore: true, anchor: 'toc', html: 'Table of Contents' });
+        p.sections.forEach((s, i) => items.push({ k: 's:' + s.id, kind: 'toc', target: 'section:' + s.id, html: `<span>${i + 1}. ${esc(s.title)}</span><span class="dots"></span><span class="nopr" data-pg="${esc(s.id)}">S?</span>` }));
         // sections
         p.sections.forEach((s, si) => {
-            const n = si + 1;
-            items.push({ k: 's:' + s.id, breakBefore: si === 0, keepNext: true, anchor: 'section:' + s.id, cls: 'blk h1', html: `${n}. ${esc(s.title)}` });
+            const n = si + 1, sk = 's:' + s.id;
+            items.push({ k: sk, kind: 'h1', breakBefore: si === 0 || style().sectionBreak, keepNext: true, anchor: 'section:' + s.id, html: `${n}. ${esc(s.title)}` });
             if (s.kind === 'refs') {
-                if (!p.references.length) items.push({ k: 's:' + s.id, cls: 'blk', html: '<span class="ph">No references yet. Select this section to add them.</span>' });
-                p.references.forEach((r, i) => items.push({ k: 's:' + s.id, anchor: 'ref:' + r.id, cls: 'blk ref', html: `(${i + 1})&nbsp;&nbsp;${F.toHTML(F.richText(r.text))}${r.doi ? ` DOI: ${esc(r.doi)}` : ''}` }));
+                if (!p.references.length) items.push({ k: sk, kind: 'ph', html: '<span class="swph">No references yet. Select this section to add them.</span>' });
+                p.references.forEach((r, i) => items.push({ k: sk, kind: 'ref', anchor: 'ref:' + r.id, html: `(${i + 1})&nbsp;&nbsp;${F.toHTML(F.richText(r.text))}${r.doi ? ` DOI: ${esc(r.doi)}` : ''}` }));
                 return;
             }
-            if (s.kind === 'spectra') { items.push({ k: 's:' + s.id, cls: 'blk', html: '<span class="ph">The spectra pages are built here from the spectra attached to each compound (next stage: spectra manager).</span>' }); return; }
-            if (s.kind === 'dft') { items.push({ k: 's:' + s.id, cls: 'blk', html: '<span class="ph">This section is filled from the Analyse workspace (the DFT SI) when the document is exported.</span>' }); }
+            if (s.kind === 'spectra') { items.push(...spectraItems(p, s)); return; }
+            if (s.kind === 'dft') items.push({ k: sk, kind: 'ph', html: '<span class="swph">DFT section: write it in the Analyse workspace (SI Word / PDF there) and add it after this page.</span>' });
             let sub = 0;
             s.blocks.forEach(b => {
                 if (b.type === 'compound') { const c = M.compoundById(p, b.cid); if (c) items.push(...compoundItems(p, c, refNum)); return; }
                 const k = 'b:' + b.id;
-                if (b.type === 'h2') { sub++; items.push({ k, keepNext: true, anchor: 'block:' + b.id, cls: 'blk h2', html: `${n}.${sub} ${esc(b.text || '')}` }); return; }
-                if (b.type === 'gp') { items.push({ k, anchor: 'block:' + b.id, cls: 'blk', html: `<b>${esc(b.title || 'General Procedure')}:</b> ${F.toHTML(F.richText(b.text, { refNumber: refNum }))}` }); return; }
-                items.push({ k, cls: 'blk', html: has(b.text) ? F.toHTML(F.richText(b.text, { refNumber: refNum })) : '<span class="ph">Empty paragraph</span>' });
+                if (b.type === 'h2') { sub++; items.push({ k, kind: 'h2', keepNext: true, anchor: 'block:' + b.id, html: `${n}.${sub} ${esc(b.text || '')}` }); return; }
+                if (b.type === 'gp') { items.push({ k, kind: 'p', anchor: 'block:' + b.id, html: `<b>${esc(b.title || 'General Procedure')}:</b> ${F.toHTML(F.richText(b.text, { refNumber: refNum }))}` }); return; }
+                items.push(has(b.text) ? { k, kind: 'p', html: F.toHTML(F.richText(b.text, { refNumber: refNum })) } : { k, kind: 'ph', html: '<span class="swph">Empty paragraph</span>' });
             });
-            if (!s.blocks.length && !s.kind) items.push({ k: 's:' + s.id, cls: 'blk', html: '<span class="ph">Empty section.</span>' });
+            if (!s.blocks.length && !s.kind) items.push({ k: sk, kind: 'ph', html: '<span class="swph">Empty section.</span>' });
         });
+        // internal links point at the bookmark ids, so they also work in the printed PDF
+        items.forEach(it => { it.html = it.html.replace(/data-link="(compound|ref|spectrum):([^"]*)" href="#[^"]*"/g, (m, kd, id) => `data-link="${kd}:${id}" href="#${aid(kd + ':' + id)}"`); });
         return items;
     }
+    const blockAttrs = it => {
+        const cls = CLS_OF[it.kind] + (it.last ? ' last' : '');
+        return `class="${cls}"${it.css ? ` style="${it.css}"` : it.kind === 'space' ? ` style="height:${it.h}px"` : ''}`;
+    };
 
-    /** Lays the items out on A4 pages (whole blocks; a compound entry is kept on one page when it fits). */
+    /** Lays the items out on pages (whole blocks; a compound entry and a spectrum with its caption are kept together when they fit). */
     function paginate(items) {
-        const meas = $('#swMeasure');
-        meas.innerHTML = items.map(it => `<div class="${it.cls}">${it.html}</div>`).join('');
-        const hs = Array.from(meas.children).map(e => e.offsetHeight);
+        const meas = $('#swMeasure'), BODY_H = geom().bodyH;
+        meas.innerHTML = items.map(it => `<div ${blockAttrs(it)}>${it.html}</div>`).join('');
+        const hs = Array.from(meas.children).map(e => e.getBoundingClientRect().height);
         const groupH = {};
         items.forEach((it, i) => { if (it.g) groupH[it.g] = (groupH[it.g] || 0) + hs[i]; });
         const pages = [[]]; let used = 0;
@@ -254,57 +299,104 @@
         return pages;
     }
 
+    function applyStyleCSS() {
+        let tag = doc.getElementById('swStyleCss');
+        if (!tag) { tag = doc.createElement('style'); tag.id = 'swStyleCss'; doc.head.appendChild(tag); }
+        const css = SIW.style.css(style()).split('\n').map(r => r.replace(/^\.sw-/, '.swmain .sw-').replace(/,\.sw-/g, ',.swmain .sw-')).join('\n')
+            + '\n' + SIW.style.css(style()).split('\n').map(r => r.replace(/^\.sw-/, '#swPrint .sw-').replace(/,\.sw-/g, ',#swPrint .sw-')).join('\n');
+        if (tag.textContent !== css) tag.textContent = css;
+    }
+
     function renderPreview() {
         const host = $('#swPages'); if (!host || $('#siwMain').hidden) return;
+        applyStyleCSS();
         const scroll = host.scrollTop;
-        const pages = paginate(documentItems());
+        const items = documentItems(), pages = paginate(items);
         const pageOf = {};
         pages.forEach((pg, i) => pg.forEach(it => { if (it.anchor && !(it.anchor in pageOf)) pageOf[it.anchor] = i + 1; }));
-        S.pageOf = pageOf; S.pageCount = pages.length;
+        S.pageOf = pageOf; S.pageCount = pages.length; S.items = items;
+        const pre = esc(style().page.prefix), start = (Number(style().page.start) || 1) - 1;
+        S.pageLabel = n => pre + (n + start);
         host.innerHTML = pages.map((pg, i) => `<div class="sw-page" data-page="${i + 1}" style="zoom:${S.zoom}"><div class="sw-flow">${pg.map(it =>
-            `<div class="${it.cls}" data-k="${esc(it.k)}"${it.anchor ? ` data-anchor="${esc(it.anchor)}"` : ''}${it.link ? ` data-goto="section:${esc(it.link)}"` : ''}>${it.html}</div>`).join('')}</div><div class="pf">S${i + 1}</div></div>`).join('');
-        $$('[data-pg]', host).forEach(e => { const n = pageOf['section:' + e.dataset.pg]; e.textContent = n ? 'S' + n : ''; });
+            `<div ${blockAttrs(it)} data-k="${esc(it.k)}" data-el="${EL_OF[it.kind] || 'body'}"${it.anchor ? ` data-anchor="${esc(it.anchor)}" id="${aid(it.anchor)}"` : ''}${it.target ? ` data-goto="${esc(it.target)}"` : ''}>${it.html}</div>`).join('')}</div><div class="pf">${S.pageLabel(i + 1)}</div></div>`).join('');
+        $$('[data-pg]', host).forEach(e => { const n = pageOf['section:' + e.dataset.pg]; e.textContent = n ? S.pageLabel(n) : ''; });
         host.scrollTop = scroll;
-        $('#swPageInfo').textContent = `${pages.length} page${pages.length === 1 ? '' : 's'}`;
         $('#swZoom').textContent = Math.round(S.zoom * 100) + '%';
+        updatePageNav();
         renderHeader();
         markPreviewSelection(!!S.scrollNext); S.scrollNext = false;
+        markStyleElement();
+        if (S.tab === 'links' || (S.tab === 'spectra' && $('#swIns [data-pgof]'))) refreshPageRefs();
+    }
+    function currentPage() {
+        const host = $('#swPages'), pages = $$('.sw-page', host); if (!pages.length) return 0;
+        const top = host.getBoundingClientRect().top + 60;
+        const i = pages.findIndex(pg => pg.getBoundingClientRect().bottom > top);
+        return i < 0 ? pages.length : i + 1;
+    }
+    function updatePageNav() {
+        const el = $('#swPageInfo'); if (!el) return;
+        el.textContent = S.pageCount ? `Page ${S.pageLabel(currentPage())} / ${S.pageCount}` : '';
+    }
+    function goPage(n) {
+        const host = $('#swPages'), pg = host.querySelector(`.sw-page[data-page="${Math.max(1, Math.min(S.pageCount, n))}"]`);
+        if (pg) host.scrollBy({ top: pg.getBoundingClientRect().top - host.getBoundingClientRect().top - 16, behavior: 'instant' });
+        updatePageNav();
     }
     function markPreviewSelection(scroll) {
         const host = $('#swPages'); if (!host) return;
         const key = selKey();
         $$('.is-sel', host).forEach(e => e.classList.remove('is-sel'));
+        if (S.tab === 'style') return;
         const els = $$(`[data-k="${CSS.escape(key)}"]`, host).filter(e => !e.classList.contains('toc') || key === 'toc');
         els.forEach(e => e.classList.add('is-sel'));
         if (scroll && els.length) {
             const e = els[0], hr = host.getBoundingClientRect(), er = e.getBoundingClientRect();
-            if (er.top < hr.top + 10 || er.top > hr.bottom - 60) host.scrollTop += er.top - hr.top - 40;
+            if (er.top < hr.top + 10 || er.top > hr.bottom - 60) host.scrollBy({ top: er.top - hr.top - 40, behavior: 'instant' });
         }
+    }
+    function markStyleElement() {
+        const host = $('#swPages'); if (!host) return;
+        $$('.sw-stysel', host).forEach(e => e.classList.remove('sw-stysel'));
+        if (S.tab === 'style' && S.styleEl) $$(`[data-el="${S.styleEl}"]`, host).filter(e => !e.classList.contains('sp')).forEach(e => e.classList.add('sw-stysel'));
     }
     function jumpTo(anchor) {
         const host = $('#swPages');
         const e = host.querySelector(`[data-anchor="${CSS.escape(anchor)}"]`);
         if (!e) { toast('That link points to something that is not in the document.', 'error'); return; }
         const hr = host.getBoundingClientRect(), er = e.getBoundingClientRect();
-        host.scrollTop += er.top - hr.top - 30;
+        host.scrollBy({ top: er.top - hr.top - 30, behavior: 'instant' });
         e.classList.remove('flash'); void e.offsetWidth; e.classList.add('flash');
-        if (e.dataset.k && e.dataset.k !== 'toc') select(selFromKey(e.dataset.k), { scroll: false });
+        if (e.dataset.k && e.dataset.k !== 'toc' && S.tab !== 'style') select(selFromKey(e.dataset.k), { scroll: false, keepTab: true });
+        updatePageNav();
     }
 
     // ------------------------------------------------------------------ inspector
+    const TABS = [['edit', ''], ['spectra', 'Spectra'], ['links', 'Links'], ['style', 'Style'], ['export', 'Export'], ['checks', 'Checks']];
+    function editLabel() {
+        const k = S.sel.kind;
+        return k === 'compound' ? 'Compound' : k === 'meta' ? 'Title' : k === 'toc' ? 'Contents' : k === 'refs' ? 'References' : k === 'section' ? 'Section' : 'Text';
+    }
     function renderTabs() {
         const t = $('#swTabs'); if (!t) return;
         const errs = S.issues.filter(i => i.level === 'error').length, warns = S.issues.filter(i => i.level === 'warn').length;
-        const n = errs + warns;
-        t.innerHTML = [['edit', 'Edit'], ['checks', `Checks${n ? `<span class="cnt${errs ? ' err' : ''}">${n}</span>` : ''}`], ['project', 'Project']]
-            .map(([k, l]) => `<button type="button" role="tab" aria-selected="${S.tab === k}" class="${S.tab === k ? 'on' : ''}" data-tab="${k}">${l}</button>`).join('');
+        const n = errs + warns, broken = brokenLinks().length;
+        t.innerHTML = TABS.map(([k, l]) => {
+            let label = k === 'edit' ? editLabel() : l;
+            if (k === 'checks' && n) label += `<span class="cnt${errs ? ' err' : ''}">${n}</span>`;
+            if (k === 'links' && broken) label += `<span class="cnt err">${broken}</span>`;
+            return `<button type="button" role="tab" aria-selected="${S.tab === k}" class="${S.tab === k ? 'on' : ''}" data-tab="${k}">${label}</button>`;
+        }).join('');
     }
     function renderInspector() {
         renderTabs();
         const box = $('#swIns'); if (!box) return;
         const top = box.scrollTop;
         if (S.tab === 'checks') box.innerHTML = checksHTML();
-        else if (S.tab === 'project') box.innerHTML = projectHTML();
+        else if (S.tab === 'spectra') box.innerHTML = spectraHTML();
+        else if (S.tab === 'links') box.innerHTML = linksHTML();
+        else if (S.tab === 'style') box.innerHTML = styleHTML();
+        else if (S.tab === 'export') box.innerHTML = exportHTML();
         else box.innerHTML = editHTML();
         renderInlineIssues();
         if (S.keepScroll) box.scrollTop = top;
@@ -328,7 +420,7 @@
 
     function editHTML() {
         const p = P(), s = S.sel;
-        if (s.kind === 'meta') return `${!p.compounds.length ? `<div class="sw-start" style="margin:6px auto 16px"><h3>Start your Supporting Information</h3>Fill in the title page here, then add sections and compounds from the outline.<br>To see a finished entry first, load the example.<div class="sw-row"><button type="button" class="sw-bt pri" data-sw="example">Load the example</button><button type="button" class="sw-bt" data-sw="add-compound">+ First compound</button></div></div>` : ''}
+        if (s.kind === 'meta') return `${!p.compounds.length ? `<div class="sw-start" style="margin:6px auto 16px"><h3>Start your Supporting Information</h3>Fill in the title page here, then add sections and compounds from the outline.<br>Then drop the spectra files in the Spectra tab, check the Checks tab, and export from Export.<div class="sw-row"><button type="button" class="sw-bt pri" data-sw="add-compound">+ First compound</button><button type="button" class="sw-bt" data-sw="open">Open project…</button></div></div>` : ''}
           <div class="sw-ph" style="padding:0;border:0;height:24px">Title page</div>
           <div class="sw-fl" style="--c:1">${fld('Title of the paper', 'meta|title', p.meta.title)}${fld('Authors (mark the corresponding author with *)', 'meta|authors', p.meta.authors)}${fld('Affiliation', 'meta|affiliation', p.meta.affiliation)}${fld('Email of the corresponding author', 'meta|email', p.meta.email)}</div>
           <p class="sw-help">Pages are numbered S1, S2 … The Table of Contents is made from the sections.</p>`;
@@ -465,7 +557,8 @@
 
     function checksHTML() {
         const p = P(), list = S.issues;
-        if (!list.length) return '<div class="sw-empty">No problems found.<br>Every compound has the data it needs and the numbers agree.</div>';
+        const settings = grp('Limits', 'settings', `<div class="sw-fl" style="--c:2;margin:0">${fld('HRMS limit (ppm)', 'set|hrmsTolPpm', p.settings.hrmsTolPpm)}${fld('Elemental analysis limit (±%)', 'set|eaTol', p.settings.eaTol)}</div>`);
+        if (!list.length) return '<div class="sw-empty">No problems found.<br>Every compound has the data and spectra it needs and the numbers agree.</div>' + settings;
         const counts = lv => list.filter(i => i.level === lv).length;
         const pl = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
         let h = `<div class="sw-row" style="margin-bottom:8px"><span class="sw-errc">${pl(counts('error'), 'error')}</span>·<span class="sw-warnc">${pl(counts('warn'), 'warning')}</span>·<span class="sw-mini">${pl(counts('info'), 'note')}</span></div><div class="sw-check-list">`;
@@ -476,18 +569,132 @@
             const lv = mine.some(i => i.level === 'error') ? 'sw-errc' : mine.some(i => i.level === 'warn') ? 'sw-warnc' : 'sw-mini';
             h += `<div class="sw-cgrp"><div class="h" data-goc="${esc(c.id)}"><span class="cid" style="color:var(--sw-blue)">${esc(c.id)}</span><span class="${lv}" style="font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(c.name)}</span></div>${mine.map(i => issueRow(i)).join('')}</div>`;
         });
-        return h + '</div>';
+        return h + '</div>' + settings;
     }
 
-    function projectHTML() {
-        const p = P();
-        return `${grp('Checks', 'settings', `<div class="sw-fl" style="--c:2;margin:0">
-              <label>Journal rules${sel('set|journal', p.settings.journal, [['acs', 'ACS (J. Org. Chem., Org. Lett., ACS Catal.)'], ['rsc', 'RSC'], ['wiley', 'Wiley / Angew. Chem.']])}</label>
-              ${fld('HRMS limit (ppm)', 'set|hrmsTolPpm', p.settings.hrmsTolPpm)}${fld('Elemental analysis limit (±%)', 'set|eaTol', p.settings.eaTol)}</div>`)}
-          ${grp('Project file', 'file', `<p class="sw-help" style="margin:0 0 8px">The project is kept in this browser automatically. Save a copy as a .json file to move it to another computer or to keep versions.</p>
-            <div class="sw-row"><button type="button" class="sw-bt" data-sw="save">Save project (.json)</button><button type="button" class="sw-bt" data-sw="open">Open project…</button></div>`)}
-          ${grp('Start again', 'new', `<div class="sw-row"><button type="button" class="sw-bt" data-sw="example">Load the example</button><button type="button" class="sw-bt danger" data-sw="new">New empty SI</button></div>
-            <p class="sw-help">Both replace the current project (save it first if you need it).</p>`)}`;
+    // ------------------------------------------------------------------ Spectra tab
+    const typeOpts = () => X.ORDER.map(t => [t, X.TYPES[t].label]);
+    const pageRef = anchor => `<span data-pgof="${esc(anchor)}">${S.pageOf[anchor] ? S.pageLabel(S.pageOf[anchor]) : ''}</span>`;
+    function refreshPageRefs() { $$('#swIns [data-pgof]').forEach(e => { const n = S.pageOf[e.dataset.pgof]; e.textContent = n ? S.pageLabel(n) : '—'; }); }
+    function spectraHTML() {
+        const p = P(), c = selCompound(), st = p.settings;
+        let h = `<div class="sw-drop" id="swDrop">Drop NMR / HPLC files here (PNG, JPG or PDF): they are matched to compounds by file name
+            <span class="sw-mini">1c_1H.png · 1c_13C.pdf · 3k_19F.png · 5a_HPLC.pdf · 5a_rac_HPLC.pdf</span>
+            <span class="sw-row" style="justify-content:center;margin-top:6px"><button type="button" class="sw-bt sm" data-sw="sp-pick">Choose files…</button></span>
+            <span class="sw-mini">MestReNova / ChemDraw: copy the spectrum and press Ctrl+V (⌘V) with a compound selected.</span></div>`;
+        if (S.busy) h += `<div class="sw-iss info"><span class="ic2">…</span><span class="tx">${esc(S.busy)}</span></div>`;
+        if (S.unmatched.length) {
+            h += grp('Files to assign', 'unm', S.unmatched.map((u, i) => `<div class="sw-unm"><img src="${u.url}" alt=""><div class="tx"><b>${esc(u.name)}</b><span class="sw-mini">${esc(u.why)}</span>
+                <span class="sw-row" style="flex-wrap:nowrap;margin-top:4px"><select data-unm="${i}" data-f="cid" aria-label="Compound">${[['', 'Compound…'], ...p.compounds.map(x => [x.id, x.id])].map(([v, l]) => `<option value="${esc(v)}"${v === u.cid ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>
+                <select data-unm="${i}" data-f="type" aria-label="Spectrum type">${[['', 'Type…'], ...typeOpts()].map(([v, l]) => `<option value="${v}"${v === u.type ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>
+                <button type="button" class="sw-bt sm pri" data-sw="unm-add" data-i="${i}">Add</button><button type="button" class="sw-bt sm" data-sw="unm-del" data-i="${i}" aria-label="Discard">✕</button></span></div></div>`).join(''), `<span class="sw-warnc">${S.unmatched.length}</span>`);
+        }
+        if (c) {
+            const sp = c.spectra || [], miss = X.expected(c).filter(t => !sp.some(s => s.type === t));
+            const right = !sp.length ? '<span class="sw-mini">none yet</span>' : miss.length ? `<span class="sw-warnc">missing ${miss.map(t => X.TYPES[t].short).join(', ')}</span>` : `<span class="sw-ok">${sp.length} · linked both ways ✓</span>`;
+            h += grp(`Compound ${esc(c.id)}`, 'spectra', `<div class="sw-thumbs">${sp.map((s, i) => `<div class="sw-th">
+                  <img src="${SIW.store.url(s.id)}" alt="${esc(X.TYPES[s.type] ? X.TYPES[s.type].label : '')}" data-sw="sp-go" data-id="${esc(s.id)}" title="Show it in the page">
+                  <div class="sw-row" style="flex-wrap:nowrap"><select data-b="sp:${esc(s.id)}|type" aria-label="Spectrum type">${typeOpts().map(([v, l]) => `<option value="${v}"${v === s.type ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select><span class="sw-mini">${pageRef('spectrum:' + s.id)}</span></div>
+                  <input data-b="sp:${esc(s.id)}|caption" value="${esc(s.caption || '')}" placeholder="Caption: automatic" aria-label="Caption (leave empty for the automatic one)">
+                  <div class="sw-row" style="gap:3px"><button type="button" class="sw-bt sm" data-sw="sp-left" data-id="${esc(s.id)}" aria-label="Move earlier"${i ? '' : ' disabled'}>◀</button><button type="button" class="sw-bt sm" data-sw="sp-right" data-id="${esc(s.id)}" aria-label="Move later"${i < sp.length - 1 ? '' : ' disabled'}>▶</button>
+                    <button type="button" class="sw-bt sm" data-sw="sp-rot" data-id="${esc(s.id)}" title="Turn 90°">⟳</button><button type="button" class="sw-bt sm" data-sw="sp-trim" data-id="${esc(s.id)}" title="Cut away white margins">Trim</button>
+                    <button type="button" class="sw-bt sm danger" data-sw="sp-del" data-id="${esc(s.id)}" aria-label="Remove spectrum" style="margin-left:auto">✕</button></div>
+                  ${s.w < 1000 ? `<span class="sw-warnc sw-mini">Low resolution (${s.w} px wide): it may look blurred in print.</span>` : ''}</div>`).join('')}</div>
+                <div class="sw-row" style="margin-top:8px"><span class="sw-mini">Add as</span><select id="swAddType" aria-label="Type of the next spectrum">${typeOpts().map(([v, l]) => `<option value="${v}"${v === (miss[0] || 'other') ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>
+                  <button type="button" class="sw-bt sm" data-sw="sp-pick-c">Add file…</button><span class="sw-mini">or paste (Ctrl+V)</span></div>`, right);
+        } else {
+            const withSp = p.compounds.filter(x => (x.spectra || []).length);
+            h += `<div class="sw-help" style="margin:6px 0 10px">Select a compound in the outline to see, add or edit its spectra.</div>`;
+            if (p.compounds.length) h += grp('All compounds', 'all', `<div class="sw-chips">${M.orderedCompounds(p).map(x => { const n = (x.spectra || []).length, miss = X.expected(x).some(t => !(x.spectra || []).some(s => s.type === t)); return `<button type="button" class="sw-chip${miss ? ' warn' : ''}" data-goc="${esc(x.id)}"><b>${esc(x.id)}</b> ${n}</button>`; }).join('')}</div>`, `${withSp.length}/${p.compounds.length} with spectra`);
+        }
+        h += grp('Captions', 'cap', `<div class="sw-fl" style="--c:1;margin:0">${fld('NMR spectra', 'set|captionNMR', st.captionNMR)}${fld('HPLC, IR and others', 'set|captionOther', st.captionOther)}</div>
+            <p class="sw-help">Fields: {type} {freq} {solvent} {id} {name}. Empty fields drop out, e.g. "(CDCl₃)" when the MHz is not given.</p>`);
+        h += grp('Spectra pages', 'pages', `<div class="sw-fl" style="--c:2;margin:0"><label>Per page${sel('set|perPage', st.perPage, [[2, '2 spectra'], [1, '1 spectrum']], 'data-rr="1"')}</label>
+            <label>Back link on each spectrum${sel('set|backLink', st.backLink ? '1' : '', [['1', 'Yes'], ['', 'No']], 'data-rr="1"')}</label></div>`);
+        return h;
+    }
+
+    // ------------------------------------------------------------------ Links tab
+    /** Every link in the document, read from the blocks the preview shows: { from, kind, target, ok, label }. */
+    function linkInventory() {
+        const out = [], items = S.items || [];
+        items.forEach(it => {
+            const re = /data-link="(compound|ref|spectrum):([^"]*)"[^>]*>([\s\S]*?)<\/a>/g; let m;
+            while ((m = re.exec(it.html))) {
+                const anchor = m[1] + ':' + m[2];
+                out.push({ k: it.k, kind: it.kind === 'cap' ? 'back' : m[1], id: m[2], anchor, ok: !!S.pageOf[anchor], label: m[3].replace(/<[^>]+>/g, '') });
+            }
+        });
+        return out;
+    }
+    const brokenLinks = () => linkInventory().filter(l => !l.ok);
+    function linksHTML() {
+        const p = P(), st = p.settings, L = linkInventory(), bad = L.filter(l => !l.ok);
+        const fromLabel = k => { if (k.startsWith('c:')) return k.slice(2); if (k.startsWith('b:')) { const f = findBlock(k.slice(2)); return f ? (f.b.type === 'gp' ? f.b.title || 'General procedure' : 'Paragraph in ' + M.sectionNumber(p, f.s.id) + '. ' + f.s.title) : 'text'; } return 'text'; };
+        const what = l => l.kind === 'spectrum' ? 'spectrum' : l.kind === 'back' ? 'procedure' : l.kind === 'ref' ? 'reference' : 'compound';
+        let h = `<div class="sw-row" style="margin-bottom:8px"><b>${L.length}</b><span class="sw-mini">links in the document</span>·${bad.length ? `<span class="sw-errc">${bad.length} broken</span>` : '<span class="sw-ok">all working ✓</span>'}</div>`;
+        h += grp('Spectra links', 'look', `<div class="sw-fl" style="--c:3;margin:0">
+              <label>In each entry${sel('set|linkMode', st.linkMode, [['type', 'One per spectrum (¹H, ¹³C …)'], ['one', 'One "View Spectra"'], ['none', 'None']], 'data-rr="1"')}</label>
+              <label>Look${sel('set|linkLook', st.linkLook, [['button', 'Navy button'], ['text', 'Blue text']], 'data-rr="1"')}</label>
+              ${fld('Label', 'set|linkLabel', st.linkLabel)}
+              <label>Back link on spectra${sel('set|backLink', st.backLink ? '1' : '', [['1', 'Yes'], ['', 'No']], 'data-rr="1"')}</label>
+              ${fld('Back link label', 'set|backLabel', st.backLabel, '', 'span2')}</div>
+            <p class="sw-help">The same links work in the Word file and in the PDF.</p>`);
+        if (bad.length) h += grp('Broken', 'bad', bad.map(l => `<div class="sw-iss error" data-lk="${esc(l.k)}"><span class="ic2">✕</span><span class="tx"><b>${esc(fromLabel(l.k))}</b> → ${what(l)} <b>${esc(l.id)}</b> does not exist.</span></div>`).join(''), `<span class="sw-errc">${bad.length}</span>`);
+        const rows = [];
+        M.orderedCompounds(p).forEach(c => {
+            const mine = L.filter(l => l.k === 'c:' + c.id && l.ok);
+            if (!mine.length) return;
+            rows.push(`<div class="sw-lrow"><span class="cid">${esc(c.id)}</span><span class="lks">${mine.map(l => `<a href="#" class="sw-chip" data-jump="${esc(l.anchor)}" title="Go to ${what(l)}">${esc(l.kind === 'back' ? l.label : l.kind === 'ref' ? 'ref ' + l.label : l.label)} → ${S.pageLabel(S.pageOf[l.anchor])}</a>`).join('')}</span></div>`);
+        });
+        const textLinks = L.filter(l => l.ok && !l.k.startsWith('c:'));
+        if (textLinks.length) rows.push(`<div class="sw-lrow"><span class="cid">text</span><span class="lks">${textLinks.map(l => `<a href="#" class="sw-chip" data-jump="${esc(l.anchor)}">${esc(l.label)} → ${S.pageLabel(S.pageOf[l.anchor])}</a>`).join('')}</span></div>`);
+        h += grp('Working links', 'ok', rows.join('') || '<span class="sw-mini">No links yet: link compounds with {{compound:1c}}, cite with {{ref:…}}, and add spectra.</span>');
+        return h;
+    }
+
+    // ------------------------------------------------------------------ Style tab
+    function styleHTML() {
+        const s = style(), E = s.el, cur = S.styleEl;
+        const label = (SIW.style.ELEMENTS.find(e => e[0] === cur) || [])[1] || '';
+        const count = (S.items || []).filter(it => EL_OF[it.kind] === cur && it.kind !== 'space').length;
+        let h = cur ? `<div class="sw-stybar"><b>${esc(label)}</b><span class="sw-mini">· ${count} in the document, outlined in the page</span></div>` : '';
+        h += `<div class="sw-row" style="margin-bottom:8px;flex-wrap:nowrap"><select data-sw-preset aria-label="Style preset" style="flex:1">${Object.entries(SIW.style.PRESETS).map(([k, v]) => `<option value="${k}"${s.preset === k ? ' selected' : ''}>${esc(v.label)}</option>`).join('')}${s.preset ? '' : '<option value="" selected>Custom</option>'}</select>
+            <button type="button" class="sw-bt sm" data-sw="sty-save" title="Save this style as a file">Save…</button><button type="button" class="sw-bt sm" data-sw="sty-load" title="Load a saved style">Load…</button></div>`;
+        h += grp('Page', 'page', `<div class="sw-fl" style="--c:4;margin:0">
+              <label>Size${sel('sty|page.size', s.page.size, ['A4', 'Letter'])}</label>
+              ${fld('Top / bottom (cm)', 'sty|page.mt', s.page.mt, 'type="number" step="0.1" min="0.5" max="5"')}${fld('Left / right (cm)', 'sty|page.ml', s.page.ml, 'type="number" step="0.1" min="0.5" max="5"')}
+              ${fld('Numbers', 'sty|page.prefix', s.page.prefix, 'placeholder="S" title="Text before the page number"')}${fld('Start at', 'sty|page.start', s.page.start, 'type="number" min="1"')}</div>
+            <div class="sw-chk" style="margin-top:6px">${chk('New page for every section', 'sty|sectionBreak', s.sectionBreak)}</div>`);
+        h += grp('Fonts by element', 'fonts', `<table class="sw-pk sw-fonts"><colgroup><col style="width:30%"><col><col style="width:44px"><col style="width:22px"><col style="width:22px"><col style="width:32px"></colgroup>
+              <tr><th>Element</th><th>Font</th><th>pt</th><th>B</th><th>I</th><th></th></tr>
+              ${SIW.style.ELEMENTS.map(([k, l]) => `<tr data-elrow="${k}"${k === cur ? ' class="on"' : ''}><td><button type="button" class="sw-elbt" data-sw="sty-el" data-el="${k}">${esc(l)}</button></td>
+                <td>${sel(`sty|el.${k}.font`, E[k].font, SIW.style.FONTS.includes(E[k].font) ? SIW.style.FONTS : [E[k].font, ...SIW.style.FONTS], `aria-label="${esc(l)} font"`)}</td>
+                <td>${inp(`sty|el.${k}.size`, E[k].size, `type="number" step="0.5" min="6" max="30" aria-label="${esc(l)} size"`)}</td>
+                <td><input type="checkbox" data-b="sty|el.${k}.b"${E[k].b ? ' checked' : ''} aria-label="${esc(l)} bold"></td>
+                <td><input type="checkbox" data-b="sty|el.${k}.i"${E[k].i ? ' checked' : ''} aria-label="${esc(l)} italic"></td>
+                <td><input type="color" data-b="sty|el.${k}.color" value="${esc(E[k].color)}" aria-label="${esc(l)} colour"></td></tr>`).join('')}</table>
+            <p class="sw-help">Click any text in the page to pick its element.</p>`);
+        h += grp('Spacing &amp; paragraphs', 'spacing', `<div class="sw-fl" style="--c:3;margin:0">
+              ${fld('Line spacing', 'sty|line', s.line, 'type="number" step="0.05" min="1" max="3"')}${fld('After paragraph (pt)', 'sty|after', s.after, 'type="number" step="1" min="0" max="30"')}
+              <label>Align${sel('sty|align', s.align, [['justify', 'Justify'], ['left', 'Left']])}</label></div>`);
+        return h;
+    }
+
+    // ------------------------------------------------------------------ Export tab
+    function exportHTML() {
+        const p = P(), e = S.issues.filter(i => i.level === 'error').length, w = S.issues.filter(i => i.level === 'warn').length, bad = brokenLinks().length;
+        const nSp = p.compounds.reduce((n, c) => n + (c.spectra || []).length, 0);
+        const ready = !e && !bad;
+        return `<div class="sw-iss ${ready ? (w ? 'warn' : 'info') : 'error'}" style="margin-bottom:10px"><span class="ic2">${ready ? (w ? '!' : '✓') : '✕'}</span><span class="tx">${ready ? (w ? `Ready, with ${w} warning${w === 1 ? '' : 's'} to look at.` : 'Ready: no errors, no warnings.') : `${e} error${e === 1 ? '' : 's'}${bad ? ` and ${bad} broken link${bad === 1 ? '' : 's'}` : ''} to fix first.`} ${S.pageCount} pages · ${p.compounds.length} compounds · ${nSp} spectra</span>${ready && !w ? '' : '<button type="button" class="sw-bt sm" data-tab="checks">Open Checks</button>'}</div>
+          ${grp('Document', 'doc', `<div class="sw-exp">
+              <button type="button" class="sw-bt pri" data-sw="exp-docx">${ic('M6 2h9l5 5v15H6zM15 2v5h5M8.5 12l1.5 6 2-4.5 2 4.5 1.5-6')} Word (.docx)</button>
+              <span class="sw-mini">Bookmarks, links and S page numbers work in Word. When Word asks to update fields, say Yes: that fills in the contents page numbers.</span>
+              <button type="button" class="sw-bt" data-sw="exp-pdf">${ic('M6 2h9l5 5v15H6zM15 2v5h5M8 17v-5h2a1.5 1.5 0 010 3H8')} PDF</button>
+              <span class="sw-mini">Opens the print window: choose "Save as PDF". Links work in the PDF (Chrome, Edge).</span></div>`)}
+          ${grp('Data', 'data', `<div class="sw-row"><button type="button" class="sw-bt" data-sw="save">Save project (.json)</button><button type="button" class="sw-bt" data-sw="open">Open project…</button><button type="button" class="sw-bt" data-sw="exp-csv">Spectra list (.csv)</button></div>
+            <p class="sw-help">The project file holds the text, data, style and the spectra pictures, so it opens complete on another computer.</p>`)}
+          ${grp('Start again', 'new', `<button type="button" class="sw-bt danger" data-sw="new">New empty SI</button><p class="sw-help">Replaces the current project: save it first if you need it.</p>`)}`;
     }
 
     // ------------------------------------------------------------------ editing
@@ -496,7 +703,23 @@
         const p = P(), val = t.type === 'checkbox' ? t.checked : t.value;
         const [scope, path] = b.split('|');
         if (scope === 'meta') p.meta[path] = val;
-        else if (scope === 'set') p.settings[path] = val;
+        else if (scope === 'set') p.settings[path] = path === 'backLink' ? !!val : path === 'perPage' ? Number(val) : val;
+        else if (scope === 'sty') {
+            const st = p.style, num = /size$|^page\.(mt|ml|start)$|^line$|^after$/.test(path);
+            let v = val;
+            if (num) { v = Number(val); if (!Number.isFinite(v) || val === '') return false; }
+            setPath(st, path, v);
+            if (path === 'page.mt') st.page.mb = v;
+            if (path === 'page.ml') st.page.mr = v;
+            st.preset = '';
+            const pr = $('#swIns [data-sw-preset]'); if (pr && pr.value) { if (!pr.querySelector('option[value=""]')) pr.insertAdjacentHTML('beforeend', '<option value="">Custom</option>'); pr.value = ''; }
+        }
+        else if (scope.startsWith('sp:')) {
+            const id = scope.slice(3), c = p.compounds.find(x => (x.spectra || []).some(y => y.id === id));
+            if (!c) return false;
+            const sp = c.spectra.find(y => y.id === id); sp[path] = val;
+            return path === 'type' ? 'structural' : true;
+        }
         else if (scope === 'sec') { const s = p.sections.find(x => x.id === S.sel.sid); if (s) s[path] = val; }
         else if (scope === 'blk') { const f = findBlock(S.sel.bid); if (f) f.b[path] = val; }
         else if (scope.startsWith('ref:')) { const r = p.references.find(x => x.id === scope.slice(4)); if (r) r[path] = val; }
@@ -608,11 +831,167 @@
         'zoom-in': () => { S.zoom = Math.min(2, +(S.zoom + 0.1).toFixed(2)); renderPreview(); },
         'zoom-out': () => { S.zoom = Math.max(0.4, +(S.zoom - 0.1).toFixed(2)); renderPreview(); },
         'zoom-fit': () => { const w = $('#swPages').clientWidth - 40; S.zoom = Math.max(0.4, Math.min(2, +(w / 595).toFixed(2))); renderPreview(); },
-        'save': () => { const p = P(); download(M.toJSON(p), (p.meta.title ? p.meta.title.replace(/[^\w-]+/g, '_').slice(0, 40) : 'SI') + '_SIWriter.json'); toast('Project saved as a .json file.', 'ok'); },
+        'save': () => saveProject(),
         'open': () => $('#swOpen').click(),
-        'example': () => { if (P().compounds.length && !root.confirm('Replace the current project with the example?')) return; S.P = M.example(); S.sel = { kind: 'compound', cid: '1c' }; S.tab = 'edit'; S.scrollNext = true; changed(true); },
-        'new': () => { if (P().compounds.length && !root.confirm('Start a new, empty SI? The current project will be replaced.')) return; S.P = M.newProject(); S.sel = { kind: 'meta' }; S.tab = 'edit'; changed(true); }
+        'new': () => {
+            if ((P().compounds.length || P().meta.title) && !root.confirm('Start a new, empty SI? The current project will be replaced.')) return;
+            allSpectra().forEach(sp => SIW.store.del(sp.id).catch(() => {}));
+            S.P = M.newProject(); S.sel = { kind: 'meta' }; S.tab = 'edit'; S.unmatched = []; changed(true);
+        },
+        // spectra
+        'sp-pick': () => pickFiles(null),
+        'sp-pick-c': () => { const c = selCompound(); if (c) pickFiles(c.id, ($('#swAddType') || {}).value); },
+        'sp-go': t => jumpTo('spectrum:' + t.dataset.id),
+        'sp-left': t => moveSpectrum(t.dataset.id, -1), 'sp-right': t => moveSpectrum(t.dataset.id, 1),
+        'sp-del': t => {
+            const f = findSpectrum(t.dataset.id); if (!f || !root.confirm('Remove this spectrum?')) return;
+            f.c.spectra.splice(f.c.spectra.indexOf(f.sp), 1); SIW.store.del(f.sp.id).catch(() => {}); S.keepScroll = true; changed(true);
+        },
+        'sp-rot': t => editPicture(t.dataset.id, SIW.store.rotate),
+        'sp-trim': t => editPicture(t.dataset.id, SIW.store.trim, 'There is no white margin to cut away.'),
+        'unm-add': t => assignUnmatched(Number(t.dataset.i)),
+        'unm-del': t => { const u = S.unmatched.splice(Number(t.dataset.i), 1)[0]; if (u) URL.revokeObjectURL(u.url); S.keepScroll = true; renderInspector(); },
+        // style
+        'sty-el': t => { S.styleEl = t.dataset.el; S.keepScroll = true; renderInspector(); markStyleElement(); const e = $(`#swPages [data-el="${S.styleEl}"]`); if (e) { const host = $('#swPages'); host.scrollBy({ top: e.getBoundingClientRect().top - host.getBoundingClientRect().top - 60, behavior: 'instant' }); } },
+        'sty-save': () => { download(JSON.stringify({ app: 'LogiDFT-SIWriter-style', style: style() }, null, 1), 'SI_style.json'); toast('Style saved as SI_style.json.', 'ok'); },
+        'sty-load': () => { S.openKind = 'style'; $('#swOpen').click(); },
+        // export
+        'exp-docx': () => exportDocx(),
+        'exp-pdf': () => printPDF(),
+        'exp-csv': () => {
+            const rows = [['compound', 'name', 'type', 'file', 'page', 'caption']];
+            M.orderedCompounds(P()).forEach(c => (c.spectra || []).forEach(sp => rows.push([c.id, c.name, (X.TYPES[sp.type] || X.TYPES.other).label, sp.file || '', S.pageOf['spectrum:' + sp.id] ? S.pageLabel(S.pageOf['spectrum:' + sp.id]) : '', sp.caption || 'automatic'])));
+            download(rows.map(r => r.map(v => /[",\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : v).join(',')).join('\n'), 'SI_spectra.csv', 'text/csv');
+        },
+        'page-prev': () => goPage(currentPage() - 1), 'page-next': () => goPage(currentPage() + 1)
     };
+    // ------------------------------------------------------------------ spectra files
+    const allSpectra = () => P().compounds.flatMap(c => c.spectra || []);
+    const findSpectrum = id => { for (const c of P().compounds) { const sp = (c.spectra || []).find(x => x.id === id); if (sp) return { c, sp }; } return null; };
+    function moveSpectrum(id, dir) {
+        const f = findSpectrum(id); if (!f) return;
+        const a = f.c.spectra, i = a.indexOf(f.sp), j = i + dir;
+        if (j < 0 || j >= a.length) return;
+        [a[i], a[j]] = [a[j], a[i]]; S.keepScroll = true; changed(true);
+    }
+    function insertSpectrum(c, sp) {
+        c.spectra = c.spectra || [];
+        const rank = t => X.ORDER.indexOf(t);
+        const i = c.spectra.findIndex(x => rank(x.type) > rank(sp.type));
+        if (i < 0) c.spectra.push(sp); else c.spectra.splice(i, 0, sp);
+    }
+    async function editPicture(id, fn, noChange) {
+        const f = findSpectrum(id); if (!f) return;
+        try {
+            const blob = await SIW.store.get(id); if (!blob) throw new Error('The picture is missing from this browser.');
+            const r = await fn(blob);
+            if (!r) { toast(noChange || 'Nothing to change.'); return; }
+            await SIW.store.put(id, r.blob); f.sp.w = r.w; f.sp.h = r.h; S.keepScroll = true; changed(true);
+        } catch (e) { toast(e.message || String(e), 'error'); }
+    }
+    function pickFiles(cid, type) {
+        let inp = $('#swFiles');
+        if (!inp) { inp = doc.createElement('input'); inp.type = 'file'; inp.id = 'swFiles'; inp.multiple = true; inp.accept = 'image/png,image/jpeg,image/gif,image/webp,application/pdf,.pdf'; inp.hidden = true; $('#siwMain').appendChild(inp); }
+        inp.onchange = () => { const fs = Array.from(inp.files || []); inp.value = ''; if (fs.length) addFiles(fs, cid, type); };
+        inp.click();
+    }
+    /** Adds picture / PDF files: to compound cid as type when given, else matched by file name; the rest wait in "Files to assign". */
+    async function addFiles(files, cid, type) {
+        const p = P(), ids = p.compounds.map(c => c.id);
+        let added = 0, waiting = 0, low = 0;
+        for (const file of files) {
+            const isPdf = /pdf$/i.test(file.type) || /\.pdf$/i.test(file.name || '');
+            if (!isPdf && !/^image\//.test(file.type)) { toast(`${file.name}: not a picture or PDF.`, 'error'); continue; }
+            S.busy = `Reading ${file.name || 'pasted picture'}…`; if (S.tab === 'spectra') renderInspector();
+            let pics;
+            try {
+                if (isPdf) pics = await SIW.store.pdfPages(file);
+                else { const r = await SIW.store.imageSize(file); URL.revokeObjectURL(r.url); pics = [{ blob: file, w: r.w, h: r.h }]; }
+            } catch (e) { toast(`${file.name}: ${e.message || e}`, 'error'); continue; }
+            const guess = X.match(file.name || '', ids);
+            const theCid = cid || guess.id, c = theCid && M.compoundById(p, theCid);
+            for (let n = 0; n < pics.length; n++) {
+                const pic = pics[n], name = (file.name || 'pasted picture') + (pics.length > 1 ? ` (page ${n + 1})` : '');
+                let ty = type || guess.type;
+                if (!ty && c) { const miss = X.expected(c).filter(t => !(c.spectra || []).some(s => s.type === t)); ty = miss[0] || ''; }
+                if (c && ty) {
+                    const sp = { id: M.uid('sp'), type: ty, file: name, w: pic.w, h: pic.h, caption: '' };
+                    try { await SIW.store.put(sp.id, pic.blob); } catch (e) { toast('Could not store the picture: ' + (e.message || e), 'error'); continue; }
+                    insertSpectrum(c, sp); added++; if (pic.w < 1000) low++;
+                } else {
+                    S.unmatched.push({ name, blob: pic.blob, w: pic.w, h: pic.h, url: URL.createObjectURL(pic.blob), cid: c ? c.id : (selCompound() || {}).id || '', type: ty || '', why: !c ? 'no compound number found in the name' : 'type not recognised' });
+                    waiting++;
+                }
+            }
+        }
+        S.busy = '';
+        if (added || waiting) { if (S.tab !== 'spectra') S.tab = 'spectra'; S.keepScroll = true; changed(true); }
+        else renderInspector();
+        if (added || waiting) toast(`${added ? `Added ${added} spectr${added === 1 ? 'um' : 'a'}.` : ''}${waiting ? ` ${waiting} file${waiting === 1 ? '' : 's'} to assign by hand.` : ''}${low ? ` ${low} low-resolution: may look blurred in print.` : ''}`.trim(), waiting || low ? '' : 'ok');
+    }
+    async function assignUnmatched(i) {
+        const u = S.unmatched[i], c = u && M.compoundById(P(), u.cid);
+        if (!c || !u.type) { toast('Choose the compound and the spectrum type first.', 'error'); return; }
+        const sp = { id: M.uid('sp'), type: u.type, file: u.name, w: u.w, h: u.h, caption: '' };
+        try { await SIW.store.put(sp.id, u.blob); } catch (e) { toast('Could not store the picture: ' + (e.message || e), 'error'); return; }
+        insertSpectrum(c, sp); S.unmatched.splice(i, 1); URL.revokeObjectURL(u.url); S.keepScroll = true; changed(true);
+    }
+
+    // ------------------------------------------------------------------ project files
+    async function saveProject() {
+        const p = P(), images = {};
+        for (const sp of allSpectra()) { try { const b = await SIW.store.get(sp.id); if (b) images[sp.id] = await SIW.store.blobToDataURL(b); } catch (e) { /* missing picture: saved without it */ } }
+        download(JSON.stringify(Object.assign({}, p, { images }), null, 1), (p.meta.title ? p.meta.title.replace(/[^\w-]+/g, '_').slice(0, 40) : 'SI') + '_SIWriter.json');
+        toast('Project saved as a .json file' + (Object.keys(images).length ? ` with ${Object.keys(images).length} spectra.` : '.'), 'ok');
+    }
+    async function openProject(text, name) {
+        const raw = JSON.parse(text);
+        if (raw && raw.app === 'LogiDFT-SIWriter-style') { P().style = SIW.style.upgrade(raw.style); S.keepScroll = true; changed(true); toast('Style loaded.', 'ok'); return; }
+        const np = M.fromJSON(text), images = raw.images || {};
+        delete np.images;
+        for (const [id, url] of Object.entries(images)) { try { await SIW.store.put(id, await SIW.store.dataURLToBlob(url)); } catch (e) { /* skip */ } }
+        S.P = np; S.sel = { kind: 'meta' }; S.tab = 'edit'; S.unmatched = [];
+        await SIW.store.warm(allSpectra().map(s => s.id));
+        changed(true); toast(`Opened ${name}.`, 'ok');
+    }
+
+    // ------------------------------------------------------------------ export
+    async function exportDocx() {
+        toast('Making the Word file…');
+        try {
+            const D = await SIW.store.lib('docx');
+            const items = documentItems();
+            const images = async id => { const b = await SIW.store.get(id); return b ? new Uint8Array(await b.arrayBuffer()) : null; };
+            const docx = await SIW.exporter.buildDocx(items, style(), D, images, aid, P().meta);
+            const blob = await D.Packer.toBlob(docx);
+            const url = URL.createObjectURL(blob), a = doc.createElement('a');
+            a.href = url; a.download = (P().meta.title ? P().meta.title.replace(/[^\w-]+/g, '_').slice(0, 40) : 'Supporting_Information') + '.docx';
+            doc.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
+            toast('Word file saved.', 'ok');
+        } catch (e) { toast('Word export failed: ' + (e.message || e), 'error'); }
+    }
+    /** Puts the pages, without the app around them, into #swPrint for the browser's print / Save as PDF. */
+    function preparePrint() {
+        renderPreview();
+        let box = $('#swPrint');
+        if (!box) { box = doc.createElement('div'); box.id = 'swPrint'; doc.body.appendChild(box); }
+        box.innerHTML = $('#swPages').innerHTML;
+        ['is-sel', 'sw-stysel', 'flash'].forEach(c => $$('.' + c, box).forEach(e => e.classList.toggle(c, false)));
+        $$('.sw-page', box).forEach(pg => { pg.style.zoom = ''; });
+        const G = geom();
+        let pc = doc.getElementById('swPrintPage');
+        if (!pc) { pc = doc.createElement('style'); pc.id = 'swPrintPage'; doc.head.appendChild(pc); }
+        pc.textContent = `@page{size:${G.W}pt ${G.H}pt;margin:0}`;
+        doc.documentElement.classList.add('sw-printing');
+        return box;
+    }
+    function endPrint() { doc.documentElement.classList.toggle('sw-printing', false); const b = $('#swPrint'); if (b) b.innerHTML = ''; const pc = doc.getElementById('swPrintPage'); if (pc) pc.textContent = ''; }
+    function printPDF() {
+        preparePrint();
+        root.addEventListener('afterprint', endPrint, { once: true });
+        setTimeout(() => root.print(), 50);
+    }
+
     function moveSection(dir) {
         const a = P().sections, i = a.findIndex(x => x.id === S.sel.sid), j = i + dir;
         if (i < 0 || j < 0 || j >= a.length) return;
@@ -639,22 +1018,51 @@
             const a = e.target.closest('[data-sw]');
             if (a && ACT[a.dataset.sw]) { e.preventDefault(); ACT[a.dataset.sw](a); return; }
             const tab = e.target.closest('[data-tab]');
-            if (tab) { S.tab = tab.dataset.tab; renderInspector(); return; }
+            if (tab) { S.tab = tab.dataset.tab; renderInspector(); markPreviewSelection(false); markStyleElement(); return; }
+            const jmp = e.target.closest('[data-jump]');
+            if (jmp) { e.preventDefault(); jumpTo(jmp.dataset.jump); return; }
+            const lkrow = e.target.closest('[data-lk]');
+            if (lkrow) { select(selFromKey(lkrow.dataset.lk), { keepTab: true }); return; }
             const row = e.target.closest('.sw-tr');
             if (row) {
                 if (row.dataset.sid && row.classList.contains('sec') && e.target.closest('.car')) { toggleSection(row.dataset.sid); return; }
                 select(selFromKey(row.dataset.key, row)); return;
             }
             const lk = e.target.closest('a.sw-lk');
-            if (lk) { e.preventDefault(); const [kind, id] = lk.dataset.link.split(':'); jumpTo(kind === 'ref' ? 'ref:' + id : 'compound:' + id); return; }
+            if (lk && S.tab !== 'style') { e.preventDefault(); jumpTo(lk.dataset.link); return; }
+            if (lk) e.preventDefault();
             const go = e.target.closest('[data-goto]');
             if (go) { jumpTo(go.dataset.goto); return; }
             const pk = e.target.closest('.sw-page [data-k]');
-            if (pk) { select(selFromKey(pk.dataset.k), { scroll: false }); return; }
+            if (pk && S.tab === 'style') { S.styleEl = pk.dataset.el; S.keepScroll = true; renderInspector(); markStyleElement(); const r = $(`#swIns [data-elrow="${S.styleEl}"]`); if (r) r.scrollIntoView({ block: 'nearest' }); return; }
+            if (pk) { select(selFromKey(pk.dataset.k), { scroll: false, keepTab: true }); return; }
             const iss = e.target.closest('[data-iss]');
             if (iss) { const i = S.issues[Number(iss.dataset.iss)]; if (i && i.cid) { select({ kind: 'compound', cid: i.cid }); focusField(i.field); } else if (i && i.field === 'refs') { const s = P().sections.find(x => x.kind === 'refs'); if (s) select({ kind: 'refs', sid: s.id }); } return; }
             const goc = e.target.closest('[data-goc]');
-            if (goc) select({ kind: 'compound', cid: goc.dataset.goc });
+            if (goc) select({ kind: 'compound', cid: goc.dataset.goc }, { keepTab: S.tab === 'spectra' });
+        });
+        $('#swPages').addEventListener('scroll', () => { if (!S.navT) S.navT = root.requestAnimationFrame(() => { S.navT = 0; updatePageNav(); }); }, { passive: true });
+        // spectra: drop files anywhere in the workspace, or paste a copied picture (MestReNova, ChemDraw)
+        main.addEventListener('dragover', e => { if (e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files')) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; main.classList.add('sw-dropping'); } });
+        main.addEventListener('dragleave', e => { if (!main.contains(e.relatedTarget)) main.classList.remove('sw-dropping'); });
+        main.addEventListener('drop', e => {
+            main.classList.remove('sw-dropping');
+            const fs = e.dataTransfer && Array.from(e.dataTransfer.files || []);
+            if (!fs || !fs.length) return;
+            e.preventDefault();
+            const json = fs.find(f => /\.json$/i.test(f.name));
+            if (json) { json.text().then(t => openProject(t, json.name)).catch(err => toast(err.message || 'Could not open that file.', 'error')); return; }
+            const onCard = e.target.closest && e.target.closest('[data-grp="spectra"]');
+            addFiles(fs, onCard && selCompound() ? selCompound().id : null);
+        });
+        doc.addEventListener('paste', e => {
+            if ($('#app').dataset.mode !== 'siwriter' || $('#siwMain').hidden) return;
+            const fs = Array.from((e.clipboardData && e.clipboardData.files) || []).filter(f => /^image\//.test(f.type));
+            if (!fs.length) return;
+            e.preventDefault();
+            const c = selCompound();
+            const named = fs.map((f, i) => new File([f], `pasted-${Date.now()}-${i}.png`, { type: f.type || 'image/png' }));
+            addFiles(named, c ? c.id : null, c && S.tab === 'spectra' && $('#swAddType') ? $('#swAddType').value : null);
         });
         main.addEventListener('pointerdown', () => { S.ptrDown = true; }, true);
         doc.addEventListener('pointerup', () => {
@@ -680,12 +1088,15 @@
                 if (!M.renameCompound(P(), c.id, v)) { toast(`Compound ${v} already exists.`, 'error'); t.value = c.id; return; }
                 S.sel = { kind: 'compound', cid: v }; changed(true); return;
             }
+            if (t.dataset.unm !== undefined) { const u = S.unmatched[Number(t.dataset.unm)]; if (u) u[t.dataset.f] = t.value; return; }
+            if (t.dataset.swPreset !== undefined) { if (!t.value) return; P().style = SIW.style.preset(t.value); S.keepScroll = true; changed(true); return; }
             if (t.dataset.rr) rerenderSoon();
         });
         $('#swOpen').addEventListener('change', e => {
             const f = e.target.files && e.target.files[0]; e.target.value = '';
             if (!f) return;
-            f.text().then(txt => { S.P = M.fromJSON(txt); S.sel = { kind: 'meta' }; S.tab = 'edit'; changed(true); toast(`Opened ${f.name}.`, 'ok'); }).catch(err => toast(err.message || 'Could not open that file.', 'error'));
+            S.openKind = '';
+            f.text().then(txt => openProject(txt, f.name)).catch(err => toast(err.message || 'Could not open that file.', 'error'));
         });
         // outline keyboard: ↑/↓ move, ←/→ fold sections, Alt+↑/↓ reorder, Enter edit, Delete remove
         $('#swTree').addEventListener('keydown', e => {
@@ -743,8 +1154,12 @@
     // ------------------------------------------------------------------ entry
     function show() {
         build();
-        if (!S.P) S.P = M.load() || M.newProject();
+        if (!S.P) {
+            S.P = M.load() || M.newProject();
+            // pictures live in IndexedDB: make them displayable, then redraw the pages
+            SIW.store.warm(allSpectra().map(x => x.id)).then(missing => { renderPreview(); if (missing.length) toast(`${missing.length} spectrum picture${missing.length === 1 ? ' is' : 's are'} missing from this browser: add ${missing.length === 1 ? 'it' : 'them'} again or open the saved project.`, 'error'); }).catch(() => {});
+        }
         renderAll();
     }
-    SIW.ui = { show, state: S, render: renderAll };
+    SIW.ui = { show, state: S, render: renderAll, _preparePrint: preparePrint, _endPrint: endPrint, _addFiles: addFiles, _items: () => S.items };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -279,6 +279,6 @@
         return out;
     }
 
-    SIW.fmt = { run, merge, toHTML, plainText, chemRuns, formulaRuns, nmrHead, nmrRuns, h1PeakRuns, xPeakRuns, parsePeakList, normSolvent,
+    SIW.fmt = { solventRuns: (s, base) => solvent(normSolvent(s), base || {}), run, merge, toHTML, plainText, chemRuns, formulaRuns, nmrHead, nmrRuns, h1PeakRuns, xPeakRuns, parsePeakList, normSolvent,
         tlcRuns, irRuns, hrmsRuns, mpRuns, rotationRuns, eaRuns, richText, productRuns, NUCLEI, esc };
 })(typeof window !== 'undefined' ? window : globalThis);
