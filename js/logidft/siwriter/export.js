@@ -21,6 +21,7 @@
         const after = Math.round((Number(style.after) || 0) * TWIP_PER_PT);
         const elOf = kind => ({ h1: E.h1, h2: E.h2, cn: E.cn, bl: E.bl, blc: E.bl, cap: E.cap, ref: E.ref }[kind] || E.body);
         const parser = new root.DOMParser();
+        const LC = SIW.style.linkColors(meta && meta.linkColor);
 
         // inline HTML -> runs / hyperlinks
         function inline(html, base) {
@@ -34,7 +35,7 @@
                         sink.push(new D.TextRun({
                             text: t, font: f.font, size: Math.round(f.size * 2) * (f.sup || f.sub ? 1 : 1),
                             bold: f.b, italics: f.i, superScript: f.sup, subScript: f.sub, color: f.color,
-                            shading: f.btn ? { type: D.ShadingType.CLEAR, fill: '1F2F86', color: 'auto' } : undefined
+                            shading: f.btn ? { type: D.ShadingType.CLEAR, fill: hex(LC.bg), color: 'auto' } : undefined
                         }));
                         return;
                     }
@@ -50,8 +51,8 @@
                     if (tag === 'A' && n.dataset.link) {
                         const [kind] = n.dataset.link.split(':');
                         if (kind === 'ref') g.color = '1D4ED8';
-                        if (n.classList.contains('sw-vb')) { g.btn = true; g.color = 'FFFFFF'; g.b = true; g.size = f.size - 2; }
-                        else if (n.classList.contains('sw-vt')) g.color = '1D4ED8';
+                        if (n.classList.contains('sw-vb')) { g.btn = true; g.color = hex(LC.tx); g.b = true; g.size = f.size - 2; }
+                        else if (n.classList.contains('sw-vt')) g.color = hex(LC.ink);
                         const kids = [];
                         walk(n, g, kids);
                         const target = aid(n.dataset.link.replace(/^ref:/, 'ref:'));

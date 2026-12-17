@@ -378,8 +378,11 @@
     function applyStyleCSS() {
         let tag = doc.getElementById('swStyleCss');
         if (!tag) { tag = doc.createElement('style'); tag.id = 'swStyleCss'; doc.head.appendChild(tag); }
-        const css = SIW.style.css(style()).split('\n').map(r => r.replace(/^\.sw-/, '.swmain .sw-').replace(/,\.sw-/g, ',.swmain .sw-')).join('\n')
+        let css = SIW.style.css(style()).split('\n').map(r => r.replace(/^\.sw-/, '.swmain .sw-').replace(/,\.sw-/g, ',.swmain .sw-')).join('\n')
             + '\n' + SIW.style.css(style()).split('\n').map(r => r.replace(/^\.sw-/, '#swPrint .sw-').replace(/,\.sw-/g, ',#swPrint .sw-')).join('\n');
+        const lc = SIW.style.linkColors(P().settings.linkColor);
+        const lk = sc => `${sc} .sw-flow a.sw-vb{background:${lc.bg};color:${lc.tx}!important}${sc} .sw-flow a.sw-vb:hover{background:${lc.hover}}${sc} .sw-flow a.sw-vt{color:${lc.ink}}`;
+        css += '\n' + lk('.swmain') + '\n' + lk('#swPrint');
         if (tag.textContent !== css) tag.textContent = css;
     }
 
@@ -837,11 +840,15 @@
         let h = `<div class="sw-row" style="margin-bottom:8px"><b>${L.length}</b><span class="sw-mini">links in the document</span>·${bad.length ? `<span class="sw-errc">${bad.length} broken</span>` : '<span class="sw-ok">all working ✓</span>'}</div>`;
         h += grp('Spectra links', 'look', `<div class="sw-fl" style="--c:3;margin:0">
               <label>In each entry${sel('set|linkMode', st.linkMode, [['type', 'One per spectrum (¹H, ¹³C …)'], ['one', 'One "View Spectra"'], ['none', 'None']], 'data-rr="1"')}</label>
-              <label>Look${sel('set|linkLook', st.linkLook, [['button', 'Navy button'], ['text', 'Blue text']], 'data-rr="1"')}</label>
+              <label>Look${sel('set|linkLook', st.linkLook, [['button', 'Button'], ['text', 'Text link']], 'data-rr="1"')}</label>
               ${fld('Label', 'set|linkLabel', st.linkLabel)}
               <label>Back link on spectra${sel('set|backLink', st.backLink ? '1' : '', [['1', 'Yes'], ['', 'No']], 'data-rr="1"')}</label>
               ${fld('Back link label', 'set|backLabel', st.backLabel, '', 'span2')}</div>
-            <p class="sw-help">The same links work in the Word file and in the PDF.</p>`);
+            <div class="sw-lkcol"><span class="sw-mini">Link colour</span>
+              ${SIW.style.LINK_PRESETS.map(([v, l, c]) => `<button type="button" class="sw-lkdot" data-sw="link-col" data-v="${v}" style="--c:${c}" title="${esc(l)}" aria-label="${esc(l)}" aria-pressed="${String((st.linkColor || '') === v)}"></button>`).join('')}
+              <label class="sw-lkcus${st.linkColor && !SIW.style.LINK_PRESETS.some(x => x[0] === st.linkColor) ? ' on' : ''}" title="Custom colour"><input type="color" data-b="set|linkColor" data-rr="1" value="${esc(SIW.style.linkColors(st.linkColor).bg)}" aria-label="Custom link colour"></label>
+              <span class="sw-lkdemo" aria-hidden="true"><a class="${st.linkLook === 'text' ? 'sw-vt' : 'sw-vb'}" style="${(lc => st.linkLook === 'text' ? `color:${lc.ink}` : `background:${lc.bg};color:${lc.tx}`)(SIW.style.linkColors(st.linkColor))}">${esc((st.linkLabel || 'View {type}').replace('{type}', '¹H'))}</a></span></div>
+            <p class="sw-help">The same links and colour are used in the Word file and in the PDF. Navy is the designed default.</p>`);
         if (bad.length) h += grp('Broken', 'bad', bad.map(l => `<div class="sw-iss error" data-lk="${esc(l.k)}"><span class="ic2">✕</span><span class="tx"><b>${esc(fromLabel(l.k))}</b> → ${what(l)} <b>${esc(l.id)}</b> does not exist.</span></div>`).join(''), `<span class="sw-errc">${bad.length}</span>`);
         const rows = [];
         M.orderedCompounds(p).forEach(c => {
@@ -1087,6 +1094,7 @@
         'unm-add': t => assignUnmatched(Number(t.dataset.i)),
         'unm-del': t => { const u = S.unmatched.splice(Number(t.dataset.i), 1)[0]; if (u) URL.revokeObjectURL(u.url); S.keepScroll = true; renderInspector(); },
         // style
+        'link-col': t => { P().settings.linkColor = t.dataset.v || ''; S.keepScroll = true; changed(true); },
         'sty-el': t => { S.styleEl = t.dataset.el; S.keepScroll = true; renderInspector(); markStyleElement(); const e = $(`#swPages [data-el="${S.styleEl}"]`); if (e) { const host = $('#swPages'); host.scrollBy({ top: e.getBoundingClientRect().top - host.getBoundingClientRect().top - 60, behavior: 'instant' }); } },
         'sty-save': () => { download(JSON.stringify({ app: 'LogiDFT-SIWriter-style', style: style() }, null, 1), 'SI_style.json'); toast('Style saved as SI_style.json.', 'ok'); },
         'sty-load': () => { S.openKind = 'style'; $('#swOpen').click(); },
@@ -1231,7 +1239,7 @@
                 }
                 const b = await SIW.store.get(id); return b ? new Uint8Array(await b.arrayBuffer()) : null;
             };
-            const docx = await SIW.exporter.buildDocx(items, style(), D, images, aid, P().meta);
+            const docx = await SIW.exporter.buildDocx(items, style(), D, images, aid, Object.assign({}, P().meta, { linkColor: P().settings.linkColor }));
             const blob = await D.Packer.toBlob(docx);
             const url = URL.createObjectURL(blob), a = doc.createElement('a');
             a.href = url; a.download = (P().meta.title ? P().meta.title.replace(/[^\w-]+/g, '_').slice(0, 40) : 'Supporting_Information') + '.docx';

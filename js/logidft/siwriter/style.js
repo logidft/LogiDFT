@@ -73,5 +73,27 @@
         ].join('\n');
     }
 
-    SIW.style = { ELEMENTS, FONTS, PAGES, PRESETS, preset, upgrade, geom, css, CM };
+    /**
+     * Colours of the spectrum / procedure link buttons. '' keeps the designed look (navy button, blue text link);
+     * a chosen colour fills the button (text white or near-black, whichever reads better) and colours the text link,
+     * darkened when needed so it stays readable on white paper.
+     */
+    const LINK_DEFAULT = { bg: '#1f2f86', tx: '#ffffff', ink: '#1d4ed8', hover: '#2a3fb0' };
+    const LINK_PRESETS = [['', 'Navy (default)', '#1f2f86'], ['#a16207', 'LogiDFT gold', '#a16207'], ['#1d4ed8', 'Blue', '#1d4ed8'], ['#0f766e', 'Teal', '#0f766e'],
+        ['#15803d', 'Green', '#15803d'], ['#9f1239', 'Maroon', '#9f1239'], ['#6d28d9', 'Violet', '#6d28d9'], ['#111827', 'Black', '#111827']];
+    function linkColors(c) {
+        const m = /^#?([0-9a-f]{6})$/i.exec(String(c || '').trim());
+        if (!m) return Object.assign({}, LINK_DEFAULT);
+        const rgb = h => [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16));
+        const toHex = a => '#' + a.map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
+        const mix = (h, t, k) => { const a = rgb(h.replace('#', '')), b = rgb(t.replace('#', '')); return toHex(a.map((v, i) => v + (b[i] - v) * k)); };
+        const lum = h => { const [r, g, b] = rgb(h.replace('#', '')).map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+        const con = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+        const bg = '#' + m[1].toLowerCase();
+        const tx = con(bg, '#ffffff') >= con(bg, '#111111') ? '#ffffff' : '#111111';
+        let ink = bg, n = 0; while (con(ink, '#ffffff') < 4.5 && n++ < 16) ink = mix(ink, '#000000', 0.1);
+        return { bg, tx, ink, hover: mix(bg, tx === '#ffffff' ? '#ffffff' : '#000000', 0.15) };
+    }
+
+    SIW.style = { ELEMENTS, FONTS, PAGES, PRESETS, preset, upgrade, geom, css, CM, linkColors, LINK_PRESETS };
 })(typeof window !== 'undefined' ? window : globalThis);
