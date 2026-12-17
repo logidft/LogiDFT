@@ -367,6 +367,23 @@
         }
     }
 
+    /**
+     * Read-only access for the SI Writer workspace: the same DFT SI Analyse builds (methods, profile figure,
+     * single-point table, one block per structure), following the choices made in Analyse's SI tab.
+     */
+    NS.AnalyseSI = {
+        count: () => state.files.length,
+        choices: () => ({ fig: !!state.si.fig, sp: !!state.si.sp, struct: !!state.si.struct }),
+        preview() {
+            if (!state.files.length) return null;
+            siDefaults();
+            const fig = state.si.fig ? profileSVG(currentProfile(), 'light') : null;
+            return { m: siModel(null), figureSvg: fig && fig.svg ? fig.svg : '' };
+        },
+        async images() { siDefaults(); return { figure: await siFigure(), structs: await siStructPngs() }; },
+        open() { const b = $('.modesw [data-mode="analyse"]'); if (b) b.click(); setWs('sidoc'); }
+    };
+
     function initSIDoc() {
         const si = state.si, g = id => $(id);
         const on = (id, ev, fn) => { const el = g(id); if (el) el.addEventListener(ev, fn); };

@@ -77,6 +77,56 @@
             };
             let runs;
             if (it.kind === 'space') { kids.push(new D.Paragraph({ children: [], spacing: { before: Math.round(it.h * TWIP_PER_PT), after: 0 }, pageBreakBefore: !!it.breakBefore })); continue; }
+            if (it.kind === 'dftfig') {
+                const data = await images('dft:fig');
+                if (data) kids.push(new D.Paragraph({ children: [new D.ImageRun({ data, transformation: { width: Math.round(it.w * PX_PER_PT), height: Math.round(it.h * PX_PER_PT) } })], alignment: D.AlignmentType.CENTER, keepNext: !!it.keepNext, spacing: { before: after, after } }));
+                continue;
+            }
+            if (it.kind === 'table') {
+                const rule = { style: D.BorderStyle.SINGLE, size: 4, color: 'BFBFBF' }, none = { style: D.BorderStyle.NONE, size: 0, color: 'FFFFFF' };
+                const total = Math.round(G.bodyW * TWIP_PER_PT), cw = Math.floor(total / it.head.length);
+                const cell = (t, head) => new D.TableCell({
+                    borders: { top: rule, bottom: rule, left: none, right: none }, width: { size: cw, type: D.WidthType.DXA }, margins: { top: 50, bottom: 50, left: 100, right: 100 },
+                    shading: head ? { type: D.ShadingType.CLEAR, fill: 'DAE9F7', color: 'auto' } : undefined,
+                    children: [new D.Paragraph({ alignment: D.AlignmentType.CENTER, children: [new D.TextRun({ text: t, font: E.body.font, size: Math.round((E.body.size - 1) * 2), bold: !!head })] })]
+                });
+                kids.push(new D.Table({ width: { size: total, type: D.WidthType.DXA }, columnWidths: it.head.map(() => cw),
+                    rows: [new D.TableRow({ tableHeader: true, children: it.head.map(t => cell(t, true)) })].concat(it.rows.map(r => new D.TableRow({ cantSplit: true, children: r.map(c => cell(c)) }))) }));
+                kids.push(new D.Paragraph({ children: [], spacing: { after } }));
+                continue;
+            }
+            if (it.kind === 'dftname') {
+                kids.push(new D.Paragraph({ children: [new D.TextRun({ text: it.html.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>'), font: E.body.font, size: Math.round(E.body.size * 2), bold: true })],
+                    alignment: D.AlignmentType.CENTER, keepNext: true, spacing: { before: after * 2, after },
+                    shading: { type: D.ShadingType.CLEAR, fill: 'DAE9F7', color: 'auto' }, border: { top: { style: D.BorderStyle.SINGLE, size: 6, color: '7F7F7F', space: 1 } } }));
+                continue;
+            }
+            if (it.kind === 'dftrows' || it.kind === 'dftco') {
+                const sz = Math.round(E.body.size * 2), line = { line: 259, after: Math.round(after * 0.6) };
+                const tr = (children, tabStops, keep) => kids.push(new D.Paragraph({ children, tabStops, keepNext: keep, keepLines: true, spacing: line }));
+                const T = D.TabStopType;
+                let pic = [];
+                if (it.pic) {
+                        const data = await images('dft:st:' + it.sidx);
+                        if (data) pic = [new D.ImageRun({ data, transformation: { width: Math.round(it.pic.w * PX_PER_PT), height: Math.round(it.pic.h * PX_PER_PT) }, floating: {
+                            horizontalPosition: { relative: D.HorizontalPositionRelativeFrom.MARGIN, align: D.HorizontalPositionAlign.RIGHT },
+                            verticalPosition: { relative: D.VerticalPositionRelativeFrom.PARAGRAPH, offset: 0 }, wrap: { type: D.TextWrappingType.NONE }, allowOverlap: true } })];
+                }
+                if (it.kind === 'dftrows') {
+                    it.lines.forEach(l => {
+                        const runs = l.t !== undefined ? [new D.TextRun({ text: l.t, font: E.body.font, size: sz })]
+                            : [new D.TextRun({ children: [l.l, new D.Tab(), l.v], font: E.body.font, size: sz })];
+                        tr(runs, [{ type: T.LEFT, position: l.w === 'e' ? 2300 : 4896 }], true);
+                    });
+                    tr([new D.TextRun({ text: it.dots, font: E.body.font, size: sz })], [], true);
+                    tr([new D.TextRun({ children: [new D.Tab(), 'Cartesian Coordinates'], font: E.body.font, size: sz })], [{ type: T.LEFT, position: 980 }], true);
+                    tr([new D.TextRun({ text: it.dots, font: E.body.font, size: sz })], [], true);
+                } else {
+                    const cols = [{ type: T.CENTER, position: 374 }, { type: T.RIGHT, position: 2074 }, { type: T.RIGHT, position: 3269 }, { type: T.RIGHT, position: 4421 }];
+                    it.coords.forEach((c, n) => tr([new D.TextRun({ children: [new D.Tab(), c[0], new D.Tab(), c[1], new D.Tab(), c[2], new D.Tab(), c[3]], font: E.body.font, size: sz })].concat(n === 0 ? pic : []), cols, false));
+                }
+                continue;
+            }
             if (it.kind === 'img') {
                 const data = await images(it.sid);
                 if (!data) continue;

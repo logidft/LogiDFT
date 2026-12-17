@@ -51,7 +51,7 @@
             settings: {
                 journal: 'acs', hrmsTolPpm: 5, eaTol: 0.4,
                 // spectra pages and the links between them and the compound entries
-                linkMode: 'type', linkLook: 'button', linkLabel: 'View {type}', backLink: true, backLabel: 'View Procedure',
+                linkMode: 'type', linkLook: 'button', linkLabel: 'View {type}', backLink: true, backLabel: 'View Procedure', dftFromAnalyse: true,
                 captionNMR: '{type} ({freq} MHz, {solvent}) spectra of compound {id}.', captionOther: '{type} of compound {id}.', perPage: 2
             },
             style: SIW.style ? SIW.style.preset('acs') : null,

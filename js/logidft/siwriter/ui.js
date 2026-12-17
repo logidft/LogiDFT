@@ -177,8 +177,8 @@
 
     // ------------------------------------------------------------------ preview: document items
     // kind: what the block is (Word paragraph type and style element); el: the Style tab element it uses
-    const EL_OF = { p: 'body', ttl: 'body', toc: 'body', space: 'body', h1: 'h1', h2: 'h2', cn: 'cn', bl: 'bl', blc: 'bl', cap: 'cap', img: 'cap', ref: 'ref', ph: 'body' };
-    const CLS_OF = { p: 'blk', ttl: 'blk ttl', toc: 'blk toc', space: 'sp', h1: 'blk h1', h2: 'blk h2', cn: 'blk cn', bl: 'blk bl tight', blc: 'blk bl cont', cap: 'blk cap', img: 'blk img', ref: 'blk ref', ph: 'blk' };
+    const EL_OF = { dftfig: 'body', dftname: 'body', dftrows: 'body', dftco: 'body', table: 'body', p: 'body', ttl: 'body', toc: 'body', space: 'body', h1: 'h1', h2: 'h2', cn: 'cn', bl: 'bl', blc: 'bl', cap: 'cap', img: 'cap', ref: 'ref', ph: 'body' };
+    const CLS_OF = { dftfig: 'blk dftfig', dftname: 'blk dftname', dftrows: 'blk dftrows', dftco: 'blk dftco', table: 'blk dfttabw', p: 'blk', ttl: 'blk ttl', toc: 'blk toc', space: 'sp', h1: 'blk h1', h2: 'blk h2', cn: 'blk cn', bl: 'blk bl tight', blc: 'blk bl cont', cap: 'blk cap', img: 'blk img', ref: 'blk ref', ph: 'blk' };
     const aid = anchor => { if (!anchor) return ''; if (!S.aids[anchor]) S.aids[anchor] = 'swa' + (++S.aidN); return S.aids[anchor]; };
     const style = () => P().style;
     const geom = () => SIW.style.geom(style());
@@ -233,6 +233,47 @@
         return out;
     }
 
+    // ------------------------------------------------------------------ DFT section (from the Analyse workspace)
+    const svgSize = svg => {
+        const vb = /viewBox="[\d.\-]+ [\d.\-]+ ([\d.]+) ([\d.]+)"/.exec(svg || ''), inch = / width="([\d.]+)in" height="([\d.]+)in"/.exec(svg || '');
+        return inch ? { w: +inch[1] * 72, h: +inch[2] * 72 } : vb ? { w: +vb[1], h: +vb[2] } : null;
+    };
+    function dftItems(p, s) {
+        const k = 's:' + s.id, A = NS.AnalyseSI;
+        if (p.settings.dftFromAnalyse === false) return [];
+        const src = A && A.preview ? A.preview() : null;
+        if (!src) return [{ k, kind: 'ph', html: '<span class="swph">No calculations loaded in the Analyse workspace. Load the frequency and single-point logs there and this section fills itself: methods, energy profile, energies and coordinates.</span>' }];
+        const m = src.m, G = geom(), out = [];
+        if (m.methods) m.methods.split(/\n+/).filter(t => t.trim()).forEach(t => out.push({ k, kind: 'p', html: esc(t) }));
+        if (src.figureSvg) {
+            const sz = svgSize(src.figureSvg) || { w: 600, h: 360 };
+            const w = Math.round(G.bodyW), h = Math.round(w * sz.h / sz.w);
+            out.push({ k, kind: 'dftfig', w, h, keepNext: !!m.caption, html: `<div class="dftsvg" style="width:${w}px;height:${h}px">${src.figureSvg}</div>` });
+        }
+        if (m.caption) out.push({ k, kind: 'cap', html: `<b>${esc(m.caption)}</b>` });
+        if (m.spRows.length) {
+            out.push({ k, kind: 'bl', keepNext: true, html: '<b>Single-point energies</b>' });
+            out.push({ k, kind: 'table', head: m.spHead, rows: m.spRows, html: `<table class="dfttab"><thead><tr>${m.spHead.map(t => `<th>${esc(t)}</th>`).join('')}</tr></thead><tbody>${m.spRows.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>` });
+        }
+        if (m.blocks.length) out.push({ k, kind: 'bl', keepNext: true, html: `<b>${esc(m.coordTitle)}</b>` });
+        m.blocks.forEach((b, i) => {
+            const g = 'dft:' + i, row = (l, v) => `<div class="dr"><span class="dl">${esc(l)}</span><span>${esc(v)}</span></div>`;
+            const ps = b.svg ? svgSize(b.svg) : null;
+            out.push({ k, g, kind: 'dftname', keepNext: true, html: esc(b.name) });
+            const lines = [{ t: b.imag }, { l: b.energy[0], v: b.energy[1], w: 'e' }].concat(b.rows.map(r => ({ l: r[0], v: r[1] + (r[2] || '') })));
+            out.push({ k, g, kind: 'dftrows', keepNext: true, block: b, lines, dots: m.dots,
+                html: `<div class="dr">${esc(b.imag)}</div>` + `<div class="dr e"><span class="dl">${esc(b.energy[0])}</span><span>${esc(b.energy[1])}</span></div>`
+                    + b.rows.map(r => row(r[0], r[1] + (r[2] || ''))).join('')
+                    + `<div class="ddots">${m.dots}</div><div class="dcc">Cartesian Coordinates</div><div class="ddots">${m.dots}</div>` });
+            for (let j = 0; j < b.coords.length; j += 12) {
+                const part = b.coords.slice(j, j + 12);
+                const pic = j === 0 && ps ? `<div class="dftpic" style="width:${Math.round(ps.w)}px;height:${Math.round(ps.h)}px">${b.svg}</div>` : '';
+                out.push({ k, g: j === 0 ? g : undefined, kind: 'dftco', coords: part, sidx: i, pic: j === 0 ? ps : null, html: pic + `<div class="dco">${part.map(c => `<span class="a">${esc(c[0])}</span><span>${c[1]}</span><span>${c[2]}</span><span>${c[3]}</span>`).join('')}</div>` });
+            }
+        });
+        return out;
+    }
+
     function documentItems() {
         const p = P(), items = [], E = style().el;
         const refNum = id => M.refNumber(p, id);
@@ -258,7 +299,7 @@
                 return;
             }
             if (s.kind === 'spectra') { items.push(...spectraItems(p, s)); return; }
-            if (s.kind === 'dft') items.push({ k: sk, kind: 'ph', html: '<span class="swph">DFT section: write it in the Analyse workspace (SI Word / PDF there) and add it after this page.</span>' });
+            const dft = s.kind === 'dft' ? dftItems(p, s) : null;
             let sub = 0;
             s.blocks.forEach(b => {
                 if (b.type === 'compound') { const c = M.compoundById(p, b.cid); if (c) items.push(...compoundItems(p, c, refNum)); return; }
@@ -268,6 +309,7 @@
                 items.push(has(b.text) ? { k, kind: 'p', html: F.toHTML(F.richText(b.text, { refNumber: refNum })) } : { k, kind: 'ph', html: '<span class="swph">Empty paragraph</span>' });
             });
             if (!s.blocks.length && !s.kind) items.push({ k: sk, kind: 'ph', html: '<span class="swph">Empty section.</span>' });
+            if (dft) items.push(...dft);
         });
         // internal links point at the bookmark ids, so they also work in the printed PDF
         items.forEach(it => { it.html = it.html.replace(/data-link="(compound|ref|spectrum):([^"]*)" href="#[^"]*"/g, (m, kd, id) => `data-link="${kd}:${id}" href="#${aid(kd + ':' + id)}"`); });
@@ -440,7 +482,15 @@
             if (sec.kind === 'refs') body += refsHTML();
             else if (sec.kind === 'spectra') body += '<p class="sw-help">Spectra pages are generated from the spectra attached to each compound (spectra manager comes in the next stage).</p>';
             else {
-                if (sec.kind === 'dft') body += '<p class="sw-help">The DFT section is filled from the Analyse workspace when you export. Paragraphs added here come before it.</p>';
+                if (sec.kind === 'dft') {
+                    const A = NS.AnalyseSI, n = A ? A.count() : 0, ch = A ? A.choices() : {};
+                    const on = p.settings.dftFromAnalyse !== false;
+                    body += grp('From the Analyse workspace', 'dft', `<div class="sw-chk">${chk('Fill this section from Analyse', 'set|dftFromAnalyse', on, 'data-rr="1"')}</div>
+                      <p class="sw-help" style="margin:0 0 6px">${n ? `<b>${n}</b> structure${n === 1 ? '' : 's'} loaded: methods paragraph${ch.fig ? ', energy profile with caption' : ''}${ch.sp ? ', single-point energies' : ''}, then energies and Cartesian coordinates for each${ch.struct ? ', with the 3D picture' : ''}.` : 'Nothing loaded in Analyse yet: load the frequency and single-point logs there.'}
+                      It updates whenever you come back to the SI Writer. The text, figure and which parts are included are set in Analyse › SI Document.</p>
+                      <button type="button" class="sw-bt sm" data-sw="open-analyse-si">Open Analyse › SI Document</button>`);
+                    body += '<p class="sw-help">Paragraphs added here come before the calculations.</p>';
+                }
                 body += `<div class="sw-row" style="margin:4px 0 10px"><button type="button" class="sw-bt sm" data-sw="add-block" data-t="p">+ Paragraph</button><button type="button" class="sw-bt sm" data-sw="add-block" data-t="h2">+ Sub-heading</button><button type="button" class="sw-bt sm" data-sw="add-block" data-t="gp">+ General procedure</button><button type="button" class="sw-bt sm" data-sw="add-compound">+ Compound</button></div>`;
             }
             body += `<div class="sw-row" style="margin-top:6px"><button type="button" class="sw-bt sm" data-sw="sec-up">Move up</button><button type="button" class="sw-bt sm" data-sw="sec-down">Move down</button><button type="button" class="sw-bt sm" data-sw="sec-add">+ New section after</button>${sec.kind ? '' : '<button type="button" class="sw-bt sm danger" data-sw="sec-del">Delete section</button>'}</div>`;
@@ -710,7 +760,7 @@
         const p = P(), val = t.type === 'checkbox' ? t.checked : t.value;
         const [scope, path] = b.split('|');
         if (scope === 'meta') p.meta[path] = val;
-        else if (scope === 'set') p.settings[path] = path === 'backLink' ? !!val : path === 'perPage' ? Number(val) : val;
+        else if (scope === 'set') p.settings[path] = path === 'backLink' || path === 'dftFromAnalyse' ? !!val : path === 'perPage' ? Number(val) : val;
         else if (scope === 'sty') {
             const st = p.style, num = /size$|^page\.(mt|ml|start)$|^line$|^after$/.test(path);
             let v = val;
@@ -875,6 +925,7 @@
             M.orderedCompounds(P()).forEach(c => (c.spectra || []).forEach(sp => rows.push([c.id, c.name, (X.TYPES[sp.type] || X.TYPES.other).label, sp.file || '', S.pageOf['spectrum:' + sp.id] ? S.pageLabel(S.pageOf['spectrum:' + sp.id]) : '', sp.caption || 'automatic'])));
             download(rows.map(r => r.map(v => /[",\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : v).join(',')).join('\n'), 'SI_spectra.csv', 'text/csv');
         },
+        'open-analyse-si': () => { if (NS.AnalyseSI) NS.AnalyseSI.open(); },
         'page-prev': () => goPage(currentPage() - 1), 'page-next': () => goPage(currentPage() + 1)
     };
     // ------------------------------------------------------------------ spectra files
@@ -973,7 +1024,15 @@
         try {
             const D = await SIW.store.lib('docx');
             const items = documentItems();
-            const images = async id => { const b = await SIW.store.get(id); return b ? new Uint8Array(await b.arrayBuffer()) : null; };
+            let dftImgs = null;   // the profile figure and structure pictures, drawn by Analyse once per export
+            const images = async id => {
+                if (id.startsWith('dft:')) {
+                    if (!dftImgs) dftImgs = NS.AnalyseSI ? await NS.AnalyseSI.images() : {};
+                    const pic = id === 'dft:fig' ? dftImgs.figure : (dftImgs.structs || [])[Number(id.split(':')[2])];
+                    return pic ? pic.png : null;
+                }
+                const b = await SIW.store.get(id); return b ? new Uint8Array(await b.arrayBuffer()) : null;
+            };
             const docx = await SIW.exporter.buildDocx(items, style(), D, images, aid, P().meta);
             const blob = await D.Packer.toBlob(docx);
             const url = URL.createObjectURL(blob), a = doc.createElement('a');
@@ -990,6 +1049,12 @@
         box.innerHTML = $('#swPages').innerHTML;
         ['is-sel', 'sw-stysel', 'flash'].forEach(c => $$('.' + c, box).forEach(e => e.classList.toggle(c, false)));
         $$('.sw-page', box).forEach(pg => { pg.style.zoom = ''; });
+        // the copy's SVG gradients would point at the ids of the hidden preview, so give them their own
+        $$('svg', box).forEach((svg, n) => {
+            if (!svg.querySelector('[id]')) return;
+            const own = id => id + '_p' + n;
+            svg.innerHTML = svg.innerHTML.replace(/\bid="([^"]+)"/g, (_, id) => `id="${own(id)}"`).replace(/url\(#([^)]+)\)/g, (_, id) => `url(#${own(id)})`).replace(/href="#([^"]+)"/g, (_, id) => `href="#${own(id)}"`);
+        });
         const G = geom();
         let pc = doc.getElementById('swPrintPage');
         if (!pc) { pc = doc.createElement('style'); pc.id = 'swPrintPage'; doc.head.appendChild(pc); }
