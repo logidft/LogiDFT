@@ -107,7 +107,10 @@
             el.querySelectorAll('*').forEach(x => {
                 if ((x.localName === 'blip' || x.localName === 'imagedata') && !found.length) { const id = rid(x); if (id && rels[id]) found.push(id); }
             });
-            found.forEach(id => { if (!imgs.some(y => y.rid === id && y.el === el)) imgs.push({ rid: id, target: rels[id].target, ole: el.localName === 'object', w, h, el, float }); });
+            // an embedded object (ChemDraw, MestReNova): its data is kept, so the exported Word file can open it again
+            const oo = el.localName === 'object' ? el.getElementsByTagNameNS('*', 'OLEObject')[0] : null, orid = oo ? rid(oo) : '';
+            const ole = oo && orid && rels[orid] && !/^link$/i.test(oo.getAttribute('Type') || '') ? { target: rels[orid].target, prog: oo.getAttribute('ProgID') || '' } : null;
+            found.forEach(id => { if (!imgs.some(y => y.rid === id && y.el === el)) imgs.push({ rid: id, target: rels[id].target, ole: el.localName === 'object', oleData: ole, w, h, el, float }); });
         }
         function runsOf(p, pStyle) {
             const runs = [], imgs = [], marks = [];
@@ -201,6 +204,11 @@
             const path = im.target.startsWith('/') ? im.target.slice(1) : 'word/' + im.target.replace(/^\.\//, '');
             if (!media[path]) { const b = await z.read(path); if (b) media[path] = b; }
             im.path = path;
+            if (im.oleData) {
+                const op = im.oleData.target.startsWith('/') ? im.oleData.target.slice(1) : 'word/' + im.oleData.target.replace(/^\.\//, '');
+                const b = await z.read(op);
+                if (b) { im.oleData.bytes = b; im.oleData.path = op; } else im.oleData = null;
+            }
         }
         const pics = {};
         for (const [path, bytes] of Object.entries(media)) {
@@ -540,10 +548,19 @@
         const figRef = im => {
             const pc = pics[im.path];
             if (!pc || !pc.blob) { nBadPic++; return null; }
-            if (!figOf[im.path]) { figOf[im.path] = M.uid('fg'); figFiles.push({ id: figOf[im.path], blob: pc.blob }); }
+            const od = im.oleData && im.oleData.bytes ? im.oleData : null, key = od ? im.path + '|' + od.path : im.path;
+            if (!figOf[key]) {
+                figOf[key] = M.uid('fg');
+                const f = { id: figOf[key], blob: pc.blob };
+                // the object's own data and its Word preview (EMF / WMF), so the Word export can embed it again
+                if (od) { const ext = ((/\.(\w+)$/.exec(im.path) || ['', 'png'])[1]).toLowerCase(); f.ole = { prog: od.prog, ext, data: new Blob([od.bytes], { type: 'application/octet-stream' }), preview: docx.media && docx.media[im.path] ? new Blob([docx.media[im.path]], { type: 'application/octet-stream' }) : null }; }
+                figFiles.push(f);
+            }
             let w = im.w, h = im.h;
             if (!(w > 0 && h > 0)) { if (pc.pt) [w, h] = pc.pt; else if (pc.px && pc.px[0]) [w, h] = [pc.px[0] * 0.75, pc.px[1] * 0.75]; else [w, h] = [200, 150]; }
-            return { id: figOf[im.path], w: Math.round(w * 100) / 100, h: Math.round(h * 100) / 100 };
+            const ref = { id: figOf[key], w: Math.round(w * 100) / 100, h: Math.round(h * 100) / 100 };
+            if (od) ref.ole = { prog: od.prog, ext: ((/\.(\w+)$/.exec(im.path) || ['', 'png'])[1]).toLowerCase() };
+            return ref;
         };
         const COORD = /^([A-Z][a-z]?|\d{1,3})\s+-?\d+\.\d{3,}\s+-?\d+\.\d{3,}\s+-?\d+\.\d{3,}$/;
         const CAPTION = /^(?:Figure|Fig\.|Scheme|Chart|Table)\s*S?\d+[a-z]?\s*[:.]/i;
@@ -618,6 +635,12 @@
                     }
                 }
                 if (!t) continue;
+            }
+            // a short centred line inside a section (such as "TS-1" or "Int-2" under a DFT structure): a centred label, not a heading
+            if (sec && !inRefs && !inSpectra && p.jc === 'center' && (p.head === null || p.head === undefined) && !p.table && t.length <= 60 && t.split(/\s+/).length <= 8
+                && !/[.:;,]$/.test(t) && !/^(?:\d+(?:\.\d+)*|[IVX]+)\.?\s/.test(t) && !CAPTION.test(t) && !COORD.test(t)) {
+                ensureSec().blocks.push({ id: M.uid('b'), type: 'p', text: richOf(p.runs), align: 'center' }); nParas++; cur = null;
+                continue;
             }
             // "Characterization data of 3q’." inside an entry with two products: the second one gets its own entry
             const cdm = !inRefs && !inSpectra && /^(?:characteri[sz]ation\s+data|analytical\s+data|data)\s+(?:of|for)\s+(?:compound\s+|product\s+)?\(?(\d{1,3}[a-z]{0,3}['’′]*)\)?\s*[.:]?\s*(.*)$/i.exec(t);

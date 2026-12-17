@@ -69,6 +69,9 @@
             r('.sw-flow .cn', E.cn, `padding:${after + 4}px 0 ${after}px`), r('.sw-flow .bl', E.bl, `padding-bottom:${Math.max(2, after / 2)}px`),
             r('.sw-flow .cap', E.cap, 'text-align:left'), r('.sw-flow .ref', E.ref),
             '.sw-flow .bl.tight{padding-bottom:' + Math.max(2, after / 2) + 'px}',
+            // as specific as the .blk rule above, so these win over the body alignment
+            '.sw-flow .blk.ttl,.sw-flow .blk.clab{text-align:center}',
+            '.sw-flow .blk.h1,.sw-flow .blk.h2,.sw-flow .blk.cn,.sw-flow .blk.cap,.sw-flow .blk.ref,.sw-flow .blk.toc{text-align:left}',
             `.sw-flow sub,.sw-flow sup{font-size:${(E.body.size * 0.7).toFixed(1)}px}`
         ].join('\n');
     }

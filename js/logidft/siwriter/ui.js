@@ -220,8 +220,8 @@
 
     // ------------------------------------------------------------------ preview: document items
     // kind: what the block is (Word paragraph type and style element); el: the Style tab element it uses
-    const EL_OF = { dftfig: 'body', dftname: 'body', dftrows: 'body', dftco: 'body', table: 'body', p: 'body', ttl: 'body', toc: 'body', space: 'body', h1: 'h1', h2: 'h2', cn: 'cn', bl: 'bl', blc: 'bl', cap: 'cap', img: 'cap', ref: 'ref', ph: 'body' };
-    const CLS_OF = { dftfig: 'blk dftfig', dftname: 'blk dftname', dftrows: 'blk dftrows', dftco: 'blk dftco', table: 'blk dfttabw', p: 'blk', ttl: 'blk ttl', toc: 'blk toc', space: 'sp', h1: 'blk h1', h2: 'blk h2', cn: 'blk cn', bl: 'blk bl tight', blc: 'blk bl cont', cap: 'blk cap', img: 'blk img', ref: 'blk ref', ph: 'blk', fig: 'blk fig', trow: 'blk trow', tcap: 'blk cap tcap' };
+    const EL_OF = { pc: 'body', dftfig: 'body', dftname: 'body', dftrows: 'body', dftco: 'body', table: 'body', p: 'body', ttl: 'body', toc: 'body', space: 'body', h1: 'h1', h2: 'h2', cn: 'cn', bl: 'bl', blc: 'bl', cap: 'cap', img: 'cap', ref: 'ref', ph: 'body' };
+    const CLS_OF = { pc: 'blk clab', dftfig: 'blk dftfig', dftname: 'blk dftname', dftrows: 'blk dftrows', dftco: 'blk dftco', table: 'blk dfttabw', p: 'blk', ttl: 'blk ttl', toc: 'blk toc', space: 'sp', h1: 'blk h1', h2: 'blk h2', cn: 'blk cn', bl: 'blk bl tight', blc: 'blk bl cont', cap: 'blk cap', img: 'blk img', ref: 'blk ref', ph: 'blk', fig: 'blk fig', trow: 'blk trow', tcap: 'blk cap tcap' };
     const aid = anchor => { if (!anchor) return ''; if (!S.aids[anchor]) S.aids[anchor] = 'swa' + (++S.aidN); return S.aids[anchor]; };
     const style = () => P().style;
     const geom = () => SIW.style.geom(style());
@@ -241,7 +241,7 @@
         const G = geom(), avail = maxW || G.bodyW, gap = 10, list = (imgs || []).filter(Boolean);
         const tw = list.reduce((a, im) => a + (im.w || 100), 0) + gap * Math.max(0, list.length - 1);
         const sc = Math.min(1, avail / (tw || 1)) * Math.min(1, Number(scale) || 1);
-        return list.map(im => ({ id: im.id, w: Math.max(4, Math.round((im.w || 100) * sc)), h: Math.max(4, Math.round((im.h || 100) * sc)) }));
+        return list.map(im => ({ id: im.id, w: Math.max(4, Math.round((im.w || 100) * sc)), h: Math.max(4, Math.round((im.h || 100) * sc)), ole: im.ole }));
     }
     const picHTML = (L, alt) => L.map(im => { const u = SIW.store.url(im.id); return u ? `<img src="${u}" alt="${esc(alt || 'Figure')}" style="width:${im.w}px;height:${im.h}px">` : `<span class="sw-noimg" style="display:inline-flex;width:${im.w}px;height:${im.h}px">picture missing</span>`; }).join('');
     function figItems(k, b, refNum, extra) {
@@ -401,7 +401,7 @@
                     return;
                 }
                 if (b.type === 'gp') { items.push({ k, kind: 'p', anchor: 'block:' + b.id, html: `<b>${esc(b.title || 'General Procedure')}:</b> ${F.toHTML(F.richText(b.text, { refNumber: refNum }))}` }); return; }
-                items.push(has(b.text) ? { k, kind: 'p', html: F.toHTML(F.richText(b.text, { refNumber: refNum })) } : { k, kind: 'ph', html: '<span class="swph">Empty paragraph</span>' });
+                items.push(has(b.text) ? { k, kind: b.align === 'center' ? 'pc' : 'p', keepNext: b.align === 'center', html: F.toHTML(F.richText(b.text, { refNumber: refNum })) } : { k, kind: 'ph', html: '<span class="swph">Empty paragraph</span>' });
             });
             if (!s.blocks.length && !s.kind) items.push({ k: sk, kind: 'ph', html: '<span class="swph">Empty section.</span>' });
             if (dft) items.push(...dft);
@@ -619,6 +619,7 @@
             else if (b.type === 'coords') body += `<textarea rows="14" data-b="blk|text" aria-label="Coordinates: element or atomic number, then x, y, z" spellcheck="false" style="font-family:ui-monospace,monospace">${esc(b.text)}</textarea><p class="sw-help">One atom per line: element (or atomic number) and x, y, z in Å.</p>`;
             else {
                 if (b.type === 'gp') body += `<div class="sw-fl" style="--c:1">${fld('Name', 'blk|title', b.title, 'placeholder="General Procedure A"')}</div>`;
+                if (b.type === 'p') body += `<div class="sw-fl" style="--c:2"><label>Alignment<select data-b="blk|align" data-rr="1">${[['', 'As the body text'], ['center', 'Centred label']].map(([v, l]) => `<option value="${v}"${(b.align || '') === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label></div>`;
                 body += `<textarea rows="9" data-b="blk|text" id="swBlkText" aria-label="Text" data-phr="1" spellcheck="true" lang="en">${esc(b.text)}</textarea><div class="sw-phr" data-for="swBlkText"></div>${tokenBar('swBlkText', false)}`;
             }
             body += '<div class="sw-gi" data-f="text"></div>';
@@ -681,12 +682,14 @@
         inp.click();
     }
     /** Every stored picture id the project uses: spectra, figures, table pictures and compound schemes. */
-    function allImageIds() {
+    function allImageIds(withOle) {
         const p = P(), ids = [];
-        p.compounds.forEach(c => { (c.spectra || []).forEach(s => ids.push(s.id)); (c.figs || []).forEach(f => (f.imgs || []).forEach(im => ids.push(im.id))); });
+        // withOle: also the data of embedded ChemDraw / MestReNova objects and their Word previews (kept for the Word export)
+        const fig = im => { ids.push(im.id); if (withOle && im.ole) ids.push(im.id + '~ole', im.id + '~olepv'); };
+        p.compounds.forEach(c => { (c.spectra || []).forEach(s => ids.push(s.id)); (c.figs || []).forEach(f => (f.imgs || []).forEach(fig)); });
         p.sections.forEach(s => s.blocks.forEach(b => {
-            (b.imgs || []).forEach(im => ids.push(im.id));
-            (b.rows || []).forEach(r => r.cells.forEach(c => (c.imgs || []).forEach(im => ids.push(im.id))));
+            (b.imgs || []).forEach(fig);
+            (b.rows || []).forEach(r => r.cells.forEach(c => (c.imgs || []).forEach(fig)));
         }));
         return ids;
     }
@@ -1255,7 +1258,7 @@
         'open': () => $('#swOpen').click(),
         'new': () => {
             if ((P().compounds.length || P().meta.title) && !root.confirm('Start a new, empty SI? The current project will be replaced.')) return;
-            allImageIds().forEach(id => SIW.store.del(id).catch(() => {}));
+            allImageIds(true).forEach(id => SIW.store.del(id).catch(() => {}));
             S.P = M.newProject(); S.sel = { kind: 'meta' }; S.tab = 'edit'; S.unmatched = []; changed(true);
         },
         // spectra
@@ -1363,7 +1366,7 @@
     // ------------------------------------------------------------------ project files
     async function saveProject() {
         const p = P(), images = {};
-        for (const id of allImageIds()) { try { const b = await SIW.store.get(id); if (b) images[id] = await SIW.store.blobToDataURL(b); } catch (e) { /* missing picture: saved without it */ } }
+        for (const id of allImageIds(true)) { try { const b = await SIW.store.get(id); if (b) images[id] = await SIW.store.blobToDataURL(b); } catch (e) { /* missing picture: saved without it */ } }
         download(JSON.stringify(Object.assign({}, p, { images }), null, 1), (p.meta.title ? p.meta.title.replace(/[^\w-]+/g, '_').slice(0, 40) : 'SI') + '_SIWriter.json');
         toast('Project saved as a .json file' + (Object.keys(images).length ? ` with ${Object.keys(images).length} picture${Object.keys(images).length === 1 ? '' : 's'}.` : '.'), 'ok');
     }
@@ -1390,7 +1393,12 @@
             changed(true);
             // figures, ChemDraw drawings and pictures in tables, under the ids the project uses
             let lost = 0;
-            for (const f of res.figures || []) { try { await SIW.store.put(f.id, f.blob); } catch (e) { lost++; } }
+            for (const f of res.figures || []) {
+                try {
+                    await SIW.store.put(f.id, f.blob);
+                    if (f.ole) { await SIW.store.put(f.id + '~ole', f.ole.data); if (f.ole.preview) await SIW.store.put(f.id + '~olepv', f.ole.preview); }
+                } catch (e) { lost++; }
+            }
             // spectra: matched ones go straight to their compound with their caption as written, the rest wait in the Spectra tab
             const rest = [];
             for (const im of res.images) {
@@ -1433,7 +1441,8 @@
                 const b = await SIW.store.get(id); return b ? new Uint8Array(await b.arrayBuffer()) : null;
             };
             const docx = await SIW.exporter.buildDocx(items, style(), D, images, aid, Object.assign({}, P().meta, { linkColor: P().settings.linkColor, backColor: P().settings.backColor }));
-            const blob = await D.Packer.toBlob(docx);
+            let blob = await D.Packer.toBlob(docx);
+            if (docx.siwOle && docx.siwOle.length) blob = await SIW.exporter.embedOle(blob, docx.siwOle);   // ChemDraw / MestReNova objects stay editable
             const url = URL.createObjectURL(blob), a = doc.createElement('a');
             a.href = url; a.download = (P().meta.title ? P().meta.title.replace(/[^\w-]+/g, '_').slice(0, 40) : 'Supporting_Information') + '.docx';
             doc.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);

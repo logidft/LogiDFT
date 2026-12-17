@@ -67,12 +67,20 @@
             return out.flat();
         }
 
-        const kids = [];
+        const kids = [], oles = [];
         const pics = async (L, maxW) => {   // pictures at their preview size (points)
             const out = [];
             for (const im of L || []) {
                 const data = await images(im.id); if (!data) continue;
                 if (out.length) out.push(new D.TextRun({ text: '  ' }));
+                // a ChemDraw / MestReNova object from the imported Word file: a marker now, the embedded object after packing (embedOle)
+                const ole = im.ole ? await images(im.id + '~ole') : null;
+                if (ole) {
+                    const pv = await images(im.id + '~olepv');
+                    oles.push({ data: ole, preview: pv || data, ext: pv ? im.ole.ext || 'emf' : 'png', prog: im.ole.prog || 'ChemDraw.Document.6.0', w: im.w, h: im.h });
+                    out.push(new D.TextRun({ text: OLE_MARK + (oles.length - 1) + OLE_MARK }));
+                    continue;
+                }
                 out.push(new D.ImageRun({ data, transformation: { width: Math.round(im.w * PX_PER_PT), height: Math.round(im.h * PX_PER_PT) } }));
             }
             void maxW; return out;
@@ -193,6 +201,7 @@
                 if (it.kind === 'blc') pOpts.indent = { left: 560 };
                 if (it.kind === 'ref') { pOpts.indent = { left: 520, hanging: 520 }; pOpts.alignment = D.AlignmentType.LEFT; }
                 if (['ttl', 'cap'].includes(it.kind)) pOpts.alignment = it.kind === 'ttl' ? D.AlignmentType.CENTER : D.AlignmentType.LEFT;
+                if (it.kind === 'pc') { pOpts.alignment = D.AlignmentType.CENTER; pOpts.keepNext = true; }
                 if (['h1', 'h2', 'cn'].includes(it.kind)) { pOpts.alignment = D.AlignmentType.LEFT; pOpts.keepNext = true; pOpts.spacing = { line: lineRule, before: after, after }; }
                 if (it.kind === 'h1') pOpts.heading = D.HeadingLevel.HEADING_1;
                 if (it.kind === 'h2') pOpts.heading = D.HeadingLevel.HEADING_2;
@@ -205,7 +214,7 @@
         const footer = new D.Footer({ children: [new D.Paragraph({ alignment: D.AlignmentType.CENTER, children: [new D.TextRun({ children: [style.page.prefix || '', D.PageNumber.CURRENT], font: E.body.font, size: Math.round(E.body.size * 2), bold: true })] })] });
         // Word's built-in heading styles are blue and large: make them follow the SI style instead
         const hStyle = (id, name, e) => ({ id, name, basedOn: 'Normal', next: 'Normal', run: { font: e.font, size: Math.round(e.size * 2), bold: e.b, italics: e.i, color: hex(e.color) }, paragraph: { spacing: { before: after, after } } });
-        return new D.Document({
+        const document = new D.Document({
             creator: 'LogiDFT SI Writer', title: (meta && meta.title) || 'Supporting Information',
             features: { updateFields: true },
             styles: {
@@ -218,7 +227,97 @@
                 children: kids
             }]
         });
+        Object.defineProperty(document, 'siwOle', { value: oles });   // for embedOle, after D.Packer
+        return document;
     }
 
-    SIW.exporter = { buildDocx };
+    // ------------------------------------------------------------------ embedded objects (ChemDraw, MestReNova)
+    const OLE_MARK = '\u2063';   // invisible separator around the marker text "⁣3⁣"
+    const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+    const crc32 = u8 => { let c = 0xFFFFFFFF; for (let i = 0; i < u8.length; i++) c = CRC[(c ^ u8[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+    const pipe = async (u8, stream) => new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(stream)).arrayBuffer());
+    const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+    /** The entries of a zip file, with their compressed data as they are (unchanged entries are copied without recompressing). */
+    function zipEntries(u8) {
+        const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+        let eocd = -1;
+        for (let i = u8.length - 22; i >= Math.max(0, u8.length - 66000); i--) if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+        if (eocd < 0) throw new Error('The Word file could not be read back.');
+        const n = dv.getUint16(eocd + 10, true), dec = new TextDecoder(), out = [];
+        let p = dv.getUint32(eocd + 16, true);
+        for (let k = 0; k < n; k++) {
+            const method = dv.getUint16(p + 10, true), crc = dv.getUint32(p + 16, true), csize = dv.getUint32(p + 20, true), usize = dv.getUint32(p + 24, true);
+            const nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), off = dv.getUint32(p + 42, true);
+            const name = dec.decode(u8.subarray(p + 46, p + 46 + nl));
+            const lnl = dv.getUint16(off + 26, true), lxl = dv.getUint16(off + 28, true), start = off + 30 + lnl + lxl;
+            out.push({ name, method, crc, csize, usize, raw: u8.subarray(start, start + csize) });
+            p += 46 + nl + xl + cl;
+        }
+        return out;
+    }
+    async function zipFile(entries) {
+        const enc = new TextEncoder(), parts = [], central = [];
+        let off = 0;
+        for (const e of entries) {
+            const name = enc.encode(e.name), h = new DataView(new ArrayBuffer(30));
+            h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, e.method, true);
+            h.setUint16(10, 0, true); h.setUint16(12, 0x21, true); h.setUint32(14, e.crc, true); h.setUint32(18, e.raw.length, true); h.setUint32(22, e.usize, true);
+            h.setUint16(26, name.length, true); h.setUint16(28, 0, true);
+            parts.push(new Uint8Array(h.buffer), name, e.raw);
+            const c = new DataView(new ArrayBuffer(46));
+            c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint16(10, e.method, true);
+            c.setUint16(12, 0, true); c.setUint16(14, 0x21, true); c.setUint32(16, e.crc, true); c.setUint32(20, e.raw.length, true); c.setUint32(24, e.usize, true);
+            c.setUint16(28, name.length, true); c.setUint32(42, off, true);
+            central.push(new Uint8Array(c.buffer), name);
+            off += 30 + name.length + e.raw.length;
+        }
+        const csize = central.reduce((a, x) => a + x.length, 0), end = new DataView(new ArrayBuffer(22));
+        end.setUint32(0, 0x06054b50, true); end.setUint16(8, entries.length, true); end.setUint16(10, entries.length, true); end.setUint32(12, csize, true); end.setUint32(16, off, true);
+        return new Blob([...parts, ...central, new Uint8Array(end.buffer)], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+    }
+    const entryOf = async (name, u8, deflate) => ({ name, method: deflate ? 8 : 0, crc: crc32(u8), usize: u8.length, raw: deflate ? await pipe(u8, new CompressionStream('deflate-raw')) : u8 });
+    const textOf = async e => new TextDecoder().decode(e.method === 8 ? await pipe(e.raw, new DecompressionStream('deflate-raw')) : e.raw);
+
+    /**
+     * Puts the embedded objects back into the packed Word file: each marker run becomes a w:object (VML picture + OLE object),
+     * as Word writes it, so a double-click opens the drawing in ChemDraw (or the spectrum in MestReNova) again.
+     */
+    async function embedOle(blob, oles) {
+        if (!oles || !oles.length) return blob;
+        const entries = zipEntries(new Uint8Array(await blob.arrayBuffer()));
+        const get = n => entries.find(e => e.name === n);
+        const docE = get('word/document.xml'), relE = get('word/_rels/document.xml.rels'), ctE = get('[Content_Types].xml');
+        if (!docE || !relE || !ctE) return blob;
+        let xml = await textOf(docE), rels = await textOf(relE), ct = await textOf(ctE);
+        const SHAPETYPE = '<v:shapetype id="_x0000_t75" coordsize="21600,21600" o:spt="75" o:preferrelative="t" path="m@4@5l@4@11@9@11@9@5xe" filled="f" stroked="f"><v:stroke joinstyle="miter"/><v:formulas>'
+            + ['if lineDrawn pixelLineWidth 0', 'sum @0 1 0', 'sum 0 0 @1', 'prod @2 1 2', 'prod @3 21600 pixelWidth', 'prod @3 21600 pixelHeight', 'sum @0 0 1', 'prod @6 1 2', 'prod @7 21600 pixelWidth', 'sum @8 21600 0', 'prod @7 21600 pixelHeight', 'sum @10 21600 0'].map(f => `<v:f eqn="${f}"/>`).join('')
+            + '</v:formulas><v:path o:extrusionok="f" gradientshapeok="t" o:connecttype="rect"/><o:lock v:ext="edit" aspectratio="t"/></v:shapetype>';
+        const added = [], relAdd = [];
+        let first = true, used = 0;
+        const re = new RegExp(`<w:r>(?:<w:rPr>(?:(?!</w:rPr>)[\\s\\S])*</w:rPr>|<w:rPr/>)?<w:t(?: [^>]*)?>${OLE_MARK}(\\d+)${OLE_MARK}</w:t></w:r>`, 'g');
+        xml = xml.replace(re, (m, k) => {
+            const o = oles[Number(k)]; if (!o) return '';
+            const n = ++used, sid = `_x0000_i${1024 + n}`, rP = `rIdSiwPv${n}`, rO = `rIdSiwOle${n}`, ext = /^(emf|wmf|png|jpe?g)$/.test(o.ext) ? o.ext : 'png';
+            added.push({ name: `word/embeddings/siwObject${n}.bin`, data: o.data, deflate: true }, { name: `word/media/siwObject${n}.${ext}`, data: o.preview, deflate: ext === 'emf' || ext === 'wmf' });
+            relAdd.push(`<Relationship Id="${rP}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/siwObject${n}.${ext}"/>`,
+                `<Relationship Id="${rO}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/oleObject" Target="embeddings/siwObject${n}.bin"/>`);
+            const w = Math.round(o.w * 100) / 100, h = Math.round(o.h * 100) / 100;
+            const out = `<w:r><w:object w:dxaOrig="${Math.round(o.w * 20)}" w:dyaOrig="${Math.round(o.h * 20)}">${first ? SHAPETYPE : ''}<v:shape id="${sid}" type="#_x0000_t75" style="width:${w}pt;height:${h}pt" o:ole=""><v:imagedata r:id="${rP}" o:title=""/></v:shape>`
+                + `<o:OLEObject Type="Embed" ProgID="${esc(o.prog)}" ShapeID="${sid}" DrawAspect="Content" ObjectID="_${1900000000 + n}" r:id="${rO}"/></w:object></w:r>`;
+            first = false;
+            return out;
+        });
+        if (!used) return blob;
+        rels = rels.replace('</Relationships>', relAdd.join('') + '</Relationships>');
+        const types = { bin: 'application/vnd.openxmlformats-officedocument.oleObject', emf: 'image/x-emf', wmf: 'image/x-wmf', png: 'image/png', jpeg: 'image/jpeg', jpg: 'image/jpeg' };
+        Object.entries(types).forEach(([x, t]) => { if (!new RegExp(`Extension="${x}"`, 'i').test(ct)) ct = ct.replace('</Types>', `<Default Extension="${x}" ContentType="${t}"/></Types>`); });
+        const enc = new TextEncoder(), repl = { 'word/document.xml': xml, 'word/_rels/document.xml.rels': rels, '[Content_Types].xml': ct };
+        const out = [];
+        for (const e of entries) out.push(repl[e.name] !== undefined ? await entryOf(e.name, enc.encode(repl[e.name]), true) : e);
+        for (const a of added) out.push(await entryOf(a.name, a.data, a.deflate));
+        return zipFile(out);
+    }
+
+    SIW.exporter = { buildDocx, embedOle };
 })(typeof window !== 'undefined' ? window : globalThis);
