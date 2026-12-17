@@ -201,9 +201,9 @@
         if (has(c.procedure)) out.push({ k, g, kind: 'p', html: F.toHTML(mark(F.richText(c.procedure, { refNumber: refNum, product: F.productRuns(c) }))) + links });
         else out.push({ k, g, kind: links ? 'p' : 'ph', html: '<span class="swph">Procedure not written yet.</span>' + links });
         const d = c.data, bullets = [
-            F.tlcRuns(d.tlc), F.nmrRuns('h1', d.h1), F.nmrRuns('c13', d.c13), F.nmrRuns('f19', d.f19), F.nmrRuns('p31', d.p31),
+            F.mpRuns(d.mp), F.tlcRuns(d.tlc), F.nmrRuns('h1', d.h1), F.nmrRuns('c13', d.c13), F.nmrRuns('f19', d.f19), F.nmrRuns('p31', d.p31),
             F.nmrRuns('b11', d.b11), F.nmrRuns('si29', d.si29), F.irRuns(d.ir), F.hrmsRuns(d.hrms, C), F.eaRuns(d.ea, C, c.formula),
-            F.mpRuns(d.mp), F.rotationRuns(d.rot), has(d.other) ? F.richText(d.other, { refNumber: refNum }) : null
+            F.rotationRuns(d.rot), has(d.other) ? F.richText(d.other, { refNumber: refNum }) : null
         ].filter(Boolean);
         bullets.forEach(r => out.push({ k, g, kind: 'bl', html: F.toHTML(r) }));
         if (c.known) {
@@ -392,6 +392,9 @@
         renderTabs();
         const box = $('#swIns'); if (!box) return;
         const top = box.scrollTop;
+        // keep the field being typed in (or tabbed to) focused across the rebuild
+        const ae = doc.activeElement, fkey = ae && box.contains(ae) && ae.dataset ? (ae.dataset.b || (ae.id ? '#' + ae.id : '')) : '';
+        let fsel = null; try { fsel = fkey && ae.selectionStart !== undefined ? [ae.selectionStart, ae.selectionEnd] : null; } catch (e) { fsel = null; }
         if (S.tab === 'checks') box.innerHTML = checksHTML();
         else if (S.tab === 'spectra') box.innerHTML = spectraHTML();
         else if (S.tab === 'links') box.innerHTML = linksHTML();
@@ -401,6 +404,10 @@
         renderInlineIssues();
         if (S.keepScroll) box.scrollTop = top;
         S.keepScroll = false;
+        if (fkey) {
+            const n = fkey[0] === '#' ? box.querySelector(fkey) : box.querySelector(`[data-b="${CSS.escape(fkey)}"]`);
+            if (n) { n.focus({ preventScroll: true }); if (fsel) try { n.setSelectionRange(fsel[0], fsel[1]); } catch (e) { /* not a text field */ } }
+        }
     }
 
     const inp = (bind, val, attrs) => `<input data-b="${esc(bind)}" value="${esc(val)}" ${attrs || ''}>`;
@@ -487,13 +494,14 @@
             <div class="sw-fl" style="--c:4;margin-top:8px">${fld('Appearance', 'c|appearance', c.appearance, 'placeholder="colourless oil"', 'span2')}
               <label class="span2">Mass<span class="sw-row" style="flex-wrap:nowrap">${inp('c|yield.mass', c.yield.mass, 'style="flex:1;width:0"')}${sel('c|yield.massUnit', c.yield.massUnit, ['mg', 'g'], 'style="width:60px" aria-label="Mass unit"')}</span></label>
               ${fld('mmol', 'c|yield.mmol', c.yield.mmol)}
-              ${fld('Yield %', 'c|yield.pct', c.yield.pct)}${fld('Limiting reagent (mmol)', 'c|limitingMmol', c.limitingMmol, 'title="mmol of the limiting starting material, for the yield check"')}${fld('Yield note', 'c|yield.note', c.yield.note, 'placeholder="over two steps"', 'span2')}
+              ${fld('Yield %', 'c|yield.pct', c.yield.pct)}${fld('Yield note', 'c|yield.note', c.yield.note, 'placeholder="over two steps"', 'span2')}
               ${fld('dr', 'c|dr', c.dr, 'placeholder="5:1"')}${fld('dr determined by', 'c|drMethod', c.drMethod, 'placeholder="crude ¹H NMR"', 'span2')}${fld('ee %', 'c|ee', c.ee)}
             </div>`);
         if (c.known) {
             h += grp('Known compound', 'refs', `<p class="sw-help" style="margin:0 0 6px">Prints "The characterization data matched the reported values." with these references:</p>
               <div class="sw-chk">${p.references.length ? p.references.map((r, i) => chk(`(${i + 1}) ${esc(r.text.slice(0, 38))}…`, 'cref|' + r.id, (c.refs || []).includes(r.id))).join('') : '<span class="sw-mini">No references yet: add them in the References section.</span>'}</div>`);
         }
+        h += grp('Melting point', 'mp', `<div class="sw-fl" style="--c:3;margin:0">${fld('From °C', 'c|data.mp.lo', d.mp.lo)}${fld('To °C', 'c|data.mp.hi', d.mp.hi)}${fld('Solvent (optional)', 'c|data.mp.solvent', d.mp.solvent)}</div>`);
         h += grp('TLC', 'tlc', `<div class="sw-fl" style="--c:4;margin:0">${fld('Eluent', 'c|data.tlc.eluent', d.tlc.eluent, 'placeholder="EtOAc:Hexane"', 'span2')}${fld('Ratio', 'c|data.tlc.ratio', d.tlc.ratio, 'placeholder="1:9"')}${fld('R<sub>f</sub>', 'c|data.tlc.rf', d.tlc.rf)}${fld('Stain / visualization', 'c|data.tlc.stain', d.tlc.stain, 'placeholder="KMnO4, UV"', 'all')}</div>`);
         // ¹H table
         const rows = d.h1.peaks.map((pk, i) => `<tr><td>${inp(`c|data.h1.peaks.${i}.shift`, pk.shift, 'aria-label="δ"')}</td><td>${inp(`c|data.h1.peaks.${i}.shift2`, pk.shift2, 'aria-label="to δ (range)"')}</td><td>${inp(`c|data.h1.peaks.${i}.mult`, pk.mult, 'aria-label="multiplicity"')}</td><td>${inp(`c|data.h1.peaks.${i}.J`, (pk.J || []).join(', '), 'aria-label="J in Hz"')}</td><td>${inp(`c|data.h1.peaks.${i}.n`, pk.n, 'aria-label="number of H"')}</td><td class="x"><button type="button" data-sw="h1-del" data-i="${i}" aria-label="Delete peak">×</button></td></tr>`).join('');
@@ -520,12 +528,11 @@
               <label>Ion${sel('c|data.hrms.adduct', d.hrms.adduct, Object.keys(C.ADDUCTS), 'data-rr="1"')}</label>
               ${fld('Found', 'c|data.hrms.found', d.hrms.found, 'data-rr="1"')}
             </div>
-            <div class="sw-row" style="margin-top:6px">${has(c.formula) && !has(d.hrms.formula) ? `<button type="button" class="sw-bt sm" data-sw="hrms-formula">Use ${esc(c.formula)}</button>` : ''}
+            <div class="sw-row" style="margin-top:6px">
               <span class="sw-mini">${r ? (r.ok ? `calcd. for ${esc(r.ion)} = <b>${r.mz.toFixed(4)}</b>${Number.isFinite(ppmV) ? ` · Δ ${ppmV.toFixed(1)} ppm` : ''}` : esc(r.error)) : 'Enter the formula of M; the ion is worked out from the adduct.'}</span>
               <label class="sw-mini" style="margin-left:auto;display:inline-flex;gap:4px;align-items:center"><input type="checkbox" data-b="c|data.hrms.electron"${d.hrms.electron ? ' checked' : ''} data-rr="1"> electron mass</label></div>`);
         const ea = C.analysis(c.formula) || {};
         h += grp('Elemental analysis', 'ea', `<div class="sw-fl" style="--c:4;margin:0">${['C', 'H', 'N', 'S'].map(el => fld(`${el} found${ea[el] !== undefined ? ` (calcd ${ea[el].toFixed(2)})` : ''}`, `c|data.ea.found.${el}`, d.ea.found[el])).join('')}</div>`);
-        h += grp('Melting point', 'mp', `<div class="sw-fl" style="--c:3;margin:0">${fld('From °C', 'c|data.mp.lo', d.mp.lo)}${fld('To °C', 'c|data.mp.hi', d.mp.hi)}${fld('Solvent (optional)', 'c|data.mp.solvent', d.mp.solvent)}</div>`);
         if (c.chiral || has(d.rot.value)) h += grp('Optical rotation [α]<sub>D</sub>', 'rot,ee', `<div class="sw-fl" style="--c:4;margin:0">${fld('Value', 'c|data.rot.value', d.rot.value, 'placeholder="+12.3"')}${fld('T (°C)', 'c|data.rot.temp', d.rot.temp)}${fld('c (g/100 mL)', 'c|data.rot.c', d.rot.c)}${fld('Solvent', 'c|data.rot.solvent', d.rot.solvent)}</div>`);
         h += grp('Other data line', 'other', `<input data-b="c|data.other" value="${esc(d.other)}" style="width:100%" placeholder="e.g. UV-vis (MeCN): λmax 410 nm" aria-label="Other data line">`);
         h += `<datalist id="swSolv">${['CDCl3', 'DMSO-d6', 'CD3OD', 'C6D6', 'acetone-d6', 'CD3CN', 'CD2Cl2', 'D2O', 'toluene-d8', 'THF-d8'].map(x => `<option value="${x}">`).join('')}</datalist>
@@ -726,6 +733,11 @@
         else {
             const c = selCompound(); if (!c) return false;
             if (scope === 'c') {
+                // the HRMS formula follows the molecular formula until it is changed on its own (e.g. for a fragment)
+                if (path === 'formula' && (!has(c.data.hrms.formula) || c.data.hrms.formula === c.formula)) {
+                    c.data.hrms.formula = val;
+                    const h = $('#swIns [data-b="c|data.hrms.formula"]'); if (h && h !== t) h.value = val;
+                }
                 if (/\.J$/.test(path)) setPath(c, path, String(val).split(/[,;\s]+/).filter(Boolean));
                 else setPath(c, path, val);
             } else if (scope === 'clist') {
@@ -1139,7 +1151,8 @@
     // Rebuilding then would swallow that click, so wait until the pointer is released.
     function rerenderSoon() {
         if (S.ptrDown) { S.rrPending = true; return; }
-        S.keepScroll = true; renderAll();
+        // after the focus has moved on (Tab), so the field it moved to can be focused again after the rebuild
+        setTimeout(() => { if (S.ptrDown) { S.rrPending = true; return; } S.keepScroll = true; renderAll(); }, 0);
     }
     function toggleSection(sid, open) {
         const o = open === undefined ? S.collapsed.has(sid) : open;

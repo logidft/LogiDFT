@@ -114,6 +114,7 @@
             out.data = Object.assign({}, d.data);
             Object.keys(d.data).forEach(k => { out.data[k] = typeof d.data[k] === 'object' ? Object.assign({}, d.data[k], (c.data || {})[k]) : ((c.data || {})[k] !== undefined ? c.data[k] : d.data[k]); });
             out.data.ea.found = Object.assign({}, d.data.ea.found, ((c.data || {}).ea || {}).found);
+            if (!out.data.hrms.formula && out.formula) out.data.hrms.formula = out.formula;
             return out;
         });
         P.sections = (P.sections || []).map(s => Object.assign({ id: uid('s'), title: '', kind: '', blocks: [] }, s));

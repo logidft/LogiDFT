@@ -16,6 +16,19 @@
     const nmrHas = spec => spec && ((spec.peaks || []).some(p => has(p.shift)) || has(spec.raw));
     const TOKEN_RE = /\{\{\s*(compound|cmp|ref)\s*:\s*([^}]*?)\s*\}\}/g;
 
+    /** mmol of the limiting reagent: the "(… 0.300 mmol, 1.00 equiv)" of the procedure; null when there is none or more than one. */
+    function limitingFrom(text) {
+        const found = [];
+        String(text || '').replace(/\(([^()]*)\)/g, (m, inner) => {
+            if (!/(^|[\s,;])1(\.0+)?\s*equiv/i.test(inner)) return m;
+            const q = /(\d+(?:\.\d+)?)\s*(mmol|[µμu]mol|mol)\b/i.exec(inner);
+            if (q) found.push(Number(q[1]) * ({ mmol: 1, mol: 1000 }[q[2].toLowerCase()] || 0.001));
+            return m;
+        });
+        const uniq = [...new Set(found)];
+        return uniq.length === 1 ? uniq[0] : null;
+    }
+
     function compoundIssues(P, c) {
         const C = SIW.chem, out = [];
         const add = (level, field, msg, fix) => out.push({ level, cid: c.id, field, msg, fix });
@@ -72,14 +85,17 @@
                     { label: `Use ${v} mmol`, apply: () => { c.yield.mmol = v; } });
             }
         }
-        if ((has(y.mmol) || (counts && has(y.mass))) && has(c.limitingMmol) && has(y.pct)) {
+        // yield % against the reagent used at 1.0 equiv in the procedure (skipped for yields over several steps)
+        const lim = limitingFrom(c.procedure);
+        const multi = /overall|steps?\b/i.test(y.note || '') || /\bstep\s+[ivx\d]+\s*:/i.test(c.procedure || '');
+        if ((has(y.mmol) || (counts && has(y.mass))) && lim && has(y.pct) && !multi) {
             // the mmol from the mass is more precise than the rounded mmol that is written
             const MW = counts ? C.molarMass(counts) : 0;
             const mmol = MW && has(y.mass) ? Number(y.mass) * (y.massUnit === 'g' ? 1000 : 1) / MW : Number(y.mmol);
-            const calc = mmol / Number(c.limitingMmol) * 100;
+            const calc = mmol / lim * 100;
             if (Number.isFinite(calc) && Math.abs(calc - Number(y.pct)) > 1.5) {
                 const v = String(Math.round(calc));
-                add('warn', 'yield', `${mmol.toFixed(3)} mmol of product from ${c.limitingMmol} mmol of limiting reagent is ${calc.toFixed(1)}%, but ${y.pct}% is written.`,
+                add('warn', 'yield', `${mmol.toFixed(3)} mmol of product from ${lim} mmol of the reagent used at 1.0 equiv is ${calc.toFixed(1)}%, but ${y.pct}% is written.`,
                     { label: `Use ${v}%`, apply: () => { c.yield.pct = v; } });
             }
         }
@@ -203,5 +219,5 @@
         };
     }
 
-    SIW.checks = { compoundIssues, projectIssues, all, status };
+    SIW.checks = { limitingFrom, compoundIssues, projectIssues, all, status };
 })(typeof window !== 'undefined' ? window : globalThis);
