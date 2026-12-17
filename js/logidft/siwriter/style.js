@@ -81,7 +81,7 @@
      * a chosen colour fills the button (text white or near-black, whichever reads better) and colours the text link,
      * darkened when needed so it stays readable on white paper.
      */
-    const LINK_DEFAULT = { bg: '#1f2f86', tx: '#ffffff', ink: '#1d4ed8', hover: '#2a3fb0' };
+    const LINK_DEFAULT = { bg: '#1f2f86', tx: '#ffffff', ink: '#1d4ed8', hover: '#2a3fb0', bd: '#18246a' };
     const LINK_PRESETS = [['', 'Navy (default)', '#1f2f86'], ['#a16207', 'LogiDFT gold', '#a16207'], ['#1d4ed8', 'Blue', '#1d4ed8'], ['#0f766e', 'Teal', '#0f766e'],
         ['#15803d', 'Green', '#15803d'], ['#9f1239', 'Maroon', '#9f1239'], ['#6d28d9', 'Violet', '#6d28d9'], ['#111827', 'Black', '#111827']];
     function linkColors(c) {
@@ -95,7 +95,7 @@
         const bg = '#' + m[1].toLowerCase();
         const tx = con(bg, '#ffffff') >= con(bg, '#111111') ? '#ffffff' : '#111111';
         let ink = bg, n = 0; while (con(ink, '#ffffff') < 4.5 && n++ < 16) ink = mix(ink, '#000000', 0.1);
-        return { bg, tx, ink, hover: mix(bg, tx === '#ffffff' ? '#ffffff' : '#000000', 0.15) };
+        return { bg, tx, ink, hover: mix(bg, tx === '#ffffff' ? '#ffffff' : '#000000', 0.15), bd: mix(bg, '#000000', 0.22) };   // bd: the 1px border, as on the app's buttons
     }
 
     SIW.style = { ELEMENTS, FONTS, PAGES, PRESETS, preset, upgrade, geom, css, CM, linkColors, LINK_PRESETS };

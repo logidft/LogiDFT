@@ -30,12 +30,14 @@
             const walk = (node, f, sink) => {
                 node.childNodes.forEach(n => {
                     if (n.nodeType === 3) {
-                        const t = n.nodeValue.replace(/\u00a0/g, ' ');
+                        let t = n.nodeValue.replace(/\u00a0/g, ' ');
                         if (!t) return;
+                        if (f.btn) t = '\u00a0' + t.trim() + '\u00a0\u2060';   // padded inside its border, like the app's buttons
                         sink.push(new D.TextRun({
                             text: t, font: f.font, size: Math.round(f.size * 2) * (f.sup || f.sub ? 1 : 1),
                             bold: f.b, italics: f.i, superScript: f.sup, subScript: f.sub, color: f.color,
-                            shading: f.btn ? { type: D.ShadingType.CLEAR, fill: hex(f.btn.bg), color: 'auto' } : undefined
+                            shading: f.btn ? { type: D.ShadingType.CLEAR, fill: hex(f.btn.bg), color: 'auto' } : undefined,
+                            border: f.btn ? { style: D.BorderStyle.SINGLE, size: 4, color: hex(f.btn.bd || f.btn.bg), space: 0 } : undefined
                         }));
                         return;
                     }

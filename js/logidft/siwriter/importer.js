@@ -158,7 +158,7 @@
             for (let k = runs.length - 1; k >= 0; k--) if (runs[k].link && runs[k].link[0] === '#' && /^[\s.·_\-]*(View|Go to|Back to|See)\b/i.test(runs.filter(r => r.link === runs[k].link).map(r => r.t).join(''))) { nav.unshift(runs[k]); runs.splice(k, 1); }
             const navLinks = [];
             nav.forEach(r => { const last = navLinks[navLinks.length - 1]; if (last && last.to === r.link.slice(1)) { last.text += r.t; last.shd = last.shd || r.shd; } else navLinks.push({ to: r.link.slice(1), text: r.t, shd: r.shd, color: r.color }); });
-            navLinks.forEach(n => { n.text = n.text.replace(/^[\s.·_\-]+|[\s.·_\-]+$/g, ''); });
+            navLinks.forEach(n => { n.text = n.text.replace(/[\u200b\u2060\ufeff]/g, '').replace(/^[\s.·_\-]+|[\s.·_\-]+$/g, ''); });
             if (navLinks.length) {   // the dots / spaces that padded the link ("… 60%). ....") go with it
                 let dot = false;
                 while (runs.length && /^[\s.·_]*$/.test(runs[runs.length - 1].t)) { dot = dot || runs[runs.length - 1].t.includes('.'); runs.pop(); }

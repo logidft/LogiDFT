@@ -447,11 +447,11 @@
         let css = SIW.style.css(style()).split('\n').map(r => r.replace(/^\.sw-/, '.swmain .sw-').replace(/,\.sw-/g, ',.swmain .sw-')).join('\n')
             + '\n' + SIW.style.css(style()).split('\n').map(r => r.replace(/^\.sw-/, '#swPrint .sw-').replace(/,\.sw-/g, ',#swPrint .sw-')).join('\n');
         const lc = SIW.style.linkColors(P().settings.linkColor);
-        const lk = sc => `${sc} .sw-flow a.sw-vb{background:${lc.bg};color:${lc.tx}!important}${sc} .sw-flow a.sw-vb:hover{background:${lc.hover}}${sc} .sw-flow a.sw-vt{color:${lc.ink}}`;
+        const lk = sc => `${sc} .sw-flow a.sw-vb{background:${lc.bg};border-color:${lc.bd};color:${lc.tx}!important}${sc} .sw-flow a.sw-vb:hover{background:${lc.hover}}${sc} .sw-flow a.sw-vt{color:${lc.ink}}`;
         css += '\n' + lk('.swmain') + '\n' + lk('#swPrint');
         if (P().settings.backColor) {   // the back link ("View Procedure") in its own colour
             const bc = SIW.style.linkColors(P().settings.backColor);
-            ['.swmain', '#swPrint'].forEach(sc => { css += `\n${sc} .sw-flow a.sw-lk.sw-vb[data-link^="compound:"]{background:${bc.bg};color:${bc.tx}!important}${sc} .sw-flow a.sw-lk.sw-vb[data-link^="compound:"]:hover{background:${bc.hover}}${sc} .sw-flow a.sw-lk.sw-vt[data-link^="compound:"]{color:${bc.ink}}`; });
+            ['.swmain', '#swPrint'].forEach(sc => { css += `\n${sc} .sw-flow a.sw-lk.sw-vb[data-link^="compound:"]{background:${bc.bg};border-color:${bc.bd};color:${bc.tx}!important}${sc} .sw-flow a.sw-lk.sw-vb[data-link^="compound:"]:hover{background:${bc.hover}}${sc} .sw-flow a.sw-lk.sw-vt[data-link^="compound:"]{color:${bc.ink}}`; });
         }
         if (tag.textContent !== css) tag.textContent = css;
     }
@@ -999,12 +999,12 @@
             <div class="sw-lkcol"><span class="sw-mini">Link colour</span>
               ${SIW.style.LINK_PRESETS.map(([v, l, c]) => `<button type="button" class="sw-lkdot" data-sw="link-col" data-v="${v}" style="--c:${c}" title="${esc(l)}" aria-label="${esc(l)}" aria-pressed="${String((st.linkColor || '') === v)}"></button>`).join('')}
               <label class="sw-lkcus${st.linkColor && !SIW.style.LINK_PRESETS.some(x => x[0] === st.linkColor) ? ' on' : ''}" title="Custom colour"><input type="color" data-b="set|linkColor" data-rr="1" value="${esc(SIW.style.linkColors(st.linkColor).bg)}" aria-label="Custom link colour"></label>
-              <span class="sw-lkdemo" aria-hidden="true"><a class="${st.linkLook === 'text' ? 'sw-vt' : 'sw-vb'}" style="${(lc => st.linkLook === 'text' ? `color:${lc.ink}` : `background:${lc.bg};color:${lc.tx}`)(SIW.style.linkColors(st.linkColor))}">${esc((st.linkLabel || 'View {type}').replace('{type}', '¹H'))}</a></span></div>
+              <span class="sw-lkdemo" aria-hidden="true"><a class="${st.linkLook === 'text' ? 'sw-vt' : 'sw-vb'}" style="${(lc => st.linkLook === 'text' ? `color:${lc.ink}` : `background:${lc.bg};border-color:${lc.bd};color:${lc.tx}`)(SIW.style.linkColors(st.linkColor))}">${esc((st.linkLabel || 'View {type}').replace('{type}', '¹H'))}</a></span></div>
             <div class="sw-lkcol"><span class="sw-mini">Back link colour</span>
               <button type="button" class="sw-bt sm" data-sw="back-col" data-v="same" aria-pressed="${String(!st.backColor)}">Same</button>
               ${SIW.style.LINK_PRESETS.map(([v, l, c]) => [v || c, l, c]).map(([v, l, c]) => `<button type="button" class="sw-lkdot" data-sw="back-col" data-v="${v}" style="--c:${c}" title="${esc(l)}" aria-label="${esc(l)} back link" aria-pressed="${String((st.backColor || '') === v)}"></button>`).join('')}
               <label class="sw-lkcus${st.backColor && !SIW.style.LINK_PRESETS.some(x => x[0] === st.backColor) ? ' on' : ''}" title="Custom colour"><input type="color" data-b="set|backColor" data-rr="1" value="${esc(SIW.style.linkColors(st.backColor || st.linkColor).bg)}" aria-label="Custom back link colour"></label>
-              <span class="sw-lkdemo" aria-hidden="true"><a class="${st.linkLook === 'text' ? 'sw-vt' : 'sw-vb'}" style="${(lc => st.linkLook === 'text' ? `color:${lc.ink}` : `background:${lc.bg};color:${lc.tx}`)(SIW.style.linkColors(st.backColor || st.linkColor))}">${esc(st.backLabel || 'View Procedure')}</a></span></div>
+              <span class="sw-lkdemo" aria-hidden="true"><a class="${st.linkLook === 'text' ? 'sw-vt' : 'sw-vb'}" style="${(lc => st.linkLook === 'text' ? `color:${lc.ink}` : `background:${lc.bg};border-color:${lc.bd};color:${lc.tx}`)(SIW.style.linkColors(st.backColor || st.linkColor))}">${esc(st.backLabel || 'View Procedure')}</a></span></div>
             <p class="sw-help">The same links and colours are used in the Word file and in the PDF. Navy is the designed default.</p>`);
         if (bad.length) h += grp('Broken', 'bad', bad.map(l => `<div class="sw-iss error" data-lk="${esc(l.k)}"><span class="ic2">✕</span><span class="tx"><b>${esc(fromLabel(l.k))}</b> → ${what(l)} <b>${esc(l.id)}</b> does not exist.</span></div>`).join(''), `<span class="sw-errc">${bad.length}</span>`);
         const rows = [];
