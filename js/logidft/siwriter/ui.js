@@ -67,7 +67,7 @@
         main.innerHTML = `
   <aside class="sw-col sw-left" aria-label="Outline">
     <div class="sw-ph">Outline<span class="r"><button type="button" class="sw-bt sm" data-sw="add-compound" title="Add a compound to the selected section">+ Compound</button></span></div>
-    <div class="sw-search"><input type="search" id="swSearch" placeholder="Search compounds, sections, text…" aria-label="Search the outline"></div>
+    <div class="sw-search"><input type="search" id="swSearch" placeholder="Search compounds, data, text…  (Ctrl+K)" aria-label="Search the outline" title="Every word must appear: try “3a CDCl3”, “Pd(OAc)2”, “doublet 7.26”. Enter opens the next match, Esc clears."><span id="swSearchN" class="sw-mini" aria-live="polite"></span></div>
     <div class="sw-tree" id="swTree" role="tree" aria-label="Sections and compounds"></div>
     <div class="sw-legend"><span><i style="background:#22c55e"></i>procedure</span><span><i style="background:#38bdf8"></i>data complete</span><span><i style="background:#c084fc"></i>spectra</span><span><i style="background:#f59e0b"></i>needs attention</span></div>
     <div class="sw-stats" id="swStats"></div>
@@ -103,45 +103,79 @@
     }
 
     // ------------------------------------------------------------------ outline
+    // ------------------------------------------------------------------ outline search: every word must appear somewhere in the item
+    const plain = t => String(t || '').replace(/\{\{[^}]*\}\}|\*\*|[*^_{}]/g, '');
+    function compoundHaystack(c) {
+        const d = c.data || {}, parts = [['ID', c.id], ['name', c.name], ['formula', c.formula], ['procedure', plain(c.procedure)], ['appearance', c.appearance], ['note', c.note]];
+        const nmr = k => d[k] && (d[k].peaks || []).length ? `(${d[k].freq} MHz, ${d[k].solvent}) δ ` + (d[k].peaks || []).map(x => [x.shift + (x.shift2 ? '–' + x.shift2 : ''), x.mult, x.J && x.J.length ? 'J = ' + [].concat(x.J).join(', ') : '', x.n ? x.n + 'H' : ''].filter(Boolean).join(' ')).join(', ') : '';
+        parts.push(['¹H NMR', nmr('h1')], ['¹³C NMR', nmr('c13')], ['¹⁹F NMR', nmr('f19')], ['³¹P NMR', nmr('p31')]);
+        if (d.hrms) parts.push(['HRMS', [d.hrms.source, d.hrms.formula, d.hrms.adduct, d.hrms.found].join(' ')]);
+        if (d.tlc) parts.push(['TLC', [d.tlc.eluent, d.tlc.ratio, d.tlc.rf, d.tlc.stain].join(' ')]);
+        if (d.ir) parts.push(['IR', (d.ir.bands || []).join(' ')]);
+        if (d.mp) parts.push(['mp', [d.mp.lo, d.mp.hi, d.mp.solvent].join(' ')]);
+        parts.push(['other data', d.other], ['spectra', (c.spectra || []).map(x => x.file + ' ' + (x.caption || '')).join(' ')]);
+        return parts;
+    }
+    const qWords = q => q.toLowerCase().split(/\s+/).filter(Boolean);
+    function hitWhere(parts, words) {
+        const all = parts.map(x => String(x[1] || '')).join(' ').toLowerCase();
+        if (!words.every(w => all.includes(w))) return null;
+        const head = parts.slice(0, 3).map(x => String(x[1] || '').toLowerCase()).join(' ');
+        if (words.every(w => head.includes(w))) return { where: '' };
+        const rest = words.filter(w => !head.includes(w));
+        const hit = parts.slice(3).find(x => rest.some(w => String(x[1] || '').toLowerCase().includes(w)));
+        if (!hit) return { where: '' };
+        const t = String(hit[1]), i = t.toLowerCase().indexOf(rest.find(w => t.toLowerCase().includes(w)));
+        return { where: hit[0], snip: (i > 18 ? '…' : '') + t.slice(Math.max(0, i - 18), i + 40).replace(/\s+/g, ' ') };
+    }
+    const mark = (html, words) => !words.length ? html : html.replace(/(<[^>]*>)|([^<]+)/g, (m, tag, txt) => tag || txt.replace(new RegExp('(' + words.map(w => esc(w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')', 'gi'), '<mark>$1</mark>'));
     function rowsForOutline() {
-        const p = P(), rows = [], q = S.search.trim().toLowerCase();
-        const match = (...t) => !q || t.some(x => String(x || '').toLowerCase().includes(q));
-        if (match('title page', p.meta.title)) rows.push({ key: 'meta', d: 0, html: `<span class="car"></span><span class="num"></span><span class="nm">Title page</span>` });
-        if (match('table of contents')) rows.push({ key: 'toc', d: 0, html: `<span class="car"></span><span class="num"></span><span class="nm">Table of Contents</span><span class="swtag">auto</span>` });
+        const p = P(), rows = [], words = qWords(S.search), q = words.length > 0;
+        const match = (...t) => !q || words.every(w => t.some(x => String(x || '').toLowerCase().includes(w)));
+        const snip = h => h && h.where ? `<span class="sw-hit">${esc(h.where)}: ${mark(esc(h.snip), words)}</span>` : '';
+        S.hits = 0;
+        if (match('title page', p.meta.title, p.meta.authors)) rows.push({ key: 'meta', d: 0, hit: q, html: `<span class="car"></span><span class="num"></span><span class="nm">${mark('Title page', words)}</span>` });
+        if (match('table of contents')) rows.push({ key: 'toc', d: 0, hit: q, html: `<span class="car"></span><span class="num"></span><span class="nm">${mark('Table of Contents', words)}</span><span class="swtag">auto</span>` });
         p.sections.forEach((s, si) => {
-            const open = !S.collapsed.has(s.id) || !!q;
+            const open = !S.collapsed.has(s.id) || q;
+            const secHit = q && match(s.title);
             const kids = [];
             let sub = 0;
             s.blocks.forEach(b => {
                 if (b.type === 'compound') {
                     const c = M.compoundById(p, b.cid); if (!c) return;
-                    if (!match(c.id, c.name, c.formula)) return;
+                    const h = q && !secHit ? hitWhere(compoundHaystack(c), words) : { where: '' };
+                    if (!h) return;
                     const st = K.status(p, c, S.issues);
                     const dots = `<span class="sw-dots" aria-hidden="true"><i class="p ${st.procedure}"></i><i class="d ${st.data}"></i><i class="s ${st.spectra}"></i></span>`;
-                    kids.push({ key: 'c:' + c.id, bid: b.id, sid: s.id, d: 1, drag: true, label: `${c.id} ${c.name}`, html: `<span class="cid">${esc(c.id || '?')}</span><span class="nm">${esc(c.name || 'unnamed compound')}</span>${dots}` });
+                    kids.push({ key: 'c:' + c.id, bid: b.id, sid: s.id, d: 1, drag: true, hit: q && !secHit, label: `${c.id} ${c.name}`, html: `<span class="cid">${mark(esc(c.id || '?'), words)}</span><span class="nm">${mark(esc(c.name || 'unnamed compound'), words)}${snip(h)}</span>${dots}` });
                 } else if (b.type === 'h2') {
                     sub++;
-                    if (match(b.text)) kids.push({ key: 'b:' + b.id, bid: b.id, sid: s.id, d: 1, drag: true, html: `<span class="num">${si + 1}.${sub}</span><span class="nm">${esc(b.text || 'Sub-heading')}</span>` });
+                    if (secHit || match(b.text)) kids.push({ key: 'b:' + b.id, bid: b.id, sid: s.id, d: 1, drag: true, hit: q && !secHit, html: `<span class="num">${si + 1}.${sub}</span><span class="nm">${mark(esc(b.text || 'Sub-heading'), words)}</span>` });
                 } else if (b.type === 'gp') {
-                    if (match(b.title, b.text)) kids.push({ key: 'b:' + b.id, bid: b.id, sid: s.id, d: 1, drag: true, html: `<span class="num">GP</span><span class="nm">${esc(b.title || 'General procedure')}</span>` });
-                } else if (match(b.text)) {
-                    kids.push({ key: 'b:' + b.id, bid: b.id, sid: s.id, d: 1, drag: true, cls: 'dim', html: `<span class="num">¶</span><span class="nm">${esc(String(b.text || 'Empty paragraph').replace(/\{\{[^}]*\}\}|\*\*|[*^_{}]/g, '').slice(0, 80))}</span>` });
+                    if (secHit || match(b.title, plain(b.text))) kids.push({ key: 'b:' + b.id, bid: b.id, sid: s.id, d: 1, drag: true, hit: q && !secHit, html: `<span class="num">GP</span><span class="nm">${mark(esc(b.title || 'General procedure'), words)}${q && !match(b.title) ? snip(hitWhere([['', ''], ['', ''], ['', ''], ['text', plain(b.text)]], words)) : ''}</span>` });
+                } else if (secHit || match(plain(b.text))) {
+                    const t = plain(b.text), lo = t.toLowerCase(), i = q ? Math.max(0, lo.indexOf(words[0]) - 20) : 0;
+                    kids.push({ key: 'b:' + b.id, bid: b.id, sid: s.id, d: 1, drag: true, hit: q && !secHit, cls: 'dim', html: `<span class="num">¶</span><span class="nm">${mark(esc(((i ? '…' : '') + t.slice(i, i + 80)) || 'Empty paragraph'), words)}</span>` });
                 }
             });
+            if (s.kind === 'refs' && q && !secHit) p.references.forEach((r, i) => { if (match(r.text, r.doi)) kids.push({ key: 's:' + s.id, sid: s.id, d: 1, hit: true, cls: 'dim', html: `<span class="num">(${i + 1})</span><span class="nm">${mark(esc(r.text.slice(0, 90)), words)}</span>` }); });
             const tag = s.kind === 'refs' ? `<span class="swtag">${p.references.length}</span>` : s.kind === 'spectra' ? '<span class="swtag">auto</span>' : s.kind === 'dft' ? '<span class="swtag">from Analyse</span>' : '';
-            if (!q || kids.length || match(s.title)) {
-                rows.push({ key: 's:' + s.id, sid: s.id, d: 0, cls: 'sec', sec: true, open, html: `<span class="car">${s.blocks.length ? (open ? '▼' : '▶') : ''}</span><span class="num">${si + 1}</span><span class="nm">${esc(s.title)}</span>${tag}` });
+            if (!q || kids.length || secHit) {
+                rows.push({ key: 's:' + s.id, sid: s.id, d: 0, cls: 'sec', sec: true, open, hit: secHit, html: `<span class="car">${s.blocks.length ? (open ? '▼' : '▶') : ''}</span><span class="num">${si + 1}</span><span class="nm">${mark(esc(s.title), words)}</span>${tag}` });
                 if (open) rows.push(...kids);
             }
         });
+        S.hits = rows.filter(r => r.hit).length;
         return rows;
     }
     function renderOutline() {
         const tree = $('#swTree'); if (!tree) return;
         const rows = rowsForOutline(), cur = selKey();
         const focusKey = doc.activeElement && doc.activeElement.closest && doc.activeElement.closest('#swTree') ? doc.activeElement.dataset.key : null;
-        tree.innerHTML = rows.map(r => `<div class="sw-tr ${r.cls || ''}${r.key === cur ? ' sel' : ''}" role="treeitem" style="--d:${r.d}" data-key="${esc(r.key)}"${r.bid ? ` data-bid="${esc(r.bid)}"` : ''}${r.sid ? ` data-sid="${esc(r.sid)}"` : ''}${r.sec ? ` aria-expanded="${r.open}"` : ''} aria-selected="${r.key === cur}" tabindex="${r.key === cur ? 0 : -1}"${r.drag ? ' draggable="true"' : ''}>${r.html}</div>`).join('')
-            || '<div class="sw-empty">Nothing matches the search.</div>';
+        tree.innerHTML = rows.map(r => `<div class="sw-tr ${r.cls || ''}${r.hit ? ' hit' : ''}${r.key === cur ? ' sel' : ''}" role="treeitem" style="--d:${r.d}" data-key="${esc(r.key)}"${r.bid ? ` data-bid="${esc(r.bid)}"` : ''}${r.sid ? ` data-sid="${esc(r.sid)}"` : ''}${r.sec ? ` aria-expanded="${r.open}"` : ''} aria-selected="${r.key === cur}" tabindex="${r.key === cur ? 0 : -1}"${r.drag ? ' draggable="true"' : ''}>${r.html}</div>`).join('')
+            || `<div class="sw-empty">Nothing matches “${esc(S.search.trim())}”.<br>The search looks in IDs, names, formulas, procedures, NMR/HRMS/TLC/IR data, spectra file names, paragraphs and references.</div>`;
+        const cnt = $('#swSearchN'); if (cnt) cnt.textContent = S.search.trim() ? `${S.hits} match${S.hits === 1 ? '' : 'es'}` : '';
         if (!tree.querySelector('[tabindex="0"]')) { const f = tree.querySelector('.sw-tr'); if (f) f.tabIndex = 0; }
         if (focusKey) { const r = tree.querySelector(`[data-key="${CSS.escape(focusKey)}"]`); if (r) r.focus(); }
         const p = P(), st = $('#swStats');
@@ -154,7 +188,7 @@
         S.sel = sel;
         // the Spectra and Style tabs stay open while you move through the outline
         if (!['edit', 'spectra', 'style'].includes(S.tab) && !(opts && opts.keepTab)) S.tab = 'edit';
-        renderOutline(); renderTabs(); renderInspector(); markPreviewSelection(opts && opts.scroll !== false);
+        renderOutline(); renderTabs(); renderInspector(); markPreviewSelection(!(opts && opts.scroll === false));
     }
     function selFromKey(key, row) {
         if (key === 'meta' || key === 'toc') return { kind: key };
@@ -478,7 +512,7 @@
         if (s.kind === 'section' || s.kind === 'refs') {
             const sec = p.sections.find(x => x.id === s.sid); if (!sec) return '';
             const i = p.sections.indexOf(sec);
-            let body = `<div class="sw-fl" style="--c:1">${fld(`Section ${i + 1} title`, 'sec|title', sec.title)}</div>`;
+            let body = `<div class="sw-fl" style="--c:1">${fld(`Section ${i + 1} title`, 'sec|title', sec.title)}</div><div class="sw-gi" data-f="title"></div>`;
             if (sec.kind === 'refs') body += refsHTML();
             else if (sec.kind === 'spectra') body += '<p class="sw-help">Spectra pages are generated from the spectra attached to each compound (spectra manager comes in the next stage).</p>';
             else {
@@ -490,6 +524,11 @@
                       It updates whenever you come back to the SI Writer. The text, figure and which parts are included are set in Analyse › SI Document.</p>
                       <button type="button" class="sw-bt sm" data-sw="open-analyse-si">Open Analyse › SI Document</button>`);
                     body += '<p class="sw-help">Paragraphs added here come before the calculations.</p>';
+                }
+                if (!sec.kind && /general|method|information|material/i.test(sec.title)) {
+                    const n = sec.blocks.filter(b => b.auto === 'gm').length;
+                    body += grp('Write from the data', 'gm', `<p class="sw-help" style="margin:0 0 6px">Writes the general information, chromatography, NMR (frequencies, solvents with their residual peaks, the multiplicities you used), HRMS (ionization sources used), IR, melting point, optical rotation, HPLC and elemental-analysis paragraphs from what the compounds and reaction tables contain. Instrument names are left as ‹…› to fill in.</p>
+                      <button type="button" class="sw-bt sm pri" data-sw="write-gm">${n ? 'Rewrite' : 'Write'} General Methods from my data</button>`);
                 }
                 body += `<div class="sw-row" style="margin:4px 0 10px"><button type="button" class="sw-bt sm" data-sw="add-block" data-t="p">+ Paragraph</button><button type="button" class="sw-bt sm" data-sw="add-block" data-t="h2">+ Sub-heading</button><button type="button" class="sw-bt sm" data-sw="add-block" data-t="gp">+ General procedure</button><button type="button" class="sw-bt sm" data-sw="add-compound">+ Compound</button></div>`;
             }
@@ -504,8 +543,9 @@
             if (b.type === 'h2') body += `<div class="sw-fl" style="--c:1">${fld('Sub-heading', 'blk|text', b.text)}</div>`;
             else {
                 if (b.type === 'gp') body += `<div class="sw-fl" style="--c:1">${fld('Name', 'blk|title', b.title, 'placeholder="General Procedure A"')}</div>`;
-                body += `<textarea rows="9" data-b="blk|text" id="swBlkText" aria-label="Text">${esc(b.text)}</textarea>${tokenBar('swBlkText', false)}`;
+                body += `<textarea rows="9" data-b="blk|text" id="swBlkText" aria-label="Text" data-phr="1" spellcheck="true" lang="en">${esc(b.text)}</textarea><div class="sw-phr" data-for="swBlkText"></div>${tokenBar('swBlkText', false)}`;
             }
+            body += '<div class="sw-gi" data-f="text"></div>';
             body += `<div class="sw-row" style="margin-top:10px"><button type="button" class="sw-bt sm" data-sw="blk-up">Move up</button><button type="button" class="sw-bt sm" data-sw="blk-down">Move down</button><button type="button" class="sw-bt sm danger" data-sw="blk-del">Delete</button></div>`;
             return body;
         }
@@ -524,6 +564,95 @@
           <div class="sw-gi" data-f="refs"></div></div></div>`;
     }
 
+    // ------------------------------------------------------------------ reaction table (auto-written procedure)
+    const RX_WORKUP = [['aq', 'Dilute, wash with water and brine, dry, concentrate'], ['nh4cl', 'Quench with sat. NH4Cl, extract ×3, dry, concentrate'], ['nahco3', 'Quench with sat. NaHCO3, extract ×3, dry, concentrate'], ['celite', 'Filter through Celite, concentrate'], ['conc', 'Concentrate only'], ['none', 'No work-up']];
+    const RX_PURIF = [['fcc', 'Flash column chromatography'], ['ptlc', 'Preparative TLC'], ['recryst', 'Recrystallization'], ['none', 'None']];
+    const RX_VESSEL = ['An oven-dried 10 mL Schlenk tube equipped with a magnetic stir bar', 'An oven-dried 25 mL round-bottom flask equipped with a magnetic stir bar', 'An oven-dried 8 mL screw-cap vial equipped with a magnetic stir bar', 'A flame-dried 50 mL two-necked round-bottom flask equipped with a magnetic stir bar'];
+    function rowInfo(c, r) { const A = SIW.auto; return A && r && String(r.name || '').trim() ? (A.rows({ scale: c.rx.scale, rows: [r] }, P())[0] || {}) : {}; }
+    function rxCell(c, i) {
+        const A = SIW.auto, x = rowInfo(c, c.rx.rows[i]);
+        const mm = x.mmol !== null && x.mmol !== undefined ? A.fmtMmol(x.mmol) : '';
+        return x.amount ? `<b>${esc(x.amount)}</b><span class="sw-mini">${esc(x.eq !== null && x.eq !== undefined && x.eq < 0.5 ? A.fmtEquiv(x.eq) : mm)}</span>` : String(c.rx.rows[i].name || '').trim() ? `<span class="sw-warnc" title="Type the MW (or the compound's formula)">MW?</span>` : '';
+    }
+    function reactionHTML(c) {
+        const A = SIW.auto; if (!A) return '';
+        const p = P(); if (!c.rx) c.rx = A.newReaction();
+        const rx = c.rx, gps = [].concat(...p.sections.map(s => s.blocks.filter(b => b.type === 'gp')));
+        const rowsH = rx.rows.map((r, i) => { const x = rowInfo(c, r); return `<tr><td>${inp(`c|rx.rows.${i}.name`, r.name, `list="swReag" aria-label="Reagent ${i + 1}" placeholder="${i === 0 ? '1a' : 'Pd(OAc)2, Et3N …'}"`)}</td>
+            <td>${inp(`c|rx.rows.${i}.equiv`, r.equiv, 'aria-label="equiv" placeholder="1.0"')}</td><td>${inp(`c|rx.rows.${i}.conc`, r.conc, 'aria-label="Solution concentration (M)" placeholder="—" title="For a solution, e.g. 2.5 for n-BuLi (2.5 M)"')}</td>
+            <td>${inp(`c|rx.rows.${i}.mw`, r.mw, `aria-label="MW" data-rxmw="${i}" placeholder="${x.mw ? x.mw.toFixed(2) : 'MW'}" title="${x.how === 'list' ? 'From the reagent list' : x.how === 'formula' ? 'From the formula' : x.how === 'compound' ? 'From the compound\'s formula' : 'Type the molar mass'}"`)}</td>
+            <td class="amt" data-rxamt="${i}">${rxCell(c, i)}</td><td><button type="button" class="sw-bt sm" data-sw="rx-del" data-i="${i}" aria-label="Remove reagent ${i + 1}">✕</button></td></tr>`; }).join('');
+        const modeOpts = [['own', 'Full procedure']].concat(gps.map(g => [g.id, `Following ${g.title || 'general procedure'}`]));
+        const live = p.settings.rxLive !== false;
+        return grp('Reaction table <span class="sw-mini" style="font-weight:400">→ writes the procedure</span>', 'rx', `
+            <div class="sw-fl" style="--c:3;margin-bottom:6px"><label class="span2"><span class="lt">Written as</span>${sel('rxmode', rx.mode === 'gp' ? rx.gp : 'own', modeOpts, 'data-rr="1"')}</label>${fld('Scale (mmol of 1.0 equiv)', 'c|rx.scale', rx.scale, 'placeholder="0.20"')}</div>
+            <table class="sw-pk sw-rx"><colgroup><col><col style="width:12%"><col style="width:10%"><col style="width:16%"><col style="width:21%"><col style="width:26px"></colgroup>
+              <tr><th>Reagent or compound</th><th>equiv</th><th>M</th><th>MW</th><th>Amount</th><th></th></tr>${rowsH}</table>
+            <div class="sw-row" style="margin:6px 0 8px"><button type="button" class="sw-bt sm" data-sw="rx-add">+ Reagent</button><span class="sw-mini">MW comes from the name or formula (Pd(OAc)2, Et3N, PhB(OH)2, tBuOK …) or, for a compound number, from its formula. Liquids are given in µL/mL.</span></div>
+            <div class="sw-fl" style="--c:4">
+              ${fld('Solvent', 'c|rx.solvent', rx.solvent, 'list="swRxSolv" placeholder="toluene"', 'span2')}${fld('Conc. (M)', 'c|rx.conc', rx.conc, 'placeholder="0.10"')}${fld('or volume (mL)', 'c|rx.vol', rx.vol, 'placeholder="auto"')}
+              <label class="all"><span class="lt">Vessel</span>${inp('c|rx.vessel', rx.vessel, 'list="swVessel"')}</label>
+              <label><span class="lt">Atmosphere</span>${sel('c|rx.atm', rx.atm, [['N2', 'N₂'], ['Ar', 'Ar'], ['air', 'Air']])}</label>
+              ${fld('Temp. (°C or rt)', 'c|rx.temp', rx.temp, 'placeholder="rt"')}${fld('Time', 'c|rx.time', rx.time, 'placeholder="12 h"')}${fld('Light (nm)', 'c|rx.light', rx.light, 'placeholder="—"')}
+              <label class="span2"><span class="lt">Work-up</span>${sel('c|rx.workup', rx.workup, RX_WORKUP)}</label>${fld('Extract with', 'c|rx.extract', rx.extract, 'list="swRxSolv"')}
+              <label><span class="lt">Purification</span>${sel('c|rx.purif', rx.purif, RX_PURIF)}</label>
+              ${fld('Eluent', 'c|rx.eluent', rx.eluent, `placeholder="${esc(c.data.tlc.eluent ? `${c.data.tlc.eluent.replace(/\s*:\s*/g, '/')}${c.data.tlc.ratio ? ', ' + c.data.tlc.ratio : ''} (from TLC)` : 'hexane/EtOAc, 10:1')}"`, 'all')}
+            </div>
+            <div class="sw-chk" style="margin-top:6px">${chk('Dry solvent', 'c|rx.dry', rx.dry)}${chk('Keep the procedure in step with this table', 'set|rxLive', live)}</div>
+            <div class="sw-row" style="margin-top:6px"><button type="button" class="sw-bt sm pri" data-sw="rx-write">Write the procedure</button><span class="sw-mini">The yield (mmol and %) is worked out from the isolated mass and the scale.</span></div>`);
+    }
+    function refreshRx(c) {
+        if (!c || !c.rx) return;
+        c.rx.rows.forEach((r, i) => {
+            const cell = $(`#swIns [data-rxamt="${i}"]`); if (cell) cell.innerHTML = rxCell(c, i);
+            const mw = $(`#swIns [data-rxmw="${i}"]`), x = rowInfo(c, r); if (mw) mw.placeholder = x.mw ? x.mw.toFixed(2) : 'MW';
+        });
+    }
+    const rxHasRows = c => c.rx && c.rx.rows.some(r => String(r.name || '').trim());
+    /** Keep the procedure and the yield in step with the data, unless they were written by hand. */
+    function autoCompound(c, path) {
+        const A = SIW.auto; if (!A || !c) return;
+        const p = P();
+        if (/^rx\./.test(path)) refreshRx(c);
+        if ((/^rx\.|^data\.tlc|^formula$|^yield\./.test(path)) && p.settings.rxLive !== false && rxHasRows(c) && (!has(c.procedure) || c.procedure === c.procAuto)) {
+            const t = A.procedure(c, p);
+            if (t !== c.procedure) { c.procedure = c.procAuto = t; const ta = $('#swProc'); if (ta && ta !== doc.activeElement) ta.value = t; }
+        }
+        if (/^yield\.|^formula$|^rx\.(scale|rows)|^procedure$/.test(path)) {
+            const y = A.yieldFrom(c, p); if (!y) return;
+            const a = c.yield.auto || {};
+            ['mmol', 'pct'].forEach(k => {
+                if (y[k] && (!has(c.yield[k]) || String(c.yield[k]) === String(a[k] || ''))) {
+                    c.yield[k] = y[k];
+                    const el = $(`#swIns [data-b="c|yield.${k}"]`); if (el && el !== doc.activeElement) el.value = y[k];
+                }
+            });
+            c.yield.auto = { mmol: y.mmol, pct: y.pct };
+        }
+        if (path === 'data.mp.lo' && has(c.data.mp.lo)) c.solid = true;
+        if (path === 'appearance') { if (/solid|crystal|powder|needles/i.test(c.appearance)) c.solid = true; else if (/\boil\b|liquid|gum/i.test(c.appearance)) c.solid = false; }
+    }
+
+    // ------------------------------------------------------------------ phrase suggestions (learned from published procedures)
+    function updatePhrases(ta) {
+        const box = $(`.sw-phr[data-for="${ta.id}"]`); if (!box) return;
+        const SP = SIW.spell;
+        if (!SP || !SIW.lexicon || ta.selectionStart !== ta.selectionEnd || doc.activeElement !== ta) { box.innerHTML = ''; return; }
+        const before = ta.value.slice(0, ta.selectionStart), part = /([A-Za-z][A-Za-z\-]*)$/.exec(before);
+        const partial = part && !/\s$/.test(before) ? part[1] : '', base = before.slice(0, before.length - partial.length);
+        let list = SP.phrases(base.trimEnd());
+        if (partial) list = list.filter(x => x.toLowerCase().startsWith(partial.toLowerCase()) && x.length > partial.length).map(x => x.slice(partial.length));
+        S.phr = { id: ta.id, list, space: !partial && !/\s$/.test(before) };
+        box.innerHTML = list.length ? `<span class="sw-mini">Suggest:</span>${list.map((x, i) => `<button type="button" class="sw-chip2" data-sw="phr" data-k="${i}" tabindex="-1">${esc(partial)}<b>${esc(x)}</b></button>`).join('')}<span class="sw-mini">Ctrl+Enter</span>` : '';
+    }
+    function acceptPhrase(k) {
+        const ph = S.phr, ta = ph && $('#' + ph.id); if (!ta || !ph.list[k]) return;
+        const pos = ta.selectionStart, add = (ph.space ? ' ' : '') + ph.list[k];
+        ta.focus(); ta.setRangeText(add, pos, pos, 'end');
+        ta.dispatchEvent(new Event('input', { bubbles: true }));
+        updatePhrases(ta);
+    }
+
     function compoundHTML(c) {
         if (!c) return '';
         const p = P(), d = c.data;
@@ -538,9 +667,11 @@
           </div>
           <div class="sw-chk">${chk('Known compound', 'c|known', c.known, 'data-rr="1"')}${chk('Solid', 'c|solid', c.solid)}${chk('Enantioenriched', 'c|chiral', c.chiral, 'data-rr="1"')}${mw ? `<span class="sw-mini" style="margin-left:auto">MW ${mw.toFixed(2)}</span>` : ''}</div>
           <div class="sw-gi" data-f="id,name,formula,section" style="margin:-4px 0 8px"></div>`;
+        // reaction table: writes the procedure and the yield
+        h += reactionHTML(c);
         // procedure and yield
         h += grp('Procedure &amp; yield', 'procedure,appearance,yield,dr,ee',
-            `<textarea rows="6" data-b="c|procedure" id="swProc" aria-label="Procedure" placeholder="Following general procedure A, using … to obtain the pure product {{product}}.">${esc(c.procedure)}</textarea>${tokenBar('swProc', true)}
+            `<textarea rows="6" data-b="c|procedure" id="swProc" aria-label="Procedure" data-phr="1" spellcheck="true" lang="en" placeholder="Fill in the reaction table above and the procedure writes itself, or type it here: suggestions learned from published procedures appear below as you type.">${esc(c.procedure)}</textarea><div class="sw-phr" data-for="swProc"></div>${tokenBar('swProc', true)}
             <div class="sw-fl" style="--c:4;margin-top:8px">${fld('Appearance', 'c|appearance', c.appearance, 'placeholder="colourless oil"', 'span2')}
               <label class="span2">Mass<span class="sw-row" style="flex-wrap:nowrap">${inp('c|yield.mass', c.yield.mass, 'style="flex:1;width:0"')}${sel('c|yield.massUnit', c.yield.massUnit, ['mg', 'g'], 'style="width:60px" aria-label="Mass unit"')}</span></label>
               ${fld('mmol', 'c|yield.mmol', c.yield.mmol)}
@@ -585,6 +716,9 @@
         h += grp('Elemental analysis', 'ea', `<div class="sw-fl" style="--c:4;margin:0">${['C', 'H', 'N', 'S'].map(el => fld(`${el} found${ea[el] !== undefined ? ` (calcd ${ea[el].toFixed(2)})` : ''}`, `c|data.ea.found.${el}`, d.ea.found[el])).join('')}</div>`);
         if (c.chiral || has(d.rot.value)) h += grp('Optical rotation [α]<sub>D</sub>', 'rot,ee', `<div class="sw-fl" style="--c:4;margin:0">${fld('Value', 'c|data.rot.value', d.rot.value, 'placeholder="+12.3"')}${fld('T (°C)', 'c|data.rot.temp', d.rot.temp)}${fld('c (g/100 mL)', 'c|data.rot.c', d.rot.c)}${fld('Solvent', 'c|data.rot.solvent', d.rot.solvent)}</div>`);
         h += grp('Other data line', 'other', `<input data-b="c|data.other" value="${esc(d.other)}" style="width:100%" placeholder="e.g. UV-vis (MeCN): λmax 410 nm" aria-label="Other data line">`);
+        h += `<datalist id="swReag">${P().compounds.map(x => `<option value="${esc(x.id)}">${esc(x.name || '')}</option>`).join('')}${(SIW.auto ? SIW.auto.NAMED : []).map(n => `<option value="${esc(n[0].split('|')[0])}">`).join('')}</datalist>`;
+        h += `<datalist id="swRxSolv">${['toluene', 'THF', 'CH2Cl2', 'MeCN', 'DMF', 'DMSO', '1,4-dioxane', 'DCE', 'MeOH', 'EtOH', 'EtOAc', 'Et2O', 'DMA', 'acetone', 'HFIP', 'TFE', 'PhCF3', 'DMC', 'water'].map(x => `<option value="${x}">`).join('')}</datalist>`;
+        h += `<datalist id="swVessel">${RX_VESSEL.map(x => `<option value="${esc(x)}">`).join('')}</datalist>`;
         h += `<datalist id="swSolv">${['CDCl3', 'DMSO-d6', 'CD3OD', 'C6D6', 'acetone-d6', 'CD3CN', 'CD2Cl2', 'D2O', 'toluene-d8', 'THF-d8'].map(x => `<option value="${x}">`).join('')}</datalist>
           <div class="sw-row" style="margin-top:12px"><button type="button" class="sw-bt sm" data-sw="cmp-dup">Duplicate</button><button type="button" class="sw-bt sm danger" data-sw="cmp-del">Delete compound</button></div>`;
         return h;
@@ -593,14 +727,18 @@
     function issueRow(i, withCompound) {
         const sym = i.level === 'error' ? '✕' : i.level === 'warn' ? '!' : 'i';
         const idx = S.issues.indexOf(i);
-        return `<div class="sw-iss ${i.level}" data-iss="${idx}"><span class="ic2" aria-label="${i.level}">${sym}</span><span class="tx">${withCompound && i.cid ? `<b>${esc(i.cid)}</b> · ` : ''}${esc(i.msg)}</span>${i.fix ? `<button type="button" class="sw-bt sm" data-sw="fix" data-i="${idx}">${esc(i.fix.label)}</button>` : ''}</div>`;
+        const ctx = i.ctx ? `<span class="sw-ctx">${esc(i.ctx.pre)}<mark>${esc(i.ctx.bad)}</mark>${esc(i.ctx.post)}</span>` : '';
+        const fixes = i.fixes || (i.fix ? [i.fix] : []);
+        const btns = fixes.map((f, j) => `<button type="button" class="sw-bt sm${j === fixes.length - 1 && /dictionary/.test(f.label) ? ' ghost' : ''}" data-sw="fix" data-i="${idx}" data-j="${j}">${esc(f.label)}</button>`).join('');
+        return `<div class="sw-iss ${i.level}${i.kind ? ' k-' + i.kind : ''}" data-iss="${idx}"><span class="ic2" aria-label="${i.level}">${sym}</span><span class="tx">${withCompound && i.cid ? `<b>${esc(i.cid)}</b> · ` : ''}${esc(i.msg)}${ctx}</span>${btns ? `<span class="sw-fixes">${btns}</span>` : ''}</div>`;
     }
     function renderInlineIssues() {
         const box = $('#swIns'); if (!box || S.tab !== 'edit') return;
         const c = selCompound();
         $$('.sw-gi', box).forEach(g => {
             const fields = g.dataset.f.split(',');
-            const list = S.issues.filter(i => fields.includes(i.field) && (c ? i.cid === c.id : fields.includes('refs') && !i.cid));
+            const bsel = S.sel.kind === 'block' ? S.sel.bid : null, ssel = S.sel.kind === 'section' ? S.sel.sid : null;
+            const list = S.issues.filter(i => fields.includes(i.field) && (c ? i.cid === c.id : bsel ? i.bid === bsel : ssel ? i.sid === ssel : fields.includes('refs') && !i.cid));
             g.innerHTML = list.map(i => issueRow(i)).join('');
         });
         $$('.sw-grp', box).forEach(gp => {
@@ -614,11 +752,16 @@
 
     function checksHTML() {
         const p = P(), list = S.issues;
-        const settings = grp('Limits', 'settings', `<div class="sw-fl" style="--c:2;margin:0">${fld('HRMS limit (ppm)', 'set|hrmsTolPpm', p.settings.hrmsTolPpm)}${fld('Elemental analysis limit (±%)', 'set|eaTol', p.settings.eaTol)}</div>`);
+        const dict = p.settings.dict || [];
+        const settings = grp('Limits', 'settings', `<div class="sw-fl" style="--c:2;margin:0">${fld('HRMS limit (ppm)', 'set|hrmsTolPpm', p.settings.hrmsTolPpm)}${fld('Elemental analysis limit (±%)', 'set|eaTol', p.settings.eaTol)}</div>`)
+            + grp('Spelling &amp; style', 'spell', `<div class="sw-chk">${chk('Check spelling and SI style (units, °C, mL, J = … Hz, en dashes, CDCl3 …)', 'set|spell', p.settings.spell !== false, 'data-rr="1"')}</div>
+              <p class="sw-help" style="margin:4px 0">The dictionary has 40 000 English words and ${SIW.lexicon ? SIW.lexicon.chem.split(' ').length.toLocaleString() : 'about 2 600'} chemistry words counted in the experimental sections of open-access papers; chemical names are split into their parts (bromo + aceto + phenone). ${SIW.spell && !SIW.spell.isReady() && p.settings.spell !== false ? '<b>Loading the dictionary…</b>' : ''}</p>
+              ${dict.length ? `<div class="sw-mini" style="margin-top:4px">Project dictionary: ${dict.map(w => `<span class="sw-chip">${esc(w)} <button type="button" class="sw-x" data-sw="dict-del" data-w="${esc(w)}" aria-label="Remove ${esc(w)}">✕</button></span>`).join(' ')}</div>` : ''}`);
         if (!list.length) return '<div class="sw-empty">No problems found.<br>Every compound has the data and spectra it needs and the numbers agree.</div>' + settings;
         const counts = lv => list.filter(i => i.level === lv).length;
+        const nAuto = list.filter(i => i.auto).length, nSpell = list.filter(i => i.kind === 'spell').length;
         const pl = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
-        let h = `<div class="sw-row" style="margin-bottom:8px"><span class="sw-errc">${pl(counts('error'), 'error')}</span>·<span class="sw-warnc">${pl(counts('warn'), 'warning')}</span>·<span class="sw-mini">${pl(counts('info'), 'note')}</span></div><div class="sw-check-list">`;
+        let h = `<div class="sw-row" style="margin-bottom:8px"><span class="sw-errc">${pl(counts('error'), 'error')}</span>·<span class="sw-warnc">${pl(counts('warn'), 'warning')}</span>·<span class="sw-mini">${pl(counts('info'), 'note')}</span>${nSpell ? `·<span class="sw-warnc">${nSpell} spelling</span>` : ''}${nAuto ? `<button type="button" class="sw-bt sm pri" data-sw="fix-style" style="margin-left:auto" title="Units, °C, mL, J = … Hz, en dashes, CDCl3 and other fixes with a single answer">Fix ${nAuto} style issue${nAuto === 1 ? '' : 's'}</button>` : ''}</div><div class="sw-check-list">`;
         const doc0 = list.filter(i => !i.cid);
         if (doc0.length) h += `<div class="sw-cgrp"><div class="h">Document</div>${doc0.map(i => issueRow(i)).join('')}</div>`;
         M.orderedCompounds(p).forEach(c => {
@@ -760,7 +903,7 @@
         const p = P(), val = t.type === 'checkbox' ? t.checked : t.value;
         const [scope, path] = b.split('|');
         if (scope === 'meta') p.meta[path] = val;
-        else if (scope === 'set') p.settings[path] = path === 'backLink' || path === 'dftFromAnalyse' ? !!val : path === 'perPage' ? Number(val) : val;
+        else if (scope === 'set') { p.settings[path] = ['backLink', 'dftFromAnalyse', 'spell', 'rxLive'].includes(path) ? !!val : path === 'perPage' ? Number(val) : val; if (path === 'rxLive' && val) { const c = selCompound(); if (c && rxHasRows(c)) { c.procAuto = c.procedure; autoCompound(c, 'rx.scale'); } } if (path === 'spell' && val) loadSpell(); }
         else if (scope === 'sty') {
             const st = p.style, num = /size$|^page\.(mt|ml|start)$|^line$|^after$/.test(path);
             let v = val;
@@ -790,6 +933,10 @@
                 }
                 if (/\.J$/.test(path)) setPath(c, path, String(val).split(/[,;\s]+/).filter(Boolean));
                 else setPath(c, path, val);
+                autoCompound(c, path);
+            } else if (scope === 'rxmode') {
+                c.rx.mode = val === 'own' ? 'own' : 'gp'; c.rx.gp = val === 'own' ? '' : val;
+                autoCompound(c, 'rx.mode');
             } else if (scope === 'clist') {
                 c.data[path].peaks = F.parsePeakList(val, path).peaks;
             } else if (scope === 'irtext') {
@@ -885,7 +1032,30 @@
         'paste-cancel': () => { const d = $('#swPasteDlg'); if (d.close) d.close(); else d.removeAttribute('open'); },
         'hrms-formula': () => { const c = selCompound(); c.data.hrms.formula = c.formula; S.keepScroll = true; changed(true); },
         'tok': t => insertToken(t.dataset.t, t.dataset.v),
-        'fix': t => { const i = S.issues[Number(t.dataset.i)]; if (i && i.fix) { i.fix.apply(P()); S.keepScroll = true; changed(true); toast('Fixed.', 'ok'); } },
+        'fix': t => { const i = S.issues[Number(t.dataset.i)], f = i && (i.fixes || [i.fix])[Number(t.dataset.j || 0)]; if (f) { f.apply(P()); S.keepScroll = true; changed(true); toast(/dictionary/.test(f.label) ? 'Added to the project dictionary.' : 'Fixed.', 'ok'); } },
+        'rx-add': () => { const c = selCompound(); if (!c) return; c.rx.rows.push({ name: '', equiv: '', mw: '', conc: '', amount: '' }); S.keepScroll = true; changed(true); const n = $(`#swIns [data-b="c|rx.rows.${c.rx.rows.length - 1}.name"]`); if (n) n.focus(); },
+        'rx-del': t => { const c = selCompound(); if (!c) return; c.rx.rows.splice(Number(t.dataset.i), 1); autoCompound(c, 'rx.rows'); S.keepScroll = true; changed(true); },
+        'rx-write': () => {
+            const c = selCompound(); if (!c) return;
+            if (!rxHasRows(c)) { toast('Add the reagents to the reaction table first.', 'error'); return; }
+            if (has(c.procedure) && c.procedure !== c.procAuto && !confirm('Replace the procedure you wrote by hand?')) return;
+            c.procedure = c.procAuto = SIW.auto.procedure(c, P()); autoCompound(c, 'procedure');
+            S.keepScroll = true; changed(true); toast('Procedure written from the reaction table.', 'ok');
+        },
+        'phr': t => acceptPhrase(Number(t.dataset.k)),
+        'write-gm': () => {
+            const sec = P().sections.find(x => x.id === S.sel.sid); if (!sec || !SIW.auto) return;
+            const old = sec.blocks.filter(b => b.auto === 'gm'), edited = old.filter(b => b.text !== b.autoText);
+            if (edited.length && !confirm(`${edited.length} of the written paragraphs were edited by hand. Replace them too?`)) return;
+            const parts = SIW.auto.generalMethods(P());
+            const blocks = parts.map(x => { const text = `**${x.title}:** ${x.text}`; return { id: M.uid('b'), type: 'p', text, auto: 'gm', autoText: text }; });
+            const at = old.length ? sec.blocks.indexOf(old[0]) : 0;
+            sec.blocks = sec.blocks.filter(b => b.auto !== 'gm');
+            sec.blocks.splice(Math.min(at, sec.blocks.length), 0, ...blocks);
+            changed(true); toast(`${blocks.length} paragraphs written from the data. Fill in the ‹…› parts (they are listed in Checks).`, 'ok');
+        },
+        'dict-del': t => { const p = P(); p.settings.dict = (p.settings.dict || []).filter(w => w !== t.dataset.w); S.keepScroll = true; changed(true); },
+        'fix-style': () => { const n = K.fixAllStyle(P()); S.keepScroll = true; changed(true); toast(n ? `${n} style fix${n === 1 ? '' : 'es'} applied.` : 'Nothing to fix.', 'ok'); },
         'ref-add': () => { const p = P(); let n = p.references.length + 1; while (p.references.some(r => r.id === 'r' + n)) n++; p.references.push({ id: 'r' + n, text: '', doi: '' }); S.keepScroll = true; changed(true); const t = $$('#swIns textarea[data-b^="ref:"]').pop(); if (t) t.focus(); },
         'ref-del': t => { const p = P(), r = p.references[Number(t.dataset.i)]; if (!r || !root.confirm(`Delete reference ${Number(t.dataset.i) + 1}? Citations of it will show as errors.`)) return; p.references.splice(Number(t.dataset.i), 1); S.keepScroll = true; changed(true); },
         'ref-up': t => { const a = P().references, i = Number(t.dataset.i); if (i > 0) { [a[i - 1], a[i]] = [a[i], a[i - 1]]; S.keepScroll = true; changed(true); } },
@@ -1146,9 +1316,18 @@
             if (!S.ptrDown) return;
             setTimeout(() => { S.ptrDown = false; if (S.rrPending) { S.rrPending = false; S.keepScroll = true; renderAll(); } }, 0);
         }, true);
+        const phrEv = e => { const t = e.target; if (t && t.dataset && t.dataset.phr) updatePhrases(t); };
+        main.addEventListener('keyup', e => { if (/^Arrow|Home|End/.test(e.key)) phrEv(e); });
+        main.addEventListener('click', phrEv);
+        main.addEventListener('focusout', e => { const t = e.target; if (t && t.dataset && t.dataset.phr) setTimeout(() => { if (doc.activeElement !== t) { const b = $(`.sw-phr[data-for="${t.id}"]`); if (b && !b.matches(':hover')) b.innerHTML = ''; } }, 150); });
+        main.addEventListener('keydown', e => {
+            const t = e.target;
+            if (t && t.dataset && t.dataset.phr && e.key === 'Enter' && (e.ctrlKey || e.metaKey) && S.phr && S.phr.id === t.id && S.phr.list.length) { e.preventDefault(); acceptPhrase(0); }
+        });
         main.addEventListener('input', e => {
             const t = e.target;
             if (t.id === 'swSearch') { S.search = t.value; renderOutline(); return; }
+            if (t.dataset && t.dataset.phr) setTimeout(() => updatePhrases(t), 0);
             if (t.dataset.b === 'cid') return;   // renamed on change
             if (t.dataset.swTok !== undefined) return;
             const r = applyInput(t);
@@ -1176,6 +1355,20 @@
             f.text().then(txt => openProject(txt, f.name)).catch(err => toast(err.message || 'Could not open that file.', 'error'));
         });
         // outline keyboard: ↑/↓ move, ←/→ fold sections, Alt+↑/↓ reorder, Enter edit, Delete remove
+        $('#swSearch').addEventListener('keydown', e => {
+            if (e.key === 'Escape') { e.preventDefault(); e.target.value = ''; S.search = ''; renderOutline(); return; }
+            if (e.key === 'Enter' || e.key === 'ArrowDown') {
+                e.preventDefault();
+                const hits = $$('#swTree .sw-tr.hit'); if (!hits.length) return;
+                const at = hits.findIndex(r => r.classList.contains('sel'));
+                const r = e.key === 'ArrowDown' ? hits[0] : hits[e.shiftKey ? (at <= 0 ? hits.length - 1 : at - 1) : (at + 1) % hits.length];
+                select(selFromKey(r.dataset.key, r));
+                if (e.key === 'ArrowDown') { const n = $(`#swTree [data-key="${CSS.escape(r.dataset.key)}"]`); if (n) n.focus(); }
+            }
+        });
+        doc.addEventListener('keydown', e => {
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && !$('#siwMain').hidden) { e.preventDefault(); const i = $('#swSearch'); i.focus(); i.select(); }
+        });
         $('#swTree').addEventListener('keydown', e => {
             const row = e.target.closest('.sw-tr'); if (!row) return;
             const rows = $$('#swTree .sw-tr'), i = rows.indexOf(row);
@@ -1238,6 +1431,11 @@
             SIW.store.warm(allSpectra().map(x => x.id)).then(missing => { renderPreview(); if (missing.length) toast(`${missing.length} spectrum picture${missing.length === 1 ? ' is' : 's are'} missing from this browser: add ${missing.length === 1 ? 'it' : 'them'} again or open the saved project.`, 'error'); }).catch(() => {});
         }
         renderAll();
+        if (P().settings.spell !== false) loadSpell();
+    }
+    function loadSpell() {
+        if (!SIW.spell || SIW.spell.isReady()) return;
+        SIW.spell.ready().then(ok => { if (ok && S.P) { S.keepScroll = true; renderAll(); } });
     }
     SIW.ui = { show, state: S, render: renderAll, _preparePrint: preparePrint, _endPrint: endPrint, _addFiles: addFiles, _items: () => S.items };
 })(typeof window !== 'undefined' ? window : globalThis);

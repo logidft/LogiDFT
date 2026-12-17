@@ -34,7 +34,8 @@
                 rot: { value: '', temp: '', c: '', solvent: 'CHCl3' },
                 other: ''
             },
-            spectra: []
+            spectra: [],
+            rx: SIW.auto ? SIW.auto.newReaction() : null, procAuto: ''
         };
     }
 
@@ -51,7 +52,7 @@
             settings: {
                 journal: 'acs', hrmsTolPpm: 5, eaTol: 0.4,
                 // spectra pages and the links between them and the compound entries
-                linkMode: 'type', linkLook: 'button', linkLabel: 'View {type}', backLink: true, backLabel: 'View Procedure', dftFromAnalyse: true,
+                linkMode: 'type', linkLook: 'button', linkLabel: 'View {type}', backLink: true, backLabel: 'View Procedure', dftFromAnalyse: true, dict: [], spell: true, rxLive: true,
                 captionNMR: '{type} ({freq} MHz, {solvent}) spectra of compound {id}.', captionOther: '{type} of compound {id}.', perPage: 2
             },
             style: SIW.style ? SIW.style.preset('acs') : null,
@@ -115,6 +116,7 @@
             Object.keys(d.data).forEach(k => { out.data[k] = typeof d.data[k] === 'object' ? Object.assign({}, d.data[k], (c.data || {})[k]) : ((c.data || {})[k] !== undefined ? c.data[k] : d.data[k]); });
             out.data.ea.found = Object.assign({}, d.data.ea.found, ((c.data || {}).ea || {}).found);
             if (!out.data.hrms.formula && out.formula) out.data.hrms.formula = out.formula;
+            if (SIW.auto) { const r = SIW.auto.newReaction(); out.rx = Object.assign(r, c.rx || {}); out.rx.rows = (out.rx.rows || []).map(x => Object.assign({ name: '', equiv: '', mw: '', conc: '', amount: '' }, x)); }
             return out;
         });
         P.sections = (P.sections || []).map(s => Object.assign({ id: uid('s'), title: '', kind: '', blocks: [] }, s));

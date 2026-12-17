@@ -203,8 +203,68 @@
         return out;
     }
 
+    // ---- spelling and SI style of every text the SI prints
+    function textSources(P) {
+        const out = [], src = (o, key, extra) => out.push(Object.assign({ get: () => o[key] || '', set: v => { o[key] = v; } }, extra));
+        if (has(P.meta.title)) src(P.meta, 'title', { field: 'meta', where: 'Title' });
+        P.sections.forEach((sec, si) => {
+            src(sec, 'title', { field: 'title', sid: sec.id, where: `Section ${si + 1} title`, noSpell: false });
+            sec.blocks.forEach(b => {
+                if (b.type === 'compound') return;
+                if (b.type === 'gp') src(b, 'title', { field: 'text', bid: b.id, where: b.title || 'General procedure' });
+                src(b, 'text', { field: 'text', bid: b.id, where: b.type === 'gp' ? (b.title || 'General procedure') : b.type === 'h2' ? 'Sub-heading' : `Paragraph in section ${si + 1}` });
+            });
+        });
+        P.compounds.forEach(c => {
+            src(c, 'procedure', { field: 'procedure', cid: c.id, where: `Procedure of ${c.id}` });
+            src(c, 'appearance', { field: 'appearance', cid: c.id, where: `Appearance of ${c.id}` });
+            src(c.yield, 'note', { field: 'yield', cid: c.id, where: `Yield note of ${c.id}` });
+            src(c.data, 'other', { field: 'other', cid: c.id, where: `Other data of ${c.id}` });
+            (c.spectra || []).forEach(sp => { if (has(sp.caption)) src(sp, 'caption', { field: 'spectra', cid: c.id, where: `Caption of a spectrum of ${c.id}` }); });
+        });
+        src(P.settings, 'captionNMR', { field: 'settings', where: 'NMR caption template' });
+        src(P.settings, 'captionOther', { field: 'settings', where: 'Caption template' });
+        return out;
+    }
+    function textIssues(P) {
+        const SP = SIW.spell; if (!SP || P.settings.spell === false) return [];
+        const out = [], words = [].concat(P.settings.dict || [], ...P.compounds.map(c => String(c.name || '').split(/[^A-Za-z]+/)), ...P.references.map(r => String(r.text || '').split(/[^A-Za-z]+/)));
+        SP.setProjectWords(words);
+        textSources(P).forEach(t => {
+            const text = String(t.get() || ''); if (!text.trim()) return;
+            SP.check(text, { spell: SP.isReady() }).forEach(iss => {
+                const pre = text.slice(Math.max(0, iss.at - 24), iss.at).replace(/\{\{[^}]*\}\}/g, '…'), post = text.slice(iss.at + iss.len, iss.at + iss.len + 24).replace(/\{\{[^}]*\}\}/g, '…');
+                const fixes = iss.fixes.map(rep => ({ label: rep === '' ? 'Remove' : `→ ${rep}`, apply: () => t.set(SP.apply(t.get(), iss, rep)) }));
+                if (iss.kind === 'spell') fixes.push({ label: 'Add to dictionary', apply: () => { P.settings.dict = (P.settings.dict || []).concat(iss.bad.toLowerCase()); } });
+                out.push({ level: iss.kind === 'spell' || iss.level === 'warn' ? 'warn' : 'info', kind: iss.kind, cid: t.cid, bid: t.bid, sid: t.sid, field: t.field,
+                    msg: `${t.where}: ${iss.msg}`, ctx: { pre: (iss.at > 24 ? '…' : '') + pre, bad: iss.bad, post: post + (iss.at + iss.len + 24 < text.length ? '…' : '') },
+                    fixes, fix: fixes[0], auto: iss.kind === 'style' && iss.fixes.length === 1 ? { t, iss } : null });
+            });
+        });
+        // the same word spelled two ways (UK / US)
+        SP.mixedSpellings(textSources(P).map(t => String(t.get() || ''))).forEach(m => out.push({ level: 'info', kind: 'style', field: 'text',
+            msg: `Both "${m.uk}" (${m.a}×) and "${m.us}" (${m.b}×) are used: keep one spelling.`,
+            fixes: [m.to, m.from].map(w => ({ label: `Use "${w}" everywhere`, apply: () => textSources(P).forEach(t => { const v = t.get(); if (typeof v === 'string') t.set(v.replace(new RegExp('\\b' + (w === m.uk ? m.us : m.uk) + '\\b', 'g'), w).replace(new RegExp('\\b' + (w === m.uk ? m.us : m.uk)[0].toUpperCase() + (w === m.uk ? m.us : m.uk).slice(1) + '\\b', 'g'), w[0].toUpperCase() + w.slice(1))); }) })) }));
+        out.forEach(i => { i.fix = i.fixes[0]; });
+        return out;
+    }
+    /** Apply every style fix that has a single answer (units, °C, mL, en dashes, CDCl3 …), last to first in each text. */
+    function fixAllStyle(P) {
+        let n = 0;
+        textSources(P).forEach(t => {
+            let text = String(t.get() || ''); if (!text) return;
+            for (let pass = 0; pass < 3; pass++) {
+                const list = SIW.spell.check(text, { spell: false }).filter(i => i.fixes.length === 1);
+                if (!list.length) break;
+                list.sort((a, b) => b.at - a.at).forEach(i => { text = SIW.spell.apply(text, i, i.fixes[0]); n++; });
+            }
+            if (text !== t.get()) t.set(text);
+        });
+        return n;
+    }
+
     function all(P) {
-        return projectIssues(P).concat(...P.compounds.map(c => compoundIssues(P, c)));
+        return projectIssues(P).concat(...P.compounds.map(c => compoundIssues(P, c)), textIssues(P));
     }
 
     /** Status dots of a compound: procedure written, data complete (no error / warning about data), spectra attached. */
@@ -219,5 +279,5 @@
         };
     }
 
-    SIW.checks = { limitingFrom, compoundIssues, projectIssues, all, status };
+    SIW.checks = { limitingFrom, compoundIssues, projectIssues, textIssues, textSources, fixAllStyle, all, status };
 })(typeof window !== 'undefined' ? window : globalThis);
