@@ -1,0 +1,72 @@
+/* LogiDFT 2.0 - button colour chosen by the user (js/logidft/accent.js).
+ * Every rule is scoped to :root[data-accent], which is set only when a colour other than the default gold is chosen,
+ * so the designed look is untouched by default. Variables: --acc fill, --acc-hi hover, --acc-bd border,
+ * --acc-tx text on the fill, --acc-ink accent text/lines on the page background, --acc-soft tinted background. */
+
+/* filled buttons and pressed toggles */
+:root[data-accent] .btn.pri,
+:root[data-accent] .seg button.on,
+:root[data-accent] .dd.tgl[aria-pressed=true],
+:root[data-accent] .tool button.on,
+:root[data-accent] .vf-b[aria-pressed=true],
+:root[data-accent] .vf .seg button.on,
+:root[data-accent] .vf-t[aria-pressed=true],
+:root[data-accent] .bal-chip[aria-pressed=true],
+:root[data-accent] .tb.gold,
+:root[data-accent] .bt2.gold,
+:root[data-accent] .bt2.on,
+:root[data-accent] .bsel.on,
+:root[data-accent] .b3bar .vf-b[aria-pressed=true],
+:root[data-accent] .sw-bt.pri,
+:root[data-accent] .mini.blue,
+:root[data-accent] .drop button:hover,
+:root[data-accent] .drop a:hover{background:var(--acc)!important;border-color:var(--acc-bd)!important;color:var(--acc-tx)!important}
+:root[data-accent] .vf-t[aria-pressed=true] b{color:var(--acc-tx)!important}
+:root[data-accent] .btn.pri:hover,
+:root[data-accent] .sw-bt.pri:hover{background:var(--acc-hi)!important}
+:root[data-accent] .cnt,
+:root[data-accent] .bmock,
+:root[data-accent] .bchip b{background:var(--acc)!important;color:var(--acc-tx)!important}
+:root[data-accent] .chk input:checked{background:var(--acc)!important;border-color:var(--acc)!important}
+
+/* the active tool in the 3D view: tinted, coloured icon */
+:root[data-accent] .vp .tool button.on{background:var(--acc-soft)!important;color:var(--acc-ink)!important}
+
+/* outlined buttons */
+:root[data-accent] .addsel,
+:root[data-accent] .addwrap{border-color:var(--acc-ink)!important;color:var(--acc-ink)!important}
+
+/* accent text and active-tab lines that are hard-coded for the light theme */
+:root[data-accent] .iv.gold,
+:root[data-accent] .rb:hover svg.ic,
+:root[data-accent] .rb[data-c=gold] svg.ic{color:var(--acc-ink)!important}
+:root[data-accent] .ws button.on{border-bottom-color:var(--acc-ink)!important}
+
+/* the logo keeps its brand colour */
+:root[data-accent] .lt-name span{color:#facc15!important}
+:root[data-accent][data-theme=light] .lt-name span{color:#a16207!important}
+
+/* warnings keep their amber whatever the button colour */
+:root[data-accent] .bwarn,:root[data-accent] .bstale{border-color:#f59e0b!important}
+
+/* ---------------- the picker ---------------- */
+.acc-pop{position:fixed;z-index:90;width:236px;background:var(--bg2);border:1px solid var(--ln);border-radius:6px;padding:10px;box-shadow:0 12px 32px rgba(0,0,0,.45);color:var(--tx);font-size:12px}
+.acc-pop[hidden]{display:none}
+.acc-h{font-weight:600;color:var(--hi);margin-bottom:8px}
+.acc-sw{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:8px}
+.acc-dot{width:100%;aspect-ratio:1;max-width:32px;justify-self:center;border-radius:50%;background:var(--c);border:2px solid var(--bg2);box-shadow:0 0 0 1px var(--ln);cursor:pointer;padding:0}
+.acc-dot:hover{box-shadow:0 0 0 2px var(--tx2)}
+.acc-dot[aria-pressed=true]{box-shadow:0 0 0 2px var(--hi)}
+.acc-dot:focus-visible{outline:2px solid var(--hi);outline-offset:2px}
+.acc-custom{display:flex;align-items:center;gap:8px;padding:4px 6px;border:1px solid var(--ln);border-radius:4px;cursor:pointer;margin-bottom:8px}
+.acc-custom.on{border-color:var(--hi)}
+.acc-custom input{width:26px;height:20px;padding:0;border:0;background:none;cursor:pointer}
+.acc-demo{display:flex;align-items:center;gap:8px;margin-bottom:8px;pointer-events:none}
+.acc-demo .btn{padding:3px 10px}
+.acc-pop [data-acc-reset]{width:100%;padding:3px 8px}
+.acc-pop [data-acc-reset][disabled]{opacity:.5;cursor:default}
+.acc-note{margin:8px 0 0;color:var(--tx2);font-size:11px;line-height:1.4}
+:root[data-theme=light] .acc-pop{background:#f7f7f7;border-color:#bbb;box-shadow:0 10px 30px rgba(0,0,0,.2)}
+:root[data-theme=light] .acc-dot{border-color:#f7f7f7}
+.tb .acc-sw-i{width:12px;height:12px;border-radius:50%;background:var(--gold,#facc15);box-shadow:0 0 0 1px rgba(0,0,0,.35)}
+:root[data-theme=light] .tb .acc-sw-i{background:var(--bl,#a16207)}
