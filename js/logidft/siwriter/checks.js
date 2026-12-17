@@ -191,6 +191,7 @@
         // document order: sections, and each compound's procedure where it appears
         P.sections.forEach(s => s.blocks.forEach(b => {
             if (b.type === 'compound') { const c = M.compoundById(P, b.cid); if (c) { scan(c.procedure, `Procedure of ${c.id}`, c.id); (c.refs || []).forEach(r => { if (!cited.includes(r) && P.references.some(x => x.id === r)) cited.push(r); }); } }
+            else if (b.type === 'coords') { /* numbers only */ }
             else if (b.type === 'table' || b.type === 'fig') scan((b.cap || '') + ' ' + (b.rows || []).map(r => r.cells.map(c => c.t || '').join(' ')).join(' '), `${b.type === 'fig' ? 'Figure' : 'Table'} in section ${M.sectionNumber(P, s.id)} "${s.title}"`);
             else scan((b.title || '') + ' ' + (b.text || ''), `Section ${M.sectionNumber(P, s.id)} "${s.title}"`);
         }));
@@ -212,6 +213,7 @@
             src(sec, 'title', { field: 'title', sid: sec.id, where: `Section ${si + 1} title`, noSpell: false });
             sec.blocks.forEach(b => {
                 if (b.type === 'compound') return;
+                if (b.type === 'coords') return;
                 if (b.type === 'fig' || b.type === 'table') { if (has(b.cap)) src(b, 'cap', { field: 'text', bid: b.id, where: `${b.type === 'fig' ? 'Figure' : 'Table'} caption in section ${si + 1}` }); return; }
                 if (b.type === 'gp') src(b, 'title', { field: 'text', bid: b.id, where: b.title || 'General procedure' });
                 src(b, 'text', { field: 'text', bid: b.id, where: b.type === 'gp' ? (b.title || 'General procedure') : b.type === 'h2' ? 'Sub-heading' : `Paragraph in section ${si + 1}` });

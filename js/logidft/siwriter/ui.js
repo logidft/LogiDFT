@@ -104,7 +104,9 @@
 
     // ------------------------------------------------------------------ outline
     // ------------------------------------------------------------------ outline search: every word must appear somewhere in the item
-    const plain = t => String(t || '').replace(/\{\{[^}]*\}\}|\*\*|[*^_{}]/g, '');
+    const plain = t => String(t || '').replace(/\\([*^_])/g, '\u0001$1').replace(/\{\{[^}]*\}\}|\*\*|[*^_{}]/g, '').replace(/\u0001(.)/g, '$1');
+    /** Lines "C  1.23 -0.45 0.67" (or "6 1.23 …") of a coordinates block. */
+    const coordRows = t => String(t || '').split(/\n/).map(l => l.trim().split(/[\s,;]+/)).filter(r => r.length >= 4 && r.slice(-3).every(x => /^-?\d+(\.\d+)?$/.test(x))).map(r => [r.slice(0, r.length - 3).join(' '), ...r.slice(-3)]);
     function compoundHaystack(c) {
         const d = c.data || {}, parts = [['ID', c.id], ['name', c.name], ['formula', c.formula], ['procedure', plain(c.procedure)], ['appearance', c.appearance], ['note', c.note]];
         const nmr = k => d[k] && (d[k].peaks || []).length ? `(${d[k].freq} MHz, ${d[k].solvent}) δ ` + (d[k].peaks || []).map(x => [x.shift + (x.shift2 ? '–' + x.shift2 : ''), x.mult, x.J && x.J.length ? 'J = ' + [].concat(x.J).join(', ') : '', x.n ? x.n + 'H' : ''].filter(Boolean).join(' ')).join(', ') : '';
@@ -154,6 +156,9 @@
                     if (secHit || match(b.text)) kids.push({ key: 'b:' + b.id, bid: b.id, sid: s.id, d: 1, drag: true, hit: q && !secHit, html: `<span class="num">${si + 1}.${sub}</span><span class="nm">${mark(esc(b.text || 'Sub-heading'), words)}</span>` });
                 } else if (b.type === 'gp') {
                     if (secHit || match(b.title, plain(b.text))) kids.push({ key: 'b:' + b.id, bid: b.id, sid: s.id, d: 1, drag: true, hit: q && !secHit, html: `<span class="num">GP</span><span class="nm">${mark(esc(b.title || 'General procedure'), words)}${q && !match(b.title) ? snip(hitWhere([['', ''], ['', ''], ['', ''], ['text', plain(b.text)]], words)) : ''}</span>` });
+                } else if (b.type === 'coords') {
+                    const n = coordRows(b.text).length;
+                    if (secHit || match('coordinates')) kids.push({ key: 'b:' + b.id, bid: b.id, sid: s.id, d: 1, drag: true, hit: q && !secHit, cls: 'dim', html: `<span class="num">⌖</span><span class="nm">Coordinates (${n} atom${n === 1 ? '' : 's'})</span>` });
                 } else if (b.type === 'fig' || b.type === 'table') {
                     const label = b.type === 'fig' ? `Figure${(b.imgs || []).length > 1 ? ` (${b.imgs.length} pictures)` : ''}` : `Table ${(b.rows || []).length} × ${Math.max(0, ...(b.rows || []).map(r => r.cells.reduce((a, c) => a + (c.span || 1), 0)))}`;
                     const words2 = plain(b.cap) + ' ' + (b.rows || []).map(r => r.cells.map(c => plain(c.t)).join(' ')).join(' ');
@@ -274,7 +279,7 @@
         const k = 'c:' + c.id, g = 'g:' + c.id, out = [];
         const exists = id => !!M.compoundById(p, id);
         const mark = runs => runs.map(r => (r.link && r.link.kind === 'compound' && !exists(r.link.id) ? Object.assign({}, r, { cls: 'bad' }) : r));
-        out.push({ k, g, kind: 'cn', keepNext: true, anchor: 'compound:' + c.id, html: `${esc(c.name || 'Unnamed compound')} (${esc(c.id)})` });
+        out.push({ k, g, kind: 'cn', keepNext: true, anchor: 'compound:' + c.id, html: has(c.head) && !has(c.name) ? F.toHTML(F.richText(c.head)) : `${esc(c.name || 'Unnamed compound')} (${esc(c.id)})` });
         (c.figs || []).forEach((fg, i) => out.push(...figItems(k, Object.assign({ id: c.id + ':' + i }, fg), refNum, { g, keepNext: true })));
         const links = viewLinks(c);
         if (has(c.procedure)) {
@@ -389,6 +394,12 @@
                 if (b.type === 'h2') { sub++; items.push({ k, kind: 'h2', keepNext: true, anchor: 'block:' + b.id, html: `${n}.${sub} ${esc(b.text || '')}` }); return; }
                 if (b.type === 'fig') { items.push(...figItems(k, b, refNum)); return; }
                 if (b.type === 'table') { items.push(...tableItems(k, b, refNum)); return; }
+                if (b.type === 'coords') {   // Cartesian coordinates: the compact layout of the DFT section
+                    const rows = coordRows(b.text);
+                    for (let j = 0; j < rows.length; j += 4) { const part = rows.slice(j, j + 4); items.push({ k, kind: 'dftco', coords: part, html: `<div class="dco">${part.map(c => `<span class="a">${esc(c[0])}</span><span>${esc(c[1])}</span><span>${esc(c[2])}</span><span>${esc(c[3])}</span>`).join('')}</div>` }); }
+                    if (!rows.length) items.push({ k, kind: 'ph', html: '<span class="swph">No coordinates</span>' });
+                    return;
+                }
                 if (b.type === 'gp') { items.push({ k, kind: 'p', anchor: 'block:' + b.id, html: `<b>${esc(b.title || 'General Procedure')}:</b> ${F.toHTML(F.richText(b.text, { refNumber: refNum }))}` }); return; }
                 items.push(has(b.text) ? { k, kind: 'p', html: F.toHTML(F.richText(b.text, { refNumber: refNum })) } : { k, kind: 'ph', html: '<span class="swph">Empty paragraph</span>' });
             });
@@ -438,6 +449,10 @@
         const lc = SIW.style.linkColors(P().settings.linkColor);
         const lk = sc => `${sc} .sw-flow a.sw-vb{background:${lc.bg};color:${lc.tx}!important}${sc} .sw-flow a.sw-vb:hover{background:${lc.hover}}${sc} .sw-flow a.sw-vt{color:${lc.ink}}`;
         css += '\n' + lk('.swmain') + '\n' + lk('#swPrint');
+        if (P().settings.backColor) {   // the back link ("View Procedure") in its own colour
+            const bc = SIW.style.linkColors(P().settings.backColor);
+            ['.swmain', '#swPrint'].forEach(sc => { css += `\n${sc} .sw-flow a.sw-lk.sw-vb[data-link^="compound:"]{background:${bc.bg};color:${bc.tx}!important}${sc} .sw-flow a.sw-lk.sw-vb[data-link^="compound:"]:hover{background:${bc.hover}}${sc} .sw-flow a.sw-lk.sw-vt[data-link^="compound:"]{color:${bc.ink}}`; });
+        }
         if (tag.textContent !== css) tag.textContent = css;
     }
 
@@ -596,11 +611,12 @@
         if (s.kind === 'block') {
             const f = findBlock(s.bid); if (!f) return '';
             const b = f.b;
-            const kind = b.type === 'h2' ? 'Sub-heading' : b.type === 'gp' ? 'General procedure' : b.type === 'fig' ? 'Figure' : b.type === 'table' ? 'Table' : 'Paragraph';
+            const kind = b.type === 'h2' ? 'Sub-heading' : b.type === 'gp' ? 'General procedure' : b.type === 'fig' ? 'Figure' : b.type === 'table' ? 'Table' : b.type === 'coords' ? 'Coordinates' : 'Paragraph';
             let body = `<div class="sw-ph" style="padding:0;border:0;height:24px">${kind} · section ${M.sectionNumber(p, f.s.id)}</div>`;
             if (b.type === 'fig') body += figEditor(b, 'blk');
             else if (b.type === 'table') body += tableEditor(b);
             else if (b.type === 'h2') body += `<div class="sw-fl" style="--c:1">${fld('Sub-heading', 'blk|text', b.text)}</div>`;
+            else if (b.type === 'coords') body += `<textarea rows="14" data-b="blk|text" aria-label="Coordinates: element or atomic number, then x, y, z" spellcheck="false" style="font-family:ui-monospace,monospace">${esc(b.text)}</textarea><p class="sw-help">One atom per line: element (or atomic number) and x, y, z in Å.</p>`;
             else {
                 if (b.type === 'gp') body += `<div class="sw-fl" style="--c:1">${fld('Name', 'blk|title', b.title, 'placeholder="General Procedure A"')}</div>`;
                 body += `<textarea rows="9" data-b="blk|text" id="swBlkText" aria-label="Text" data-phr="1" spellcheck="true" lang="en">${esc(b.text)}</textarea><div class="sw-phr" data-for="swBlkText"></div>${tokenBar('swBlkText', false)}`;
@@ -782,7 +798,7 @@
         const fp = has(c.formula) ? C.parseFormula(c.formula) : null;
         const mw = fp && !fp.error ? C.molarMass(fp.counts) : null;
         const sec = M.sectionOf(p, c.id);
-        let h = `<div class="sw-idrow"><span class="sw-badge" title="Compound number"><input data-b="cid" value="${esc(c.id)}" aria-label="Compound number"></span><input data-b="c|name" value="${esc(c.name)}" placeholder="IUPAC name" style="flex:1" aria-label="Compound name"></div>
+        let h = `<div class="sw-idrow"><span class="sw-badge" title="Compound number"><input data-b="cid" value="${esc(c.id)}" aria-label="Compound number"></span><input data-b="c|name" value="${esc(c.name)}" placeholder="IUPAC name" style="flex:1" aria-label="Compound name"></div>${has(c.head) ? `<div class="sw-fl" style="--c:1;margin-top:6px">${fld('Printed heading (while the name is empty)', 'c|head', c.head)}</div>` : ''}
           <div class="sw-fl" style="--c:3">
             <label>Role${sel('c|role', c.role, M.ROLES)}</label>
             <label>Section${sel('csec', sec ? sec.id : '', p.sections.filter(s => !s.kind).map(s => [s.id, `${M.sectionNumber(p, s.id)}. ${s.title}`]))}</label>
@@ -812,17 +828,17 @@
         h += grp('TLC', 'tlc', `<div class="sw-fl" style="--c:4;margin:0">${fld('Eluent', 'c|data.tlc.eluent', d.tlc.eluent, 'placeholder="EtOAc:Hexane"', 'span2')}${fld('Ratio', 'c|data.tlc.ratio', d.tlc.ratio, 'placeholder="1:9"')}${fld('R<sub>f</sub>', 'c|data.tlc.rf', d.tlc.rf)}${fld('Stain / visualization', 'c|data.tlc.stain', d.tlc.stain, 'placeholder="KMnO4, UV"', 'all')}</div>`);
         // ¹H table
         const rows = d.h1.peaks.map((pk, i) => `<tr><td>${inp(`c|data.h1.peaks.${i}.shift`, pk.shift, 'aria-label="δ"')}</td><td>${inp(`c|data.h1.peaks.${i}.shift2`, pk.shift2, 'aria-label="to δ (range)"')}</td><td>${inp(`c|data.h1.peaks.${i}.mult`, pk.mult, 'aria-label="multiplicity"')}</td><td>${inp(`c|data.h1.peaks.${i}.J`, (pk.J || []).join(', '), 'aria-label="J in Hz"')}</td><td>${inp(`c|data.h1.peaks.${i}.n`, pk.n, 'aria-label="number of H"')}</td><td class="x"><button type="button" data-sw="h1-del" data-i="${i}" aria-label="Delete peak">×</button></td></tr>`).join('');
-        h += grp('<span><sup>1</sup>H NMR</span>', 'h1', `<div class="sw-fl" style="--c:2">${fld('MHz', 'c|data.h1.freq', d.h1.freq)}${fld('Solvent', 'c|data.h1.solvent', d.h1.solvent, 'list="swSolv"')}</div>
+        h += grp('<span><sup>1</sup>H NMR</span>', 'h1', `<div class="sw-fl" style="--c:2">${fld('MHz', 'c|data.h1.freq', d.h1.freq)}${fld('Solvent', 'c|data.h1.solvent', d.h1.solvent, 'list="swSolv"')}${fld('Note after the list', 'c|data.h1.tail', d.h1.tail || '', 'placeholder="e.g. Two carbons were not resolved at 101 MHz."', 'span2')}</div>
             <table class="sw-pk"><colgroup><col style="width:20%"><col style="width:20%"><col style="width:15%"><col><col style="width:12%"><col style="width:20px"></colgroup><tr><th>δ</th><th>to δ</th><th>mult</th><th>J (Hz)</th><th>nH</th><th></th></tr>${rows}</table>
             <div class="sw-row" style="margin-top:6px"><button type="button" class="sw-bt sm" data-sw="h1-add">+ Peak</button><button type="button" class="sw-bt sm" data-sw="paste" data-n="h1">Paste peak list…</button><button type="button" class="sw-bt sm" data-sw="sort" data-n="h1">Sort high → low</button></div>`);
-        h += grp('<span><sup>13</sup>C NMR</span>', 'c13', `<div class="sw-fl" style="--c:2">${fld('MHz', 'c|data.c13.freq', d.c13.freq)}${fld('Solvent', 'c|data.c13.solvent', d.c13.solvent, 'list="swSolv"')}</div>
+        h += grp('<span><sup>13</sup>C NMR</span>', 'c13', `<div class="sw-fl" style="--c:2">${fld('MHz', 'c|data.c13.freq', d.c13.freq)}${fld('Solvent', 'c|data.c13.solvent', d.c13.solvent, 'list="swSolv"')}${fld('Note after the list', 'c|data.c13.tail', d.c13.tail || '', 'placeholder="e.g. Two carbons were not resolved at 101 MHz."', 'span2')}</div>
             <textarea rows="3" data-b="clist|c13" aria-label="13C peaks" placeholder="219.7, 52.7, 161.2 (d, J = 245.1 Hz)">${esc(nmrList(d.c13.peaks))}</textarea>
             <div class="sw-row" style="margin-top:6px"><button type="button" class="sw-bt sm" data-sw="paste" data-n="c13">Paste peak list…</button><button type="button" class="sw-bt sm" data-sw="sort" data-n="c13">Sort high → low</button></div>`);
         // other nuclei: shown when the formula has the element or there is data
         const counts = fp && !fp.error ? fp.counts : {};
         [['f19', 'F', '19', 'F'], ['p31', 'P', '31', 'P'], ['b11', 'B', '11', 'B'], ['si29', 'Si', '29', 'Si']].forEach(([key, el, mass, sym]) => {
             if (!counts[el] && !d[key].peaks.some(x => has(x.shift))) return;
-            h += grp(`<span><sup>${mass}</sup>${sym} NMR</span>`, key, `<div class="sw-fl" style="--c:2">${fld('MHz', `c|data.${key}.freq`, d[key].freq)}${fld('Solvent', `c|data.${key}.solvent`, d[key].solvent, 'list="swSolv"')}</div>
+            h += grp(`<span><sup>${mass}</sup>${sym} NMR</span>`, key, `<div class="sw-fl" style="--c:2">${fld('MHz', `c|data.${key}.freq`, d[key].freq)}${fld('Solvent', `c|data.${key}.solvent`, d[key].solvent, 'list="swSolv"')}${fld('Note after the list', `c|data.${key}.tail`, d[key].tail || '', '', 'span2')}</div>
               <textarea rows="2" data-b="clist|${key}" aria-label="${mass}${sym} peaks">${esc(nmrList(d[key].peaks))}</textarea>`);
         });
         h += grp('IR', 'ir', `<div class="sw-fl" style="--c:3;margin:0"><label>Mode${sel('c|data.ir.mode', d.ir.mode, ['Neat', 'ATR', 'KBr', 'film', 'CHCl3'])}</label>
@@ -971,7 +987,12 @@
               ${SIW.style.LINK_PRESETS.map(([v, l, c]) => `<button type="button" class="sw-lkdot" data-sw="link-col" data-v="${v}" style="--c:${c}" title="${esc(l)}" aria-label="${esc(l)}" aria-pressed="${String((st.linkColor || '') === v)}"></button>`).join('')}
               <label class="sw-lkcus${st.linkColor && !SIW.style.LINK_PRESETS.some(x => x[0] === st.linkColor) ? ' on' : ''}" title="Custom colour"><input type="color" data-b="set|linkColor" data-rr="1" value="${esc(SIW.style.linkColors(st.linkColor).bg)}" aria-label="Custom link colour"></label>
               <span class="sw-lkdemo" aria-hidden="true"><a class="${st.linkLook === 'text' ? 'sw-vt' : 'sw-vb'}" style="${(lc => st.linkLook === 'text' ? `color:${lc.ink}` : `background:${lc.bg};color:${lc.tx}`)(SIW.style.linkColors(st.linkColor))}">${esc((st.linkLabel || 'View {type}').replace('{type}', '¹H'))}</a></span></div>
-            <p class="sw-help">The same links and colour are used in the Word file and in the PDF. Navy is the designed default.</p>`);
+            <div class="sw-lkcol"><span class="sw-mini">Back link colour</span>
+              <button type="button" class="sw-bt sm" data-sw="back-col" data-v="same" aria-pressed="${String(!st.backColor)}">Same</button>
+              ${SIW.style.LINK_PRESETS.map(([v, l, c]) => [v || c, l, c]).map(([v, l, c]) => `<button type="button" class="sw-lkdot" data-sw="back-col" data-v="${v}" style="--c:${c}" title="${esc(l)}" aria-label="${esc(l)} back link" aria-pressed="${String((st.backColor || '') === v)}"></button>`).join('')}
+              <label class="sw-lkcus${st.backColor && !SIW.style.LINK_PRESETS.some(x => x[0] === st.backColor) ? ' on' : ''}" title="Custom colour"><input type="color" data-b="set|backColor" data-rr="1" value="${esc(SIW.style.linkColors(st.backColor || st.linkColor).bg)}" aria-label="Custom back link colour"></label>
+              <span class="sw-lkdemo" aria-hidden="true"><a class="${st.linkLook === 'text' ? 'sw-vt' : 'sw-vb'}" style="${(lc => st.linkLook === 'text' ? `color:${lc.ink}` : `background:${lc.bg};color:${lc.tx}`)(SIW.style.linkColors(st.backColor || st.linkColor))}">${esc(st.backLabel || 'View Procedure')}</a></span></div>
+            <p class="sw-help">The same links and colours are used in the Word file and in the PDF. Navy is the designed default.</p>`);
         if (bad.length) h += grp('Broken', 'bad', bad.map(l => `<div class="sw-iss error" data-lk="${esc(l.k)}"><span class="ic2">✕</span><span class="tx"><b>${esc(fromLabel(l.k))}</b> → ${what(l)} <b>${esc(l.id)}</b> does not exist.</span></div>`).join(''), `<span class="sw-errc">${bad.length}</span>`);
         const rows = [];
         M.orderedCompounds(p).forEach(c => {
@@ -1112,6 +1133,7 @@
         c.data[nuc].peaks = res.peaks;
         if (res.freq) c.data[nuc].freq = res.freq;
         if (res.solvent) c.data[nuc].solvent = res.solvent;
+        if (res.tail) c.data[nuc].tail = res.tail;
         S.keepScroll = true;
         changed(true);
         const NL = { h1: '¹H', c13: '¹³C', f19: '¹⁹F', p31: '³¹P', b11: '¹¹B', si29: '²⁹Si' };
@@ -1251,6 +1273,7 @@
         'unm-del': t => { const u = S.unmatched.splice(Number(t.dataset.i), 1)[0]; if (u) URL.revokeObjectURL(u.url); S.keepScroll = true; renderInspector(); },
         // style
         'link-col': t => { P().settings.linkColor = t.dataset.v || ''; S.keepScroll = true; changed(true); },
+        'back-col': t => { P().settings.backColor = t.dataset.v === 'same' ? '' : t.dataset.v || ''; S.keepScroll = true; changed(true); },
         'sty-el': t => { S.styleEl = t.dataset.el; S.keepScroll = true; renderInspector(); markStyleElement(); const e = $(`#swPages [data-el="${S.styleEl}"]`); if (e) { const host = $('#swPages'); host.scrollBy({ top: e.getBoundingClientRect().top - host.getBoundingClientRect().top - 60, behavior: 'instant' }); } },
         'sty-save': () => { download(JSON.stringify({ app: 'LogiDFT-SIWriter-style', style: style() }, null, 1), 'SI_style.json'); toast('Style saved as SI_style.json.', 'ok'); },
         'sty-load': () => { S.openKind = 'style'; $('#swOpen').click(); },
@@ -1409,7 +1432,7 @@
                 }
                 const b = await SIW.store.get(id); return b ? new Uint8Array(await b.arrayBuffer()) : null;
             };
-            const docx = await SIW.exporter.buildDocx(items, style(), D, images, aid, Object.assign({}, P().meta, { linkColor: P().settings.linkColor }));
+            const docx = await SIW.exporter.buildDocx(items, style(), D, images, aid, Object.assign({}, P().meta, { linkColor: P().settings.linkColor, backColor: P().settings.backColor }));
             const blob = await D.Packer.toBlob(docx);
             const url = URL.createObjectURL(blob), a = doc.createElement('a');
             a.href = url; a.download = (P().meta.title ? P().meta.title.replace(/[^\w-]+/g, '_').slice(0, 40) : 'Supporting_Information') + '.docx';

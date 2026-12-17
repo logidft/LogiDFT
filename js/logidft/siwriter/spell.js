@@ -25,9 +25,11 @@
         });
         return loading;
     }
+    // ligand / photocatalyst abbreviations and lab words common in SIs that the word lists lack
+    const LIGANDS = 'ppy bpy dtbbpy dtbpy dmbpy phen dmphen tpy terpy dF tmhd TMHD Tp czipn CzIPN acac hfacac cod dba dppf dppe dppp ketal ketals acetal acetals alkylated alkylation alkylations triflic triflate triflates mesylate tosylate nosylate pinacolate'.toLowerCase().split(' ');
     function build() {
         if (dict || !SIW.lexicon) return;
-        dict = new Set(SIW.lexicon.en.split(' ').concat(SIW.lexicon.chem.split(' ')));
+        dict = new Set(SIW.lexicon.en.split(' ').concat(SIW.lexicon.chem.split(' '), LIGANDS));
         byLen = {};
         dict.forEach(w => { const k = w.length; (byLen[k] = byLen[k] || []).push(w); });
     }
@@ -135,7 +137,7 @@
     const RULES = [
         { re: /\b(\d+(?:\.\d+)?)\s?(?:ml|Ml|ML)\b/g, msg: 'Millilitre is written mL.', to: (m, a) => `${a} mL` },
         { re: /\b(\d+(?:\.\d+)?)\s?(?:ul|uL|μl|µl|μL)\b/g, msg: 'Microlitre is written µL.', to: (m, a) => `${a} µL` },
-        { re: /\b(\d+(?:\.\d+)?)\s?(?:umol|μmol)\b/g, msg: 'Micromole is written µmol.', to: (m, a) => `${a} µmol` },
+        { re: /\b(\d+(?:\.\d+)?)\s?(?:umol)\b/g, msg: 'Micromole is written µmol.', to: (m, a) => `${a} µmol` },
         { re: /(?<![\d.])(\d+(?:\.\d+)?)\s*(?:o|º|˚)\s?C\b/g, msg: 'Degree sign: write °C.', to: (m, a) => `${a} °C` },
         { re: /(?<![\d.])(\d+(?:\.\d+)?)\s?°\s+C\b|(?<![\d.])(\d+(?:\.\d+)?)°C/g, msg: 'Write the temperature as "25 °C" (space before °C).', to: (m, a, b) => `${a || b} °C` },
         { re: new RegExp(`(?<![\\d.A-Za-z])(\\d+(?:\\.\\d+)?)(${UNITS})\\b`, 'g'), msg: 'Put a space between the number and the unit.', to: (m, a, u) => `${a} ${u}`, skip: (t, i, m) => /^\d+(h|s|M|K|g)$/.test(m) && /[A-Za-z]$/.test(t.slice(Math.max(0, i - 1), i)) },
@@ -186,7 +188,8 @@
         while ((m = CANON_RE.exec(t))) {
             const canon = CANON_LC.get(m[2].toLowerCase()), at = m.index + m[1].length;
             covered.push([at, at + m[2].length]);
-            if (canon && canon !== m[2] && o.style !== false) out.push({ kind: 'style', at, len: m[2].length, bad: m[2], msg: `Write ${canon}.`, fixes: [canon] });
+            const elementLike = /^[A-Z][a-z]$/.test(m[2]) && (t[at - 1] === '[' || /[(\d]/.test(t[at + m[2].length] || ''));   // [Ir(ppy)2…]: iridium, not IR
+            if (canon && canon !== m[2] && !elementLike && o.style !== false) out.push({ kind: 'style', at, len: m[2].length, bad: m[2], msg: `Write ${canon}.`, fixes: [canon] });
             if (m[0].length === 0) CANON_RE.lastIndex++;
         }
         // tokens: runs without spaces; formula-like ones only have their longer word parts checked

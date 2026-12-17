@@ -319,7 +319,10 @@
                     const base = q + 32 + 4 + 8 + 24 + 4;   // dwRop, xSrc/ySrc, xform, crBk
                     const usage = u32(base), offBmi = u32(base + 4), offBits = u32(base + 12), cbBits = u32(base + 16);
                     if (offBmi && offBits && !prepass) { try { const bm = await dib(u8, p + offBmi, p + offBits, cbBits); P.image(bm, xD, yD, cxD, cyD); } catch (e) { /* ignore */ } }
-                    else if (!offBmi && !prepass) { const b = st.brush; if (b && b.style !== 1) { const sv = st.pen; st.pen = STOCK[8]; P.rect(xD, yD, xD + cxD, yD + cyD); st.pen = sv; } }
+                    else if (!offBmi && !prepass) {   // no bitmap: only the raster operations that paint something
+                        const rop = u32(q + 32), fill = rop === 0x00F00021 ? st.brush : rop === 0x00000042 ? { k: 'brush', style: 0, color: 'rgb(0,0,0)' } : rop === 0x00FF0062 ? { k: 'brush', style: 0, color: 'rgb(255,255,255)' } : null;
+                        if (fill && fill.style !== 1) { const sv = st.pen, sb = st.brush; st.pen = STOCK[8]; st.brush = fill; P.rect(xD, yD, xD + cxD, yD + cyD); st.pen = sv; st.brush = sb; }
+                    }
                     void usage; break;
                 }
                 default: break;   // comments (EMF+), clipping, palettes, ICM …

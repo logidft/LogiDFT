@@ -131,7 +131,8 @@
         const body = [];
         if (peaks.length) peaks.forEach((p, k) => { if (k) body.push(run(', ')); body.push(...(nuc === 'h1' ? h1PeakRuns(p) : xPeakRuns(p))); });
         else body.push(...chemRuns(spec.raw));
-        return merge(join(nmrHead(nuc, spec), [run(' \u03b4 ')], body, [run('.')]));
+        const tail = String(spec.tail || '').trim();
+        return merge(join(nmrHead(nuc, spec), [run(' \u03b4 ')], body, [run('.')], tail ? [run(' ')].concat(chemRuns(/[.!?]$/.test(tail) ? tail : tail + '.')) : []));
     }
 
     // ------------------------------------------------------------------ peak lists pasted from MestReNova / papers
@@ -166,7 +167,11 @@
             });
             s = s.slice(head.index + head[0].length);
         }
-        s = s.replace(/^.*?[δ]\s*/, '').replace(/^delta\s*=?\s*/i, '').replace(/\s*ppm\.?\s*$/i, '').replace(/[.;]\s*$/, '');
+        s = s.replace(/^.*?(?:δ\s*)+/, '').replace(/^delta\s*=?\s*/i, '').replace(/\s*ppm\.?\s*$/i, '');
+        // a sentence after the list ("… 22.1. Two carbons were not resolved at 101 MHz.") is kept as a note
+        const tail = /\.\s+([A-Z][^()]*?)\.?\s*$/.exec(s);
+        if (tail && !/^\d/.test(tail[1]) && /\b(not|resolved|overlap|observed|visible|obscured|broad|signals?|carbons?|protons?|peaks?|isomer|rotamer|mixture|ratio)\b/i.test(tail[1])) { res.tail = tail[1].trim() + '.'; s = s.slice(0, tail.index); }
+        s = s.replace(/[.;]\s*$/, '');
         const isH = (res.nuc || 'h1') === 'h1';
         splitTop(s).forEach(item => {
             const m = /^(-?\d+(?:\.\d+)?)(?:\s*(?:[–—-]|to)\s*(-?\d+(?:\.\d+)?))?\s*(?:\((.*)\))?\s*$/.exec(item.replace(/\u2212/g, '-'));
@@ -238,11 +243,14 @@
     function richText(text, ctx) {
         ctx = ctx || {};
         const out = [];
-        const re = /\{\{\s*(compound|cmp|ref|product)\s*(?::\s*([^}]*?))?\s*\}\}|\*\*([^*]+)\*\*|\*([^*]+)\*|\^\{([^}]*)\}|_\{([^}]*)\}/g;
+        // \* \^ \_ are the characters themselves ("KTp\*"), not markup
+        const re = /\{\{\s*(compound|cmp|ref|product)\s*(?::\s*([^}]*?))?\s*\}\}|\*\*((?:\\\*|[^*])+)\*\*|\*((?:\\\*|[^*])+)\*|\^\{([^}]*)\}|_\{([^}]*)\}|\\([*^_])/g;
+        const unesc = x => String(x).replace(/\\([*^_])/g, '$1');
         let last = 0, m;
         const s = String(text || '');
         while ((m = re.exec(s))) {
-            if (m.index > last) out.push(...chemRuns(s.slice(last, m.index)));
+            if (m.index > last) out.push(...chemRuns(unesc(s.slice(last, m.index))));
+            if (m[7]) { out.push(...chemRuns(m[7])); last = m.index + m[0].length; continue; }
             if (m[1]) {
                 const kind = m[1] === 'cmp' ? 'compound' : m[1];
                 if (kind === 'compound') out.push(run(m[2], { b: true, link: { kind: 'compound', id: m[2] } }));
@@ -254,13 +262,13 @@
                         out.push(run(String(n === null || n === undefined ? '?' : n), { sup: true, link: { kind: 'ref', id } }));
                     });
                 } else if (kind === 'product' && ctx.product) out.push(...ctx.product);
-            } else if (m[3]) out.push(...chemRuns(m[3], { b: true }));
-            else if (m[4]) out.push(run(m[4], { i: true }));
+            } else if (m[3]) out.push(...chemRuns(unesc(m[3]), { b: true }));
+            else if (m[4]) out.push(run(unesc(m[4]), { i: true }));
             else if (m[5] !== undefined) out.push(run(m[5], { sup: true }));
             else if (m[6] !== undefined) out.push(run(m[6], { sub: true }));
             last = m.index + m[0].length;
         }
-        if (last < s.length) out.push(...chemRuns(s.slice(last)));
+        if (last < s.length) out.push(...chemRuns(unesc(s.slice(last))));
         return out;
     }
 

@@ -74,6 +74,7 @@
         const doc = parse(xml), body = doc.getElementsByTagNameNS('*', 'body')[0];
         const paras = [];
         const EMU_PT = 12700;
+        const HIGHLIGHT = { black: '000000', blue: '0000FF', cyan: '00FFFF', green: '00FF00', magenta: 'FF00FF', red: 'FF0000', yellow: 'FFFF00', white: 'FFFFFF', darkBlue: '000080', darkCyan: '008080', darkGreen: '008000', darkMagenta: '800080', darkRed: '800000', darkYellow: '808000', darkGray: '808080', lightGray: 'C0C0C0' };
         const rid = x => x.getAttribute('r:embed') || x.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'embed')
             || x.getAttribute('r:id') || x.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id') || '';
         /** Pictures of a drawing / VML shape / OLE object (ChemDraw) with their size on the page in points. */
@@ -88,11 +89,25 @@
                 const num = k => { const m = new RegExp(k + '\\s*:\\s*([\\d.]+)\\s*(pt|in|cm|mm|px)?').exec(st); if (!m) return 0; const v = Number(m[1]); return v * ({ pt: 1, in: 72, cm: 28.3465, mm: 2.83465, px: 0.75 }[m[2] || 'pt']); };
                 w = num('width'); h = num('height');
             }
+            // a picture floating over the text (a structure laid on a spectrum): where it sits, in points
+            let float = null;
+            const anc = el.localName === 'anchor' ? el : el.getElementsByTagNameNS('*', 'anchor')[0];
+            if (anc && anc.namespaceURI && /wordprocessingDrawing/.test(anc.namespaceURI)) {
+                const pos = k => { const e = kid(anc, k), o = e && kid(e, 'posOffset'); return e ? { v: o ? Number(o.textContent) / EMU_PT : null, rel: attr(e, 'relativeFrom') } : { v: null, rel: '' }; };
+                const H = pos('positionH'), V = pos('positionV');
+                if (H.v !== null && V.v !== null) float = { x: H.v, y: V.v, relH: H.rel, relV: V.rel };
+            } else if (shape && /position\s*:\s*absolute/i.test(shape.getAttribute('style') || '')) {
+                const st = shape.getAttribute('style') || '';
+                const num = k => { const m = new RegExp('(?:^|;)\\s*' + k + '\\s*:\\s*(-?[\\d.]+)\\s*(pt|in|cm|mm|px)?').exec(st); if (!m) return null; return Number(m[1]) * ({ pt: 1, in: 72, cm: 28.3465, mm: 2.83465, px: 0.75 }[m[2] || 'pt']); };
+                const rel = k => (new RegExp(k + '\\s*:\\s*([\\w-]+)').exec(st) || ['', 'text'])[1];
+                const x = num('margin-left'), y = num('margin-top');
+                if (x !== null && y !== null) float = { x, y, relH: rel('mso-position-horizontal-relative'), relV: rel('mso-position-vertical-relative') };
+            }
             const found = [];
             el.querySelectorAll('*').forEach(x => {
                 if ((x.localName === 'blip' || x.localName === 'imagedata') && !found.length) { const id = rid(x); if (id && rels[id]) found.push(id); }
             });
-            found.forEach(id => { if (!imgs.some(y => y.rid === id && y.el === el)) imgs.push({ rid: id, target: rels[id].target, ole: el.localName === 'object', w, h, el }); });
+            found.forEach(id => { if (!imgs.some(y => y.rid === id && y.el === el)) imgs.push({ rid: id, target: rels[id].target, ole: el.localName === 'object', w, h, el, float }); });
         }
         function runsOf(p, pStyle) {
             const runs = [], imgs = [], marks = [];
@@ -108,7 +123,7 @@
                         const it = rpr && kid(rpr, 'i') ? on(kid(rpr, 'i')) : (rs && sty(rs, 'i') !== null ? sty(rs, 'i') : !!pi);
                         const va = rpr && kid(rpr, 'vertAlign') ? attr(kid(rpr, 'vertAlign'), 'val') : '';
                         const col = rpr && kid(rpr, 'color') ? attr(kid(rpr, 'color'), 'val') : '';
-                        const shd = rpr && kid(rpr, 'shd') ? attr(kid(rpr, 'shd'), 'fill') : (rpr && kid(rpr, 'highlight') ? attr(kid(rpr, 'highlight'), 'val') : '');
+                        const shd = rpr && kid(rpr, 'shd') && /^[0-9a-f]{6}$/i.test(attr(kid(rpr, 'shd'), 'fill')) ? attr(kid(rpr, 'shd'), 'fill') : (rpr && kid(rpr, 'highlight') ? HIGHLIGHT[attr(kid(rpr, 'highlight'), 'val')] || '' : '');
                         let t = '';
                         for (const c of kids(n)) {
                             const cl = c.localName;
@@ -137,9 +152,15 @@
             const { runs, imgs, marks } = runsOf(p, sid);
             // "View Spectra" / "View Procedure" navigation links of an exported SI: kept aside (they are rebuilt from the data)
             const nav = [];
-            for (let k = runs.length - 1; k >= 0; k--) if (runs[k].link && runs[k].link[0] === '#' && /^\s*View\b/.test(runs.filter(r => r.link === runs[k].link).map(r => r.t).join(''))) { nav.unshift(runs[k]); runs.splice(k, 1); }
+            for (let k = runs.length - 1; k >= 0; k--) if (runs[k].link && runs[k].link[0] === '#' && /^[\s.·_\-]*(View|Go to|Back to|See)\b/i.test(runs.filter(r => r.link === runs[k].link).map(r => r.t).join(''))) { nav.unshift(runs[k]); runs.splice(k, 1); }
             const navLinks = [];
-            nav.forEach(r => { const last = navLinks[navLinks.length - 1]; if (last && last.to === r.link.slice(1)) last.text += r.t; else navLinks.push({ to: r.link.slice(1), text: r.t, shd: r.shd, color: r.color }); });
+            nav.forEach(r => { const last = navLinks[navLinks.length - 1]; if (last && last.to === r.link.slice(1)) { last.text += r.t; last.shd = last.shd || r.shd; } else navLinks.push({ to: r.link.slice(1), text: r.t, shd: r.shd, color: r.color }); });
+            navLinks.forEach(n => { n.text = n.text.replace(/^[\s.·_\-]+|[\s.·_\-]+$/g, ''); });
+            if (navLinks.length) {   // the dots / spaces that padded the link ("… 60%). ....") go with it
+                let dot = false;
+                while (runs.length && /^[\s.·_]*$/.test(runs[runs.length - 1].t)) { dot = dot || runs[runs.length - 1].t.includes('.'); runs.pop(); }
+                if (runs.length) { const L = runs[runs.length - 1], m = /\.?[\s.·_]*$/.exec(L.t); const end = m[0]; runs[runs.length - 1] = Object.assign({}, L, { t: L.t.slice(0, L.t.length - end.length) + ((end.includes('.') || dot) && !/[.!?]$/.test(L.t.slice(0, L.t.length - end.length)) ? '.' : '') }); }
+            }
             // a typed bullet ("•<tab>TLC …") is layout, not text
             while (runs.length && /^\s*$/.test(runs[0].t)) runs.shift();
             if (runs.length && /^\s*[•▪◦·‣∙]\s*/.test(runs[0].t)) { runs[0] = Object.assign({}, runs[0], { t: runs[0].t.replace(/^\s*[•▪◦·‣∙]\s*/, '') }); if (!runs[0].t) runs.shift(); }
@@ -196,7 +217,52 @@
                 } else pics[path] = { bad: ext };
             } catch (e) { pics[path] = { bad: String(e.message || e) }; }
         }
+        await layFloats(paras, pics, body);
         return { paras, media, pics };
+    }
+
+    /**
+     * A structure drawn over a spectrum in Word is a floating picture on top of an inline one: the two are drawn
+     * into one picture, at the place they have on the page, so the spectrum keeps its structure.
+     */
+    async function layFloats(paras, pics, body) {
+        const kidsOf = (el, n) => Array.from(el ? el.children : []).filter(x => x.localName === n);
+        const sp = kidsOf(body, 'sectPr')[0];
+        const tw = (el, a) => el ? Number(el.getAttributeNS(el.namespaceURI, a) || el.getAttribute('w:' + a)) / 20 : 0;
+        const pg = sp && kidsOf(sp, 'pgSz')[0], mar = sp && kidsOf(sp, 'pgMar')[0];
+        const left = tw(mar, 'left') || 72, textW = (tw(pg, 'w') || 612) - left - (tw(mar, 'right') || 72);
+        const all = [];
+        paras.forEach(p => { if (p.tbl) p.tbl.rows.forEach(r => r.cells.forEach(c => all.push(...c.paras))); else all.push(p); });
+        let n = 0;
+        for (const p of all) {
+            const fl = p.imgs.filter(im => im.float && pics[im.path] && pics[im.path].blob && /^(text|column|margin|paragraph|line|char|character|)$/.test(im.float.relV || ''));
+            const inl = p.imgs.filter(im => !im.float && pics[im.path] && pics[im.path].blob);
+            if (!fl.length || !inl.length) continue;
+            const base = inl.reduce((a, b) => (b.w * b.h > a.w * a.h ? b : a));
+            const bp = pics[base.path];
+            if (!(base.w > 0) || !bp.px || !bp.px[0]) continue;
+            try {
+                const bm = await root.createImageBitmap(bp.blob);
+                const W = bm.width, H = bm.height, k = W / base.w;
+                const cv = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(W, H) : Object.assign(root.document.createElement('canvas'), { width: W, height: H });
+                const g = cv.getContext('2d');
+                g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.drawImage(bm, 0, 0);
+                const x0 = p.jc === 'center' ? (textW - base.w) / 2 : p.jc === 'right' || p.jc === 'end' ? textW - base.w : 0;
+                for (const f of fl) {
+                    const fb = await root.createImageBitmap(pics[f.path].blob);
+                    let x = f.float.x; if (/^page$/.test(f.float.relH)) x -= left;
+                    g.drawImage(fb, (x - x0) * k, f.float.y * k, (f.w || fb.width * 0.75) * k, (f.h || fb.height * 0.75) * k);
+                }
+                const blob = cv.convertToBlob ? await cv.convertToBlob({ type: 'image/png' }) : await new Promise(res => cv.toBlob(res, 'image/png'));
+                const key = 'composite/' + (++n) + '.png';
+                pics[key] = { blob, px: [W, H], pt: [base.w, base.h] };
+                const keep = p.imgs.filter(im => im !== base && !fl.includes(im));
+                const at = p.imgs.indexOf(base);
+                p.imgs.length = 0; p.imgs.push(...keep);
+                p.imgs.splice(Math.min(at, keep.length), 0, { path: key, target: key, w: base.w, h: base.h });
+            } catch (e) { /* drawn separately */ }
+        }
+        paras.forEach(p => { if (p.tbl) p.imgs = [].concat(...p.tbl.rows.map(r => [].concat(...r.cells.map(c => [].concat(...c.paras.map(x => x.imgs)))))); });
     }
 
     // ------------------------------------------------------------------ text of a paragraph
@@ -211,7 +277,7 @@
             if (last && last.b === x.b && last.i === x.i && last.sup === x.sup && last.sub === x.sub) last.t += x.t; else merged.push(x);
         });
         return merged.map(r => {
-            let t = r.t.replace(/\t/g, ' ').replace(/\n/g, ' ');
+            let t = r.t.replace(/\t/g, ' ').replace(/\n/g, ' ').replace(/\*/g, '\\*');   // a literal asterisk ("KTp*") is not markup
             if (r.sup) t = `^{${t.trim()}}`;
             else if (r.sub) t = `_{${t.trim()}}`;
             const lead = /^\s*/.exec(t)[0], trail = /\s*$/.exec(t)[0], core = t.trim();
@@ -234,7 +300,10 @@
     const LABEL = "\\d{1,3}[a-z]{0,3}['′]?";
     const DATA_KEY = new RegExp("(?:^|(?<=[;.:]\\s{0,3})|(?<=\\n))\\s*(?:(?:1H|¹H|13C|¹³C|19F|¹⁹F|31P|³¹P|11B|¹¹B|29Si|²⁹Si|15N|¹⁵N)\\s*(?:\\{\\s*1H\\s*\\}\\s*)?NMR|HRMS|HR-?MS|(?:FT-?)?IR\\b|TLC\\b|R\\s*f\\b|Rf\\b|m\\.\\s?p\\.|M\\.p\\.|mp\\b|Mp\\b|Melting point|\\[\\s*[αa]\\s*\\]|Anal\\.|Elemental analysis|HPLC\\b|SFC\\b|ee\\b|Yield\\b)", 'g');
     const isDataStart = t => { DATA_KEY.lastIndex = 0; const m = DATA_KEY.exec(t); return !!m && m.index === 0; };
-    const APPEAR = /\b((?:(?:pale|light|dark|bright|off|deep)[ -])?(?:white|colou?rless|yellow(?:ish)?|orange|red(?:dish)?|brown(?:ish)?|green|blue|purple|pink|beige|tan|black|grey|gray)(?:[ -](?:white|yellow|orange|red|brown|green|blue))?\s+(?:amorphous\s+|crystalline\s+|viscous\s+|waxy\s+)?(?:solid|oil|liquid|foam|powder|crystals|needles|gum|wax|syrup|semisolid|semi-solid))\b/i;
+    const COLOUR_W = '(?:(?:pale|light|dark|bright|off|deep)[ -])?(?:white|colou?rless|yellow(?:ish)?|orange|red(?:dish)?|brown(?:ish)?|green|blue|purple|pink|beige|tan|black|grey|gray)(?:[ -](?:white|yellow|orange|red|brown|green|blue))?';
+    const TEXTURE_W = '(?:amorphous|crystalline|viscous|waxy|sticky|gummy|thick|clear|low[ -]melting|low)';
+    const STATE_W = '(?:solid|oil|liquid|foam|powder|crystals|needles|gum|wax|syrup|semisolid|semi-solid)';
+    const APPEAR = new RegExp(`\\b((?:${COLOUR_W}\\s+(?:${TEXTURE_W}\\s+)*|${TEXTURE_W}\\s+(?:${TEXTURE_W}\\s+)*)${STATE_W})\\b`, 'i');
 
     function labelHeader(p) {
         const t = plainOf(p.runs).replace(/\s+/g, ' ').trim();
@@ -272,7 +341,9 @@
     }
     function headingOf(p, t) {
         if (p.toc) return null;
-        if (p.head !== null && p.head !== undefined) { const n = /^\s*(?:\d+(?:\.\d+)*|[IVX]+|[A-Z])\.?\s+(?=[A-Za-z])/.exec(t); return { level: Math.max(1, n && /\d\.\d/.test(n[0]) ? 2 : p.head), text: n ? t.slice(n[0].length) : t }; }
+        // a whole paragraph that carries a heading style by mistake is still a paragraph
+        if (p.head !== null && p.head !== undefined && (t.length > 180 || (t.split(/\s+/).length > 22 && /[.;]\s*$/.test(t)))) return null;
+        if (p.head !== null && p.head !== undefined) { const n = /^\s*(?:\d+(?:\.\d+)*|[IVX]+|[A-Z])\.?\s+(?=[A-Za-z])/.exec(t); return { level: n && /^\s*\d/.test(n[0]) ? (/\d\.\d/.test(n[0]) ? 2 : 1) : Math.max(1, p.head), text: n ? t.slice(n[0].length) : t }; }
         if (t.length > 110 || /[.:;,]$/.test(t) || boldShare(p.runs) < 0.85 || isDataStart(t)) return null;
         const num = /^((?:\d+|[IVX]+|[A-Z])(?:\.\d+)*)\.?\s+(\S.*)$/.exec(t);
         if (num) return { level: num[1].includes('.') && !/\.$/.test(num[1]) ? 2 : 1, text: num[2], num: num[1] };
@@ -314,7 +385,7 @@
             const r = F.parsePeakList(s, key);
             const dd = d[key];
             if (r.freq) dd.freq = r.freq; if (r.solvent) dd.solvent = r.solvent;
-            dd.peaks = r.peaks; dd.raw = r.peaks.length ? '' : s;
+            dd.peaks = r.peaks; dd.raw = r.peaks.length ? '' : s; dd.tail = r.tail || '';
             if (r.unread && r.unread.length) notes.push(`${c.id}: ${r.unread.length} part${r.unread.length === 1 ? '' : 's'} of the ${nm[1]} NMR list not read (${r.unread.slice(0, 2).join('; ')})`);
             return 'nmr';
         }
@@ -324,6 +395,9 @@
             const ad = normAdduct(s); if (ad) h.adduct = ad;
             const calc = /calc(?:d|ulated)?\.?\s*(?:for\s*([^\s:=,]+(?:\s*[+\-−]\s*(?=[\s:=,]))?))?[^0-9]{0,40}?(\d+\.\d{2,})/i.exec(s);
             const found = /found\s*[:=]?\s*(\d+\.\d{2,})/i.exec(s);
+            // "HRMS (ESI): C15H20ONa [M+Na]+ 239.1412; found …" (no "calcd for")
+            const bare = !calc && /[:)]\s*((?:[A-Z][a-z]?\d*){2,})\s*\[\s*M[^\]]*\]\s*\d?\s*[+\-−–]?\s*[:=]?\s*(\d+\.\d{2,})/.exec(s);
+            if (bare) { h.calcd = bare[2]; const neu = neutralFromIon(bare[1], h.adduct); if (neu) { if (!c.formula) c.formula = neu; h.formula = neu; } }
             if (calc) { h.calcd = calc[2]; if (calc[1]) { const ion = calc[1].replace(/[\[\]()]|M[+\-]/g, ''); const neu = neutralFromIon(ion, h.adduct); if (neu) { if (!c.formula) c.formula = neu; h.formula = neu; } } }
             if (found) h.found = found[1];
             return 'hrms';
@@ -471,6 +545,7 @@
             if (!(w > 0 && h > 0)) { if (pc.pt) [w, h] = pc.pt; else if (pc.px && pc.px[0]) [w, h] = [pc.px[0] * 0.75, pc.px[1] * 0.75]; else [w, h] = [200, 150]; }
             return { id: figOf[im.path], w: Math.round(w * 100) / 100, h: Math.round(h * 100) / 100 };
         };
+        const COORD = /^([A-Z][a-z]?|\d{1,3})\s+-?\d+\.\d{3,}\s+-?\d+\.\d{3,}\s+-?\d+\.\d{3,}$/;
         const CAPTION = /^(?:Figure|Fig\.|Scheme|Chart|Table)\s*S?\d+[a-z]?\s*[:.]/i;
         // navigation links of the document ("View Spectra" -> spectrum caption, "View Procedure" -> compound entry)
         const markCid = {}, navTo = {}, navLook = { spectra: null, back: null };
@@ -544,9 +619,22 @@
                 }
                 if (!t) continue;
             }
+            // "Characterization data of 3q’." inside an entry with two products: the second one gets its own entry
+            const cdm = !inRefs && !inSpectra && /^(?:characteri[sz]ation\s+data|analytical\s+data|data)\s+(?:of|for)\s+(?:compound\s+|product\s+)?\(?(\d{1,3}[a-z]{0,3}['’′]*)\)?\s*[.:]?\s*(.*)$/i.exec(t);
+            if (cdm) {
+                const lab = cdm[1];
+                if (cur && lab === cur.id) { noteMarks(p, cur.id); noteNav(p, cur.id); continue; }
+                const c = M.newCompound(lab, '');
+                if (P.compounds.some(x => x.id === c.id)) c.id += '-2';
+                c.head = `Characterization data of **${lab}**` + (cdm[2] ? ' ' + cdm[2].replace(/\*/g, '\\*') : '.');
+                P.compounds.push(c); ensureSec().blocks.push({ id: M.uid('b'), type: 'compound', cid: c.id });
+                cur = c; noteMarks(p, c.id); noteNav(p, c.id);
+                continue;
+            }
             const h = !p.table ? headingOf(p, t) : null;
             const lh = labelHeader(p), gp = !lh ? gpHeader(p) : null;
-            if (h && !lh && !gp && !(inRefs && h.level === 0)) {
+            const specCap = inSpectra && h && /\b(NMR|spectr\w*|HPLC|SFC|IR|chromatogram)\b/i.test(t) && /\b(of|for)\s+(the\s+)?(compound|product)\b|\d\s*MHz|\b(compound|product)\s+\(?\**\d/i.test(t);
+            if (h && !lh && !gp && !specCap && !(inRefs && h.level === 0)) {
                 let level = h.level;
                 if (level === 0) level = (sec && P.sections.length && !REF_HEAD.test(h.text) && !SPECTRA_HEAD.test(h.text)) ? 2 : 1;
                 if (level === 1 || REF_HEAD.test(h.text) || SPECTRA_HEAD.test(h.text)) {
@@ -586,6 +674,12 @@
                 ensureSec().blocks.push({ id: M.uid('b'), type: 'gp', title: gp.title, text });
                 nGp++; cur = null;
                 continue;
+            }
+            // Cartesian coordinates, one atom per paragraph: one compact block
+            if (COORD.test(t)) {
+                const bl = ensureSec().blocks, last = bl[bl.length - 1], line = t.replace(/\s+/g, ' ');
+                if (last && last.type === 'coords' && last.at === i - 1) { last.text += '\n' + line; last.at = i; } else bl.push({ id: M.uid('b'), type: 'coords', text: line, at: i });
+                cur = null; continue;
             }
             if (cur) { noteMarks(p, cur.id); noteNav(p, cur.id); body(cur, p.runs); continue; }
             // plain paragraph
@@ -676,8 +770,12 @@
             if (navLook.spectra.shd) P.settings.linkColor = '#' + navLook.spectra.shd.toLowerCase();
             P.settings.linkLook = navLook.spectra.shd ? 'button' : 'text';
         }
-        if (navLook.back && navLook.back.text.trim()) { P.settings.backLink = true; P.settings.backLabel = navLook.back.text.trim(); }
+        if (navLook.back && navLook.back.text.trim()) {
+            P.settings.backLink = true; P.settings.backLabel = navLook.back.text.trim();
+            if (navLook.back.shd && navLook.spectra && navLook.back.shd.toLowerCase() !== (navLook.spectra.shd || '').toLowerCase()) P.settings.backColor = '#' + navLook.back.shd.toLowerCase();
+        }
 
+        P.sections.forEach(s => s.blocks.forEach(b => { delete b.at; }));
         // ---- sections the SI Writer always has
         if (!P.sections.length) P.sections.push({ id: M.uid('s'), title: 'Characterization Data', kind: '', blocks: [] });
         if (!P.sections.some(s => s.kind === 'refs')) { const at = P.sections.findIndex(s => s.kind === 'spectra'); P.sections.splice(at < 0 ? P.sections.length : at, 0, { id: M.uid('s'), title: 'References', kind: 'refs', blocks: [] }); }
