@@ -91,7 +91,7 @@
     <textarea id="swPasteText" aria-label="Peak list text"></textarea>
     <div class="sw-row" style="justify-content:flex-end;margin-top:8px"><button type="button" class="sw-bt" data-sw="paste-cancel">Cancel</button><button type="button" class="sw-bt pri" data-sw="paste-apply">Read peaks</button></div>
   </dialog>
-  <input type="file" id="swOpen" accept=".json,application/json" hidden>`;
+  <input type="file" id="swOpen" accept=".json,.docx,application/json,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden>`;
         bind();
     }
 
@@ -757,11 +757,13 @@
             + grp('Spelling &amp; style', 'spell', `<div class="sw-chk">${chk('Check spelling and SI style (units, °C, mL, J = … Hz, en dashes, CDCl3 …)', 'set|spell', p.settings.spell !== false, 'data-rr="1"')}</div>
               <p class="sw-help" style="margin:4px 0">The dictionary has 40 000 English words and ${SIW.lexicon ? SIW.lexicon.chem.split(' ').length.toLocaleString() : 'about 2 600'} chemistry words counted in the experimental sections of open-access papers; chemical names are split into their parts (bromo + aceto + phenone). ${SIW.spell && !SIW.spell.isReady() && p.settings.spell !== false ? '<b>Loading the dictionary…</b>' : ''}</p>
               ${dict.length ? `<div class="sw-mini" style="margin-top:4px">Project dictionary: ${dict.map(w => `<span class="sw-chip">${esc(w)} <button type="button" class="sw-x" data-sw="dict-del" data-w="${esc(w)}" aria-label="Remove ${esc(w)}">✕</button></span>`).join(' ')}</div>` : ''}`);
-        if (!list.length) return '<div class="sw-empty">No problems found.<br>Every compound has the data and spectra it needs and the numbers agree.</div>' + settings;
+        const rep = S.importReport ? grp(`Imported from ${esc(S.importReport.name)}`, 'import', `<ul class="sw-rep">${S.importReport.lines.map(l => `<li>${esc(l)}</li>`).join('')}</ul>
+              <p class="sw-help" style="margin:4px 0 0">Look through the pages: anything not recognised was kept as a paragraph (or under "Other data") so nothing is lost.</p>`, '<button type="button" class="sw-bt sm" data-sw="rep-close" aria-label="Hide the import report">✕</button>') : '';
+        if (!list.length) return rep + '<div class="sw-empty">No problems found.<br>Every compound has the data and spectra it needs and the numbers agree.</div>' + settings;
         const counts = lv => list.filter(i => i.level === lv).length;
         const nAuto = list.filter(i => i.auto).length, nSpell = list.filter(i => i.kind === 'spell').length;
         const pl = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
-        let h = `<div class="sw-row" style="margin-bottom:8px"><span class="sw-errc">${pl(counts('error'), 'error')}</span>·<span class="sw-warnc">${pl(counts('warn'), 'warning')}</span>·<span class="sw-mini">${pl(counts('info'), 'note')}</span>${nSpell ? `·<span class="sw-warnc">${nSpell} spelling</span>` : ''}${nAuto ? `<button type="button" class="sw-bt sm pri" data-sw="fix-style" style="margin-left:auto" title="Units, °C, mL, J = … Hz, en dashes, CDCl3 and other fixes with a single answer">Fix ${nAuto} style issue${nAuto === 1 ? '' : 's'}</button>` : ''}</div><div class="sw-check-list">`;
+        let h = rep + `<div class="sw-row" style="margin-bottom:8px"><span class="sw-errc">${pl(counts('error'), 'error')}</span>·<span class="sw-warnc">${pl(counts('warn'), 'warning')}</span>·<span class="sw-mini">${pl(counts('info'), 'note')}</span>${nSpell ? `·<span class="sw-warnc">${nSpell} spelling</span>` : ''}${nAuto ? `<button type="button" class="sw-bt sm pri" data-sw="fix-style" style="margin-left:auto" title="Units, °C, mL, J = … Hz, en dashes, CDCl3 and other fixes with a single answer">Fix ${nAuto} style issue${nAuto === 1 ? '' : 's'}</button>` : ''}</div><div class="sw-check-list">`;
         const doc0 = list.filter(i => !i.cid);
         if (doc0.length) h += `<div class="sw-cgrp"><div class="h">Document</div>${doc0.map(i => issueRow(i)).join('')}</div>`;
         M.orderedCompounds(p).forEach(c => {
@@ -1054,6 +1056,7 @@
             sec.blocks.splice(Math.min(at, sec.blocks.length), 0, ...blocks);
             changed(true); toast(`${blocks.length} paragraphs written from the data. Fill in the ‹…› parts (they are listed in Checks).`, 'ok');
         },
+        'rep-close': () => { S.importReport = null; S.keepScroll = true; renderInspector(); },
         'dict-del': t => { const p = P(); p.settings.dict = (p.settings.dict || []).filter(w => w !== t.dataset.w); S.keepScroll = true; changed(true); },
         'fix-style': () => { const n = K.fixAllStyle(P()); S.keepScroll = true; changed(true); toast(n ? `${n} style fix${n === 1 ? '' : 'es'} applied.` : 'Nothing to fix.', 'ok'); },
         'ref-add': () => { const p = P(); let n = p.references.length + 1; while (p.references.some(r => r.id === 'r' + n)) n++; p.references.push({ id: 'r' + n, text: '', doi: '' }); S.keepScroll = true; changed(true); const t = $$('#swIns textarea[data-b^="ref:"]').pop(); if (t) t.focus(); },
@@ -1188,6 +1191,31 @@
         changed(true); toast(`Opened ${name}.`, 'ok');
     }
 
+    // ------------------------------------------------------------------ import from Word
+    async function importWord(file) {
+        const cur = P();
+        if ((cur.compounds.length || cur.sections.some(x => x.blocks.length)) && !confirm(`Import "${file.name}" as a new project?\n\nThe current project is replaced: use Save project first if you want to keep it.`)) return;
+        toast(`Reading ${file.name}…`);
+        try {
+            const res = await SIW.importer.importDocx(await file.arrayBuffer());
+            S.P = M.upgrade(res.project); S.sel = { kind: 'meta' }; S.unmatched = []; S.search = ''; const sb = $('#swSearch'); if (sb) sb.value = '';
+            S.importReport = { name: file.name, lines: res.report };
+            changed(true);
+            // spectra: matched ones go straight to their compound, the rest wait in the Spectra tab
+            for (const im of res.images) {
+                const f = new File([im.blob], im.name, { type: im.blob.type });
+                await addFiles([f], im.cid || null, im.cid ? im.type || null : null);
+            }
+            S.tab = 'checks'; S.keepScroll = false; renderAll();
+            if (P().settings.spell !== false) loadSpell();
+            const n = res.project.compounds.length;
+            toast(`Imported ${file.name}: ${n} compound${n === 1 ? '' : 's'}. The Checks tab lists what to correct.`, 'ok');
+        } catch (err) {
+            console.error(err);
+            toast(`Could not read ${file.name}: ${err.message || err}`, 'error');
+        }
+    }
+
     // ------------------------------------------------------------------ export
     async function exportDocx() {
         toast('Making the Word file…');
@@ -1297,6 +1325,9 @@
             const fs = e.dataTransfer && Array.from(e.dataTransfer.files || []);
             if (!fs || !fs.length) return;
             e.preventDefault();
+            const word = fs.find(f => /\.docx$/i.test(f.name));
+            if (word) { importWord(word); return; }
+            if (fs.some(f => /\.doc$/i.test(f.name))) { toast('Old .doc files cannot be read: open it in Word and save as .docx.', 'error'); return; }
             const json = fs.find(f => /\.json$/i.test(f.name));
             if (json) { json.text().then(t => openProject(t, json.name)).catch(err => toast(err.message || 'Could not open that file.', 'error')); return; }
             const onCard = e.target.closest && e.target.closest('[data-grp="spectra"]');
@@ -1352,6 +1383,8 @@
             const f = e.target.files && e.target.files[0]; e.target.value = '';
             if (!f) return;
             S.openKind = '';
+            if (/\.docx$/i.test(f.name)) { importWord(f); return; }
+            if (/\.doc$/i.test(f.name)) { toast('Old .doc files cannot be read: open it in Word and save as .docx.', 'error'); return; }
             f.text().then(txt => openProject(txt, f.name)).catch(err => toast(err.message || 'Could not open that file.', 'error'));
         });
         // outline keyboard: ↑/↓ move, ←/→ fold sections, Alt+↑/↓ reorder, Enter edit, Delete remove

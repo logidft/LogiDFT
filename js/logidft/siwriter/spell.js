@@ -55,7 +55,7 @@
         'fluor chlor brom iod trifluoromethyl difluoromethyl trifluoro difluoro perfluoro trichloro dichloro tribromo dibromo ' +
         'ylidene ylmethyl ylethyl ylamino ylcarbonyl ylsulfonyl ylidene ylene ylium o a e i yl ' +
         'acet acetic acetate acetonitrile anilin aniline anisol anisole phenol phenolate benzoic benzoate benzaldehyde acetophenone benzophenone styrene stilbene chalcone ' +
-        'pyrimid furo benzofuro thieno triol cyclized cyclization esterification triazin oxazepin azepin naphthyridin phosphin phosphon phosphinate phosphonite sulfonic silylated borylated ated ic ylic nitrone anis succinimide imide alaninate inate propion propionate formamide azido lithium ammonium ruthen ruthenate zincate cymene keto hydrazide acyl trityl anomer anomeric oxaborolidine borolidine ethano epoxy ' +
+        'boron boronic boronate pyrimid furo benzofuro thieno triol cyclized cyclization esterification triazin oxazepin azepin naphthyridin phosphin phosphon phosphinate phosphonite sulfonic silylated borylated ated ic ylic nitrone anis succinimide imide alaninate inate propion propionate formamide azido lithium ammonium ruthen ruthenate zincate cymene keto hydrazide acyl trityl anomer anomeric oxaborolidine borolidine ethano epoxy ' +
         'glyc gluc ose oside pyranos furanos amino ala gly val leu ile phe tyr trp ser thr cys met asp glu lys arg his pro').split(' ');
     const MSET = new Set(MORPH.filter(Boolean));
     const MMAX = Math.max(...MORPH.map(m => m.length));
@@ -232,7 +232,7 @@
     function mixedSpellings(texts) {
         const all = texts.join(' ').toLowerCase(), out = [];
         PAIRS.forEach(([uk, us]) => {
-            const a = (all.match(new RegExp('\\b' + uk + '\\b', 'g')) || []).length, b = (all.match(new RegExp('\\b' + us + '\\b', 'g')) || []).length;
+            const a = (all.match(new RegExp('\\b' + uk + '\\b', 'gi')) || []).length, b = (all.match(new RegExp('\\b' + us + '\\b', 'gi')) || []).length;
             if (a && b) out.push({ uk, us, a, b, to: a > b ? uk : us, from: a > b ? us : uk });
         });
         return out;

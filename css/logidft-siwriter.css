@@ -268,6 +268,8 @@ table.sw-pk td.x button:hover{color:var(--sw-err)}
 .sw-iss .sw-ctx{display:block;font-size:11px;color:var(--tx2);margin-top:2px;word-break:break-word}
 .sw-iss .sw-ctx mark{background:#fde04755;color:inherit;border-bottom:2px solid #ef4444;padding:0 1px}
 .sw-iss.k-style .sw-ctx mark{border-bottom-color:#38bdf8}
-.sw-iss .sw-fixes{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end}
+.sw-iss{flex-wrap:wrap}.sw-iss .tx{flex:1 1 210px;min-width:0}
+.sw-iss .sw-fixes{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end;margin-left:auto;max-width:100%}
 .sw-bt.ghost{opacity:.75}
 .sw-x{border:0;background:transparent;color:var(--tx2);cursor:pointer;padding:0 2px;font-size:10px}
+.sw-rep{margin:0;padding-left:16px;font-size:11.5px;line-height:1.5}
