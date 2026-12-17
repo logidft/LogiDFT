@@ -16,4 +16,12 @@ import { withBase } from 'vitepress'
   color: var(--vp-c-text-2); transition: color .25s;
 }
 .ld-dev:hover { color: var(--vp-c-text-1); }
+/* a divider between the GitHub icon and this one, like the one before GitHub (shown when the GitHub icon is) */
+@media (min-width: 1280px) {
+  .ld-dev { position: relative; margin-left: 24px; }
+  .ld-dev::before {
+    content: ""; position: absolute; left: -8px; top: 6px; width: 1px; height: 24px;
+    background-color: var(--vp-c-divider);
+  }
+}
 </style>
