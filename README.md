@@ -16,7 +16,7 @@
 
 </div>
 
-**LogiDFT** is a free workspace for computational and synthetic organic chemists. It turns Gaussian and ORCA output files into Supporting-Information text, 3D structures, energy tables and reaction energy profiles, and it builds new input files. It was developed by **Tushar Singha** in the **Hari Group** (Principal Investigator: **Dr. Durga Prasad Hari**), Department of Organic Chemistry, IISc Bengaluru.
+**LogiDFT** is a free workspace for computational and synthetic organic chemists. It turns Gaussian and ORCA output files into Supporting-Information text, 3D structures, energy tables and reaction energy profiles, and it builds new input files. It was developed by **Tushar Singha**, Department of Organic Chemistry, IISc Bengaluru.
 
 ## What It Does
 
@@ -45,7 +45,7 @@ Copyright (c) 2026 Tushar Singha. All rights reserved, except as follows.
 
 LogiDFT is **free to use for academic and industry work**, including research, teaching and internal R&D, and the source is open for you to read, modify and contribute to.
 
-**Commercial use is not permitted** without written permission from the author. This includes selling LogiDFT or a derivative, bundling it into a paid product, and offering it as a paid service. Please keep the copyright notice and the credit to the Hari Group, IISc Bangalore.
+**Commercial use is not permitted** without written permission from the author. This includes selling LogiDFT or a derivative, bundling it into a paid product, and offering it as a paid service. Please keep the copyright notice and the credit to the author.
 
 This is a source-available licence, not an OSI-approved open-source licence. For commercial licensing or any other permission, write to the author.
 
@@ -62,13 +62,13 @@ By contributing, you agree that your contribution may be distributed under the l
 
 ## Developer
 
-**Tushar Singha**, PhD scholar, Department of Organic Chemistry, Indian Institute of Science, Bangalore (Hari Group).
+**Tushar Singha**, PhD scholar, Department of Organic Chemistry, Indian Institute of Science, Bangalore.
 
 [Email](mailto:tushraas@iisc.ac.in) · [LinkedIn](https://www.linkedin.com/in/tushraa) · [Google Scholar](https://scholar.google.com/citations?user=_lpZUwwAAAAJ&hl=en) · [ORCID](https://orcid.org/0000-0002-9424-6460)
 
 
 <div align="center">
 
-© 2026 Tushar Singha, Hari Group, Indian Institute of Science, Bengaluru.
+© 2026 Tushar Singha, Indian Institute of Science, Bengaluru.
 
 </div>

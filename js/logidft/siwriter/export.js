@@ -68,22 +68,33 @@
         }
 
         const kids = [], oles = [];
-        const pics = async (L, maxW) => {   // pictures at their preview size (points)
+        /**
+         * The embedded objects of a picture imported from Word (ChemDraw, MestReNova, and ChemDraw structures that floated on it),
+         * at w × h points, the picture's left edge `left` points into the text column; null when they cannot all be written.
+         */
+        async function objEntry(id, o, w, h, left) {
+            const k = w / (o.bw || w), floats = [];
+            for (let i = 0; i < (o.floats || []).length; i++) {
+                const f = o.floats[i], fd = await images(`${id}~f${i}ole`), fp = await images(`${id}~f${i}olepv`);
+                if (!fd || !fp) return null;
+                floats.push({ data: fd, preview: fp, ext: f.ext, prog: f.prog || 'ChemDraw.Document.6.0', x: left + f.dx * k, y: f.dy * k, w: f.w * k, h: f.h * k });
+            }
+            const pv = await images(id + '~olepv');
+            if (o.noBase) return pv && floats.length ? { noBase: true, preview: pv, ext: o.ext, w, h, floats } : null;
+            const data = await images(id + '~ole');
+            if (!data || (floats.length && !pv)) return null;
+            return { data, preview: pv || await images(id), ext: pv ? o.ext || 'emf' : 'png', prog: o.prog || 'ChemDraw.Document.6.0', w, h, floats };
+        }
+        const mark = o => { oles.push(o); return new D.TextRun({ text: OLE_MARK + (oles.length - 1) + OLE_MARK }); };   // replaced by embedOle after packing
+        const pics = async (L, floatOk) => {   // pictures at their preview size (points); floatOk: one picture centred in the text column
             const out = [];
             for (const im of L || []) {
                 const data = await images(im.id); if (!data) continue;
                 if (out.length) out.push(new D.TextRun({ text: '  ' }));
-                // a ChemDraw / MestReNova object from the imported Word file: a marker now, the embedded object after packing (embedOle)
-                const ole = im.ole ? await images(im.id + '~ole') : null;
-                if (ole) {
-                    const pv = await images(im.id + '~olepv');
-                    oles.push({ data: ole, preview: pv || data, ext: pv ? im.ole.ext || 'emf' : 'png', prog: im.ole.prog || 'ChemDraw.Document.6.0', w: im.w, h: im.h });
-                    out.push(new D.TextRun({ text: OLE_MARK + (oles.length - 1) + OLE_MARK }));
-                    continue;
-                }
-                out.push(new D.ImageRun({ data, transformation: { width: Math.round(im.w * PX_PER_PT), height: Math.round(im.h * PX_PER_PT) } }));
+                const o = im.ole && (!(im.ole.floats || []).length || (floatOk && L.length === 1)) ? await objEntry(im.id, im.ole, im.w, im.h, (G.bodyW - im.w) / 2) : null;
+                out.push(o ? mark(o) : new D.ImageRun({ data, transformation: { width: Math.round(im.w * PX_PER_PT), height: Math.round(im.h * PX_PER_PT) } }));
             }
-            void maxW; return out;
+            return out;
         };
         const cssHex = c => { const m = /#([0-9a-f]{6})/i.exec(c || '') || /#([0-9a-f])([0-9a-f])([0-9a-f])\b/i.exec(c || ''); return !m ? undefined : m.length === 2 ? m[1].toUpperCase() : (m[1] + m[1] + m[2] + m[2] + m[3] + m[3]).toUpperCase(); };
         async function tableOf(rows) {
@@ -122,7 +133,7 @@
                 continue;
             }
             if (it.kind === 'fig') {
-                const runs0 = await pics(it.imgs);
+                const runs0 = await pics(it.imgs, true);
                 if (runs0.length) kids.push(new D.Paragraph({ children: runs0, alignment: D.AlignmentType.CENTER, keepNext: !!it.keepNext, spacing: { after: it.keepNext ? 60 : after * 2 } }));
                 continue;
             }
@@ -188,7 +199,9 @@
             if (it.kind === 'img') {
                 const data = await images(it.sid);
                 if (!data) continue;
-                runs = [new D.ImageRun({ data, transformation: { width: Math.round(it.w * PX_PER_PT), height: Math.round(it.h * PX_PER_PT) } })];
+                const so = it.ole ? await objEntry(it.sid, it.ole, it.w, it.h, (G.bodyW - it.w) / 2) : null;
+                if (so) runs = [mark(so)];
+                else runs = [new D.ImageRun({ data, transformation: { width: Math.round(it.w * PX_PER_PT), height: Math.round(it.h * PX_PER_PT) } })];
                 Object.assign(pOpts, { alignment: D.AlignmentType.CENTER, spacing: { after: after * 2 } });
             } else if (it.kind === 'toc') {
                 const target = aid(it.target);
@@ -296,21 +309,36 @@
         const added = [], relAdd = [];
         let first = true, used = 0;
         const re = new RegExp(`<w:r>(?:<w:rPr>(?:(?!</w:rPr>)[\\s\\S])*</w:rPr>|<w:rPr/>)?<w:t(?: [^>]*)?>${OLE_MARK}(\\d+)${OLE_MARK}</w:t></w:r>`, 'g');
-        xml = xml.replace(re, (m, k) => {
-            const o = oles[Number(k)]; if (!o) return '';
-            const n = ++used, sid = `_x0000_i${1024 + n}`, rP = `rIdSiwPv${n}`, rO = `rIdSiwOle${n}`, ext = /^(emf|wmf|png|jpe?g)$/.test(o.ext) ? o.ext : 'png';
+        const pt = v => Math.round(v * 100) / 100;
+        // one w:object run: inline, or floating at x, y (points from the text column and the paragraph top) over what follows
+        const objRun = (o, float) => {
+            const n = ++used, sid = float ? `_x0000_s${2048 + n}` : `_x0000_i${1024 + n}`, rP = `rIdSiwPv${n}`, rO = `rIdSiwOle${n}`, ext = /^(emf|wmf|png|jpe?g)$/.test(o.ext) ? o.ext : 'png';
             added.push({ name: `word/embeddings/siwObject${n}.bin`, data: o.data, deflate: true }, { name: `word/media/siwObject${n}.${ext}`, data: o.preview, deflate: ext === 'emf' || ext === 'wmf' });
             relAdd.push(`<Relationship Id="${rP}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/siwObject${n}.${ext}"/>`,
                 `<Relationship Id="${rO}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/oleObject" Target="embeddings/siwObject${n}.bin"/>`);
-            const w = Math.round(o.w * 100) / 100, h = Math.round(o.h * 100) / 100;
-            const out = `<w:r><w:object w:dxaOrig="${Math.round(o.w * 20)}" w:dyaOrig="${Math.round(o.h * 20)}">${first ? SHAPETYPE : ''}<v:shape id="${sid}" type="#_x0000_t75" style="width:${w}pt;height:${h}pt" o:ole=""><v:imagedata r:id="${rP}" o:title=""/></v:shape>`
+            const style = float ? `position:absolute;left:0;text-align:left;margin-left:${pt(o.x)}pt;margin-top:${pt(o.y)}pt;width:${pt(o.w)}pt;height:${pt(o.h)}pt;z-index:${251658240 + n};mso-position-horizontal-relative:text;mso-position-vertical-relative:text`
+                : `width:${pt(o.w)}pt;height:${pt(o.h)}pt`;
+            const out = `<w:r><w:object w:dxaOrig="${float ? 0 : Math.round(o.w * 20)}" w:dyaOrig="${float ? 0 : Math.round(o.h * 20)}">${first ? SHAPETYPE : ''}<v:shape id="${sid}" type="#_x0000_t75" style="${style}"${float ? '' : ' o:ole=""'}><v:imagedata r:id="${rP}" o:title=""/></v:shape>`
                 + `<o:OLEObject Type="Embed" ProgID="${esc(o.prog)}" ShapeID="${sid}" DrawAspect="Content" ObjectID="_${1900000000 + n}" r:id="${rO}"/></w:object></w:r>`;
             first = false;
             return out;
+        };
+        // a plain picture under floating objects (written as Word writes a VML picture)
+        const picRun = o => {
+            const n = ++used, rP = `rIdSiwPv${n}`, ext = /^(png|jpe?g|gif|bmp)$/.test(o.ext) ? o.ext : 'png';
+            added.push({ name: `word/media/siwObject${n}.${ext}`, data: o.preview, deflate: false });
+            relAdd.push(`<Relationship Id="${rP}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/siwObject${n}.${ext}"/>`);
+            const out = `<w:r><w:pict>${first ? SHAPETYPE : ''}<v:shape id="_x0000_i${1024 + n}" type="#_x0000_t75" style="width:${pt(o.w)}pt;height:${pt(o.h)}pt"><v:imagedata r:id="${rP}" o:title=""/></v:shape></w:pict></w:r>`;
+            first = false;
+            return out;
+        };
+        xml = xml.replace(re, (m, k) => {
+            const o = oles[Number(k)]; if (!o) return '';
+            return (o.floats || []).map(f => objRun(f, true)).join('') + (o.noBase ? picRun(o) : objRun(o, false));
         });
         if (!used) return blob;
         rels = rels.replace('</Relationships>', relAdd.join('') + '</Relationships>');
-        const types = { bin: 'application/vnd.openxmlformats-officedocument.oleObject', emf: 'image/x-emf', wmf: 'image/x-wmf', png: 'image/png', jpeg: 'image/jpeg', jpg: 'image/jpeg' };
+        const types = { bin: 'application/vnd.openxmlformats-officedocument.oleObject', emf: 'image/x-emf', wmf: 'image/x-wmf', png: 'image/png', jpeg: 'image/jpeg', jpg: 'image/jpeg', gif: 'image/gif', bmp: 'image/bmp' };
         Object.entries(types).forEach(([x, t]) => { if (!new RegExp(`Extension="${x}"`, 'i').test(ct)) ct = ct.replace('</Types>', `<Default Extension="${x}" ContentType="${t}"/></Types>`); });
         const enc = new TextEncoder(), repl = { 'word/document.xml': xml, 'word/_rels/document.xml.rels': rels, '[Content_Types].xml': ct };
         const out = [];

@@ -313,7 +313,7 @@
             out.push({ k, g, kind: 'cap', keepNext: true, breakBefore: per === 1 && !first, anchor: 'spectrum:' + sp.id, html: cap + back });
             const sc = Math.min(G.bodyW / (sp.w || 1), maxH / (sp.h || 1));
             const w = Math.round((sp.w || 1) * sc), h = Math.round((sp.h || 1) * sc), u = SIW.store.url(sp.id);
-            out.push({ k, g, kind: 'img', sid: sp.id, w, h, html: u ? `<img src="${u}" alt="${esc(X.TYPES[sp.type] ? X.TYPES[sp.type].label : 'Spectrum')} of ${esc(c.id)}" style="width:${w}px;height:${h}px">` : `<div class="sw-noimg" style="width:${w}px;height:${h}px">picture missing</div>` });
+            out.push({ k, g, kind: 'img', sid: sp.id, w, h, ole: sp.ole, html: u ? `<img src="${u}" alt="${esc(X.TYPES[sp.type] ? X.TYPES[sp.type].label : 'Spectrum')} of ${esc(c.id)}" style="width:${w}px;height:${h}px">` : `<div class="sw-noimg" style="width:${w}px;height:${h}px">picture missing</div>` });
             first = false;
         }));
         if (!out.length) out.push({ k: 's:' + s.id, kind: 'ph', html: '<span class="swph">No spectra yet. Open the Spectra tab and drop the files (for example 1c_1H.png, 1c_13C.pdf).</span>' });
@@ -682,11 +682,21 @@
         inp.click();
     }
     /** Every stored picture id the project uses: spectra, figures, table pictures and compound schemes. */
+    /** Stored ids of a picture's embedded objects: its own (ChemDraw, MestReNova) and each ChemDraw structure floating on it (data and preview). */
+    const oleIds = (id, m) => [id + '~ole', id + '~olepv'].concat(...((m && m.floats) || []).map((f, i) => [`${id}~f${i}ole`, `${id}~f${i}olepv`]));
+    const spOleIds = sp => oleIds(sp.id, sp.ole);
+    /** Stores the objects the importer kept for a picture; returns what the project keeps about them (no data). */
+    async function storeOle(id, o) {
+        if (o.data) await SIW.store.put(id + '~ole', o.data);
+        if (o.preview) await SIW.store.put(id + '~olepv', o.preview);
+        for (let i = 0; i < o.floats.length; i++) { await SIW.store.put(`${id}~f${i}ole`, o.floats[i].data); await SIW.store.put(`${id}~f${i}olepv`, o.floats[i].preview); }
+        return { prog: o.prog, ext: o.ext, noBase: o.noBase || undefined, bw: o.bw, bh: o.bh, floats: o.floats.map(f => ({ prog: f.prog, ext: f.ext, dx: f.dx, dy: f.dy, w: f.w, h: f.h })) };
+    }
     function allImageIds(withOle) {
         const p = P(), ids = [];
         // withOle: also the data of embedded ChemDraw / MestReNova objects and their Word previews (kept for the Word export)
-        const fig = im => { ids.push(im.id); if (withOle && im.ole) ids.push(im.id + '~ole', im.id + '~olepv'); };
-        p.compounds.forEach(c => { (c.spectra || []).forEach(s => ids.push(s.id)); (c.figs || []).forEach(f => (f.imgs || []).forEach(fig)); });
+        const fig = im => { ids.push(im.id); if (withOle && im.ole) ids.push(...oleIds(im.id, im.ole)); };
+        p.compounds.forEach(c => { (c.spectra || []).forEach(s => { ids.push(s.id); if (withOle && s.ole) ids.push(...spOleIds(s)); }); (c.figs || []).forEach(f => (f.imgs || []).forEach(fig)); });
         p.sections.forEach(s => s.blocks.forEach(b => {
             (b.imgs || []).forEach(fig);
             (b.rows || []).forEach(r => r.cells.forEach(c => (c.imgs || []).forEach(fig)));
@@ -1167,7 +1177,7 @@
         },
         // pictures of a figure block / compound
         'fig-add': t => pickPictures(t.dataset.s),
-        'fig-del': t => { const g = figTarget(t.dataset.s); if (!g) return; const [im] = g.imgs.splice(Number(t.dataset.i), 1); if (im) SIW.store.del(im.id).catch(() => {}); S.keepScroll = true; changed(true); },
+        'fig-del': t => { const g = figTarget(t.dataset.s); if (!g) return; const [im] = g.imgs.splice(Number(t.dataset.i), 1); if (im) [im.id].concat(im.ole ? oleIds(im.id, im.ole) : []).forEach(x => SIW.store.del(x).catch(() => {})); S.keepScroll = true; changed(true); },
         'fig-mv': t => { const g = figTarget(t.dataset.s); if (!g) return; const i = Number(t.dataset.i); const [im] = g.imgs.splice(i, 1); g.imgs.splice(i - 1, 0, im); S.keepScroll = true; changed(true); },
         // tables
         'tr-menu': t => { const r = Number(t.dataset.r); S.tabRow = S.tabRow === r ? undefined : r; S.keepScroll = true; renderInspector(); },
@@ -1268,7 +1278,7 @@
         'sp-left': t => moveSpectrum(t.dataset.id, -1), 'sp-right': t => moveSpectrum(t.dataset.id, 1),
         'sp-del': t => {
             const f = findSpectrum(t.dataset.id); if (!f || !root.confirm('Remove this spectrum?')) return;
-            f.c.spectra.splice(f.c.spectra.indexOf(f.sp), 1); SIW.store.del(f.sp.id).catch(() => {}); S.keepScroll = true; changed(true);
+            f.c.spectra.splice(f.c.spectra.indexOf(f.sp), 1); SIW.store.del(f.sp.id).catch(() => {}); if (f.sp.ole) spOleIds(f.sp).forEach(x => SIW.store.del(x).catch(() => {})); S.keepScroll = true; changed(true);
         },
         'sp-rot': t => editPicture(t.dataset.id, SIW.store.rotate),
         'sp-trim': t => editPicture(t.dataset.id, SIW.store.trim, 'There is no white margin to cut away.'),
@@ -1312,7 +1322,9 @@
             const blob = await SIW.store.get(id); if (!blob) throw new Error('The picture is missing from this browser.');
             const r = await fn(blob);
             if (!r) { toast(noChange || 'Nothing to change.'); return; }
-            await SIW.store.put(id, r.blob); f.sp.w = r.w; f.sp.h = r.h; S.keepScroll = true; changed(true);
+            await SIW.store.put(id, r.blob); f.sp.w = r.w; f.sp.h = r.h; S.keepScroll = true;
+            if (f.sp.ole) { spOleIds(f.sp).forEach(x => SIW.store.del(x).catch(() => {})); delete f.sp.ole; }   // the edited picture no longer matches the embedded objects
+            changed(true);
         } catch (e) { toast(e.message || String(e), 'error'); }
     }
     function pickFiles(cid, type) {
@@ -1396,7 +1408,7 @@
             for (const f of res.figures || []) {
                 try {
                     await SIW.store.put(f.id, f.blob);
-                    if (f.ole) { await SIW.store.put(f.id + '~ole', f.ole.data); if (f.ole.preview) await SIW.store.put(f.id + '~olepv', f.ole.preview); }
+                    if (f.ole) await storeOle(f.id, f.ole);
                 } catch (e) { lost++; }
             }
             // spectra: matched ones go straight to their compound with their caption as written, the rest wait in the Spectra tab
@@ -1405,7 +1417,11 @@
                 const c = im.cid && im.type && M.compoundById(P(), im.cid);
                 if (c && im.w) {
                     const sp = { id: M.uid('sp'), type: im.type, file: im.name, w: im.w, h: im.h, caption: im.capRich || '' };
-                    try { await SIW.store.put(sp.id, im.blob); insertSpectrum(c, sp); } catch (e) { lost++; }
+                    try {
+                        await SIW.store.put(sp.id, im.blob);
+                        if (im.ole) sp.ole = await storeOle(sp.id, im.ole);   // the MestReNova spectrum and its ChemDraw structures, editable again in the Word export
+                        insertSpectrum(c, sp);
+                    } catch (e) { lost++; }
                 } else rest.push(im);
             }
             for (const im of rest) {

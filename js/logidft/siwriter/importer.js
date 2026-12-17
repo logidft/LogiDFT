@@ -256,10 +256,13 @@
                 const g = cv.getContext('2d');
                 g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.drawImage(bm, 0, 0);
                 const x0 = p.jc === 'center' ? (textW - base.w) / 2 : p.jc === 'right' || p.jc === 'end' ? textW - base.w : 0;
+                const placed = [];
                 for (const f of fl) {
                     const fb = await root.createImageBitmap(pics[f.path].blob);
                     let x = f.float.x; if (/^page$/.test(f.float.relH)) x -= left;
-                    g.drawImage(fb, (x - x0) * k, f.float.y * k, (f.w || fb.width * 0.75) * k, (f.h || fb.height * 0.75) * k);
+                    const fw = f.w || fb.width * 0.75, fh = f.h || fb.height * 0.75;
+                    g.drawImage(fb, (x - x0) * k, f.float.y * k, fw * k, fh * k);
+                    placed.push({ im: f, dx: x - x0, dy: f.float.y, w: fw, h: fh });
                 }
                 const blob = cv.convertToBlob ? await cv.convertToBlob({ type: 'image/png' }) : await new Promise(res => cv.toBlob(res, 'image/png'));
                 const key = 'composite/' + (++n) + '.png';
@@ -267,7 +270,9 @@
                 const keep = p.imgs.filter(im => im !== base && !fl.includes(im));
                 const at = p.imgs.indexOf(base);
                 p.imgs.length = 0; p.imgs.push(...keep);
-                p.imgs.splice(Math.min(at, keep.length), 0, { path: key, target: key, w: base.w, h: base.h });
+                // the objects themselves (a MestReNova spectrum with ChemDraw structures on it), for the Word export
+                const parts = placed.every(f => f.im.oleData && f.im.oleData.bytes) ? { base, floats: placed } : null;
+                p.imgs.splice(Math.min(at, keep.length), 0, { path: key, target: key, w: base.w, h: base.h, parts });
             } catch (e) { /* drawn separately */ }
         }
         paras.forEach(p => { if (p.tbl) p.imgs = [].concat(...p.tbl.rows.map(r => [].concat(...r.cells.map(c => [].concat(...c.paras.map(x => x.imgs)))))); });
@@ -543,23 +548,45 @@
         const refNums = {};
         let nParas = 0, nGp = 0, nFig = 0, nTab = 0, nBadPic = 0;
         const figFiles = [], figOf = {};
+        // an embedded object's data and its Word preview, as blobs
+        const ext = path => ((/\.(\w+)$/.exec(path || '') || ['', 'png'])[1]).toLowerCase();
+        const media = path => docx.media && docx.media[path] ? new Blob([docx.media[path]], { type: 'application/octet-stream' }) : null;
+        const oleOf = im => {
+            const od = im && im.oleData; if (!od || !od.bytes) return null;
+            return { prog: od.prog, ext: ext(im.path), data: new Blob([od.bytes], { type: 'application/octet-stream' }), preview: media(im.path) };
+        };
+        /**
+         * The objects behind a picture, for the Word export: the picture's own object (ChemDraw, MestReNova) and the ChemDraw
+         * structures that floated on it, with their place (points, from the picture's top left). A picture under floating
+         * structures that is not an object itself (noBase) keeps its own file as the preview. null: nothing to embed.
+         */
+        const objOf = im => {
+            if (im.parts) {
+                const floats = im.parts.floats.map(f => Object.assign(oleOf(f.im) || {}, { dx: f.dx, dy: f.dy, w: f.w, h: f.h }));
+                if (!floats.every(f => f.data && f.preview)) return null;
+                const b = oleOf(im.parts.base) || { noBase: true, ext: ext(im.parts.base.path), preview: media(im.parts.base.path) };
+                if (b.noBase && !(b.preview && /^(png|jpe?g|gif|bmp)$/.test(b.ext))) return null;
+                return Object.assign(b, { bw: im.parts.base.w, bh: im.parts.base.h, floats });
+            }
+            const b = oleOf(im);
+            return b ? Object.assign(b, { bw: im.w, bh: im.h, floats: [] }) : null;
+        };
+        const oleMeta = o => ({ prog: o.prog, ext: o.ext, noBase: o.noBase || undefined, bw: o.bw, bh: o.bh, floats: o.floats.map(f => ({ prog: f.prog, ext: f.ext, dx: f.dx, dy: f.dy, w: f.w, h: f.h })) });
         const pics = docx.pics || {};
         /** { id, w, h } (points, the size it had in Word) of a picture in the document; null if it cannot be shown. */
         const figRef = im => {
             const pc = pics[im.path];
             if (!pc || !pc.blob) { nBadPic++; return null; }
-            const od = im.oleData && im.oleData.bytes ? im.oleData : null, key = od ? im.path + '|' + od.path : im.path;
+            const od = objOf(im), key = im.path + '|' + ((im.oleData && im.oleData.path) || '');
             if (!figOf[key]) {
                 figOf[key] = M.uid('fg');
-                const f = { id: figOf[key], blob: pc.blob };
-                // the object's own data and its Word preview (EMF / WMF), so the Word export can embed it again
-                if (od) { const ext = ((/\.(\w+)$/.exec(im.path) || ['', 'png'])[1]).toLowerCase(); f.ole = { prog: od.prog, ext, data: new Blob([od.bytes], { type: 'application/octet-stream' }), preview: docx.media && docx.media[im.path] ? new Blob([docx.media[im.path]], { type: 'application/octet-stream' }) : null }; }
-                figFiles.push(f);
+                // the embedded objects (and their Word previews), so the Word export can embed them again
+                figFiles.push({ id: figOf[key], blob: pc.blob, ole: od });
             }
             let w = im.w, h = im.h;
             if (!(w > 0 && h > 0)) { if (pc.pt) [w, h] = pc.pt; else if (pc.px && pc.px[0]) [w, h] = [pc.px[0] * 0.75, pc.px[1] * 0.75]; else [w, h] = [200, 150]; }
             const ref = { id: figOf[key], w: Math.round(w * 100) / 100, h: Math.round(h * 100) / 100 };
-            if (od) ref.ole = { prog: od.prog, ext: ((/\.(\w+)$/.exec(im.path) || ['', 'png'])[1]).toLowerCase() };
+            if (od) ref.ole = oleMeta(od);
             return ref;
         };
         const COORD = /^([A-Z][a-z]?|\d{1,3})\s+-?\d+\.\d{3,}\s+-?\d+\.\d{3,}\s+-?\d+\.\d{3,}$/;
@@ -781,7 +808,7 @@
             const ty = SIW.spectra.match(cap.replace(/[¹]H/g, '1H').replace(/¹³C/g, '13C').replace(/¹⁹F/g, '19F').replace(/³¹P/g, '31P'), [...ids]).type;
             const ext = pc.blob.type === 'image/jpeg' ? 'jpg' : (pc.blob.type.split('/')[1] || 'png');
             const [w, h] = pc.px && pc.px[0] ? pc.px : [0, 0];
-            images.push({ name: cid && ty ? `${cid}_${{ h1: '1H', c13: '13C', f19: '19F', p31: '31P', b11: '11B', si29: '29Si', hplc: 'HPLC', hplcrac: 'rac_HPLC', dept: 'DEPT', cosy: 'COSY', hsqc: 'HSQC', hmbc: 'HMBC', noesy: 'NOESY', ir: 'IR' }[ty] || ty}.${ext}` : `${cap.slice(0, 60).replace(/[\\/:*?"<>|]/g, ' ') || 'picture'}.${ext}`,
+            images.push({ ole: objOf(x.im), name: cid && ty ? `${cid}_${{ h1: '1H', c13: '13C', f19: '19F', p31: '31P', b11: '11B', si29: '29Si', hplc: 'HPLC', hplcrac: 'rac_HPLC', dept: 'DEPT', cosy: 'COSY', hsqc: 'HSQC', hmbc: 'HMBC', noesy: 'NOESY', ir: 'IR' }[ty] || ty}.${ext}` : `${cap.slice(0, 60).replace(/[\\/:*?"<>|]/g, ' ') || 'picture'}.${ext}`,
                 blob: pc.blob, cid, type: ty, caption: cap, capRich: (x.capRich || '').trim(), w, h, byLink: !!(x.hint && cid === x.hint) });
         });
 
