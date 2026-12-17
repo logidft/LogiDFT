@@ -16,3 +16,8 @@
 .VPFeature .icon { width: 56px; height: 56px; border-radius: 8px; background: var(--vp-c-default-soft); }
 .VPFeature .icon svg { width: 30px; height: 30px; color: var(--vp-c-brand-1); }
 @media (min-width: 960px) { .VPHero .image-container { width: 470px; height: 470px; } }
+/* tighter gap between the hero and the feature cards */
+@media (min-width: 960px) {
+  .VPHero.has-image { padding-bottom: 16px; }
+  .VPHero .image-container { height: 380px; }
+}
