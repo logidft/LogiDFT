@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="260" height="260" viewBox="0 0 44 44" role="img" aria-label="LogiDFT logo">
+  <polygon points="22,2 39.3,12 39.3,32 22,42 4.7,32 4.7,12" fill="#263a67" stroke="#4a64a3" stroke-width="2" stroke-linejoin="round"/>
+  <polyline points="11,28 16,28 19.5,14 24,29 28,29 31,21 34,21" fill="none" stroke="#f5c518" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="19.5" cy="14" r="2.6" fill="#f5c518"/>
+</svg>

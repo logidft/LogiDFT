@@ -1,0 +1,49 @@
+# LogiDFT
+
+A browser workspace for DFT analysis and Supporting Information.
+
+---
+
+LogiDFT turns Gaussian and ORCA output files into Supporting-Information text, 3D structures, energy tables and reaction energy profiles, builds new input files, and writes the Supporting Information (SI) of a synthesis paper. It has three workspaces, switched with the icons at the top left of the app:
+
+| Workspace | What it does |
+| --- | --- |
+| **Analyse** | Reads log files: energies, thermochemistry, the energy profile, 3D structures, properties and the DFT part of the SI. |
+| **Builder** | Draws a molecule in 2D, shows it in 3D, edits its geometry and writes input files. |
+| **SI Writer** | Writes the whole SI: procedures, characterization data, spectra and references, with checks and Word / PDF export. |
+
+## Requirements
+
+### Browser
+
+- **Chrome, Edge, Firefox or Safari**: a recent version on a desktop or laptop.
+- **Internet**: the page loads its 3D viewer and the Word writer from public code libraries (CDNs). Your files are not sent anywhere.
+
+### Files
+
+- **Gaussian** (`.log`, `.out`) and **ORCA** (`.out`, plus `.hess`) output files.
+- **Word** (`.docx`) to import an existing SI. See [Importing a Word SI](./word-import).
+- **Spectra** as PNG, JPEG or PDF, or pasted from MestReNova.
+
+## Getting started
+
+1. Open [LogiDFT](https://logidft.github.io/LogiDFT/).
+2. Pick a workspace at the top left.
+3. Drop your files on the page, or use the workspace's open button.
+
+The [Basic Usage](./analyse) pages walk through each workspace.
+
+## Your data and privacy
+
+Files are read in your browser. LogiDFT has no upload, no server-side storage and no login, so unpublished data never leave your computer.
+
+- **Analyse and Builder** keep their work until the page is closed. Save a project to keep it (Analyse: **Save project**, a `.logidft` file).
+- **SI Writer** saves the open project in the browser as you type (pictures included), so it is still there when you open the page again. Use **Save project** for a `.json` file you can move to another computer or back up.
+
+## Citing LogiDFT
+
+If LogiDFT helped your work, please mention it in your Supporting Information, with a link to the [source code](https://github.com/logidft/LogiDFT).
+
+## Licence
+
+LogiDFT is free for academic and industry work, including research, teaching and internal R&D. Commercial use (selling it, bundling it into a paid product or offering it as a paid service) needs written permission from the author. See the [licence](https://github.com/logidft/LogiDFT#license).

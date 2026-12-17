@@ -1,0 +1,31 @@
+# Importing a Word SI
+
+SI Writer can read an existing SI written in Word (`.docx`) and turn it into an editable project. Use **Open…** and pick the `.docx` file.
+
+## What is read
+
+| In the Word file | In SI Writer |
+| --- | --- |
+| Title page (title, authors, affiliation, email) | Title page |
+| Headings | Sections and sub-headings |
+| Compound entries ("Name (**1a**)…") | Compounds, with procedure, appearance, yield and each data line read into its field |
+| General procedures | General procedure blocks |
+| Tables (merged cells, shading, coloured text) | Tables |
+| Pictures and ChemDraw drawings | Figures, compound schemes and table pictures |
+| Spectra and their captions | Spectra, matched to their compound and type |
+| "View Spectra" / "View Procedure" links | Spectra links, with their label and colour |
+| Cartesian coordinates | Compact coordinate blocks |
+| Short centred labels (e.g. under DFT structures) | Centred labels |
+| References | Numbered references |
+
+ChemDraw and MestReNova pictures (EMF / WMF) are drawn so they show in the pages. A structure floating over a spectrum is combined with it.
+
+## Editable ChemDraw and MestReNova objects
+
+The original ChemDraw and MestReNova objects are kept with the pictures. In the exported Word file they are embedded again, so double-clicking a scheme opens ChemDraw and double-clicking a spectrum opens MestReNova. Structures that floated over a spectrum float over it again, each editable on its own.
+
+If you rotate or trim a spectrum picture in SI Writer, it becomes a plain picture, as it no longer matches the original object.
+
+## After importing
+
+Open the **Checks** tab: it lists what to correct, for example an HRMS value that does not match its formula or a yield that does not match its mmol. The import report there also says how many compounds, spectra, tables and figures were read.

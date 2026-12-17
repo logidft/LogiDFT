@@ -20,7 +20,7 @@
 
 ## What It Does
 
-LogiDFT has two workspaces, switched with the icons at the top left.
+LogiDFT has three workspaces, switched with the icons at the top left. The [guide](https://logidft.github.io/LogiDFT/docs/) explains each one.
 
 - **Analyse workspace:** turns Gaussian and ORCA log files into Supporting-Information text, 3D structures, an energy table and a balanced, branched reaction energy profile. Its tabs are Files, Structures, Energy Table, Energy Profile, Analysis and SI.
   - **Analysis tab:**
@@ -30,6 +30,11 @@ LogiDFT has two workspaces, switched with the icons at the top left.
     - *Tools:* structure overlay and RMSD (Kabsch/Horn fit), distortion–interaction (activation-strain) analysis, and batch generation of follow-up inputs (IRC forward/reverse, freq, SP) as a .zip.
     - *Exports:* LaTeX (booktabs) and Word tables, .mol/.sdf/.cif/.xyz, and an energy-profile figure at journal column widths (SVG, or PNG at 300/600 dpi).
 - **Builder workspace:** draws a molecule in 2D (with one-click functional groups such as tBu, CO₂Me, OTf, Bpin and PPh₃) or takes one pasted from ChemDraw (Edit ▸ Copy As ▸ MOL Text, SMILES or CDXML, then Ctrl+V in the drawing), shows it in 3D (including a white Publication style that matches the SI pictures), edits bonds, angles and dihedrals, and writes Gaussian or ORCA input files: optimisations, TS searches, scans, IRC, NMR and TD-DFT, a separate basis / ECP for metals (genecp or a %basis block), NBO, extra keywords, and a matching *name*_sp single-point file for composite energies.
+- **SI Writer workspace:** writes the Supporting Information of a synthesis paper: procedures, characterization data (with HRMS, yield and NMR checks), spectra with "View Spectra" links, tables, figures, references and the DFT section. It imports an existing SI from Word, keeping tables, ChemDraw drawings and spectra (still editable in ChemDraw and MestReNova after export), and exports Word and PDF.
+
+## Guide
+
+The guide is at [logidft.github.io/LogiDFT/docs](https://logidft.github.io/LogiDFT/docs/). Its source is in `docs-src` (built with [VitePress](https://vitepress.dev) into `docs`).
 
 ## Privacy
 
