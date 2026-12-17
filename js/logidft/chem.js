@@ -514,7 +514,7 @@
 
     NS.chem = {
         ELEMENTS, SQUARE_PLANAR, known, Z, covR, vdwR, GROUP,
-        implicitH, bondOrderSums, buildGraph, bondBetween, findRings,
+        implicitH, bondOrderSums, buildGraph, bondBetween, findRings, perceive,
         formulaOf, electronCount,
         parseXYZ, parseMol, parseSMILES, perceiveBonds3D, toXYZ, toMol
     };

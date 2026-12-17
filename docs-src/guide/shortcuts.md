@@ -16,7 +16,11 @@ On a Mac, use <kbd>⌘</kbd> for <kbd>Ctrl</kbd>.
 | --- | --- |
 | <kbd>Ctrl</kbd>+<kbd>V</kbd> | Paste a structure (MOL, SMILES or CDXML text, e.g. from ChemDraw) |
 | <kbd>Ctrl</kbd>+<kbd>C</kbd> / <kbd>Ctrl</kbd>+<kbd>X</kbd> | Copy / cut the selection as MOL text |
-| <kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd> | Undo / redo |
+| <kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd> | Undo / redo (also for 3D edits, with the pointer over the 3D view) |
+| <kbd>Del</kbd> | Delete the atoms picked in 3D |
+| <kbd>Esc</kbd> | Clear the 3D selection |
+| <kbd>Alt</kbd>+drag | Rotate the 3D view in the Pick and Move tools |
+| <kbd>Alt</kbd>+click | Grow an atom (Build) or break a bond (Link) |
 
 ## SI Writer
 

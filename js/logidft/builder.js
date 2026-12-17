@@ -400,7 +400,8 @@
             deco += `<text x="${f(p[0])}" y="${f(p[1] + 4)}" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" font-weight="600" fill="#0f172a" stroke="#fff" stroke-width="3" paint-order="stroke">${esc(text)}</text>`;
         });
         const k = scale || 1;
-        return `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(W * k)}" height="${Math.round(H * k)}" viewBox="0 0 ${W} ${H}"><rect width="${W}" height="${H}" fill="#fff"/><defs>${out.defs}</defs>${under}${out.body}${deco}</svg>`;
+        const ext = NS.builder3d ? NS.builder3d.pubDeco(proj, keep) : { under: '', over: '', defs: '' };
+        return `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.round(W * k)}" height="${Math.round(H * k)}" viewBox="0 0 ${W} ${H}"><rect width="${W}" height="${H}" fill="#fff"/><defs>${out.defs}${ext.defs}</defs>${ext.under}${under}${out.body}${deco}${ext.over}</svg>`;
     }
     function drawPub() {
         const d = B.pubLayer;
@@ -412,7 +413,7 @@
         if (!W || !H) return;
         let view; try { view = B.viewer.getView(); } catch (e) { return; }
         let sx = 0; for (let i = 0; i < B.x.length; i += 7) sx += B.x[i];
-        const sig = JSON.stringify([view, W, H, B.pubVer, sx, B.sel, B.side, B.view.hideH, B.view.labels]);
+        const sig = JSON.stringify([view, W, H, B.pubVer, sx, B.sel, B.side, B.view.hideH, B.view.labels, NS.builder3d ? NS.builder3d.sig() : '']);
         if (sig === B.pubSig) return;
         const svg = pubSVG(W, H);
         if (!svg) return;
@@ -465,16 +466,19 @@
             const mid = pts.length === 2 ? { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2, z: (pts[0].z + pts[1].z) / 2 } : { x: pts[1].x, y: pts[1].y, z: pts[1].z };
             v.addLabel(val.text, { position: mid, fontSize: 13, fontColor: '#111827', backgroundColor: HIGHLIGHT, backgroundOpacity: 0.95, borderThickness: 0, showBackground: true, inFront: true, alignment: 'center' });
         }
+        if (NS.builder3d) NS.builder3d.decorate(v, atoms);   // picks, gauges, symmetry elements, layers
     }
 
     // ------------------------------------------------------------------ selection and coordinate editing
     function onPick3D(idx) {
         if (!B.g || !Number.isInteger(idx) || idx < 0 || idx >= B.g.atoms.length) return;
+        if (NS.builder3d && NS.builder3d.onPick(idx)) return;   // another 3D tool is active (builder3d.js handles the click)
         const at = B.sel.indexOf(idx);
         if (at >= 0) B.sel.splice(at, 1);
         else { if (B.sel.length >= 4) B.sel = []; B.sel.push(idx); }
         B.editBase = null; B.relax = false;
         render3D(false); updateEditPanel();
+        if (NS.builder3d) NS.builder3d.afterMeasurePick();
     }
 
     function selType() { return { 2: 'bond', 3: 'angle', 4: 'dihedral' }[B.sel.length] || null; }
@@ -674,6 +678,7 @@ ${plan && plan.ring ? '<div class="bhint">The rest of the molecule is relaxed au
     function loadText(name, text) {
         try {
             const r = F.parseAny(name, text);
+            if (NS.builder3d) NS.builder3d.fileLoaded(name, text, r.kind);   // an opened input can be saved again with only its structure replaced
             const clean = (r.title || 'molecule').replace(/[^A-Za-z0-9_.-]+/g, '_').slice(0, 40) || 'molecule';
             const note = r.note ? ` (${r.note})` : '';
             if (r.type === 'smiles') {
@@ -923,7 +928,13 @@ ${plan && plan.ring ? '<div class="bhint">The rest of the molecule is relaxed au
             }, 30);
         },
         reset3d: () => { if (!B.g) return; B.x = Float64Array.from(B.x0); B.hist = []; B.editBase = null; B.dirty3d = false; render3D(false); updateAll(); },
-        undo3d: () => { if (!B.hist.length) return; B.x = B.hist.pop(); B.editBase = null; render3D(false); updateAll(); },
+        undo3d: () => {
+            if (!B.hist.length) return;
+            const h = B.hist.pop();
+            if (h && !(h instanceof Float64Array) && NS.builder3d) NS.builder3d.restore(h);   // a structural 3D edit (builder3d.js)
+            else B.x = h;
+            B.editBase = null; render3D(false); updateAll();
+        },
         'sel-clear': () => { B.sel = []; B.editBase = null; B.relax = false; render3D(false); updateEditPanel(); },
         swap: () => { B.side = B.side === 'end' ? 'start' : 'end'; B.editBase = null; render3D(false); updateEditPanel(); },
         frame: () => { if (B.viewer) { B.viewer.zoomTo(); B.viewer.render(); } },
@@ -1002,6 +1013,8 @@ ${plan && plan.ring ? '<div class="bhint">The rest of the molecule is relaxed au
     function makeFile() {
         if (!B.g) throw new Error('Draw or open a molecule first.');
         const key = $('#bSaveFmt').value;
+        const base0 = ($('#bSaveName').value || B.exp.name || 'molecule').replace(/[\\/:*?"<>|\s]+/g, '_').replace(/\.+$/, '') || 'molecule';
+        if (key === 'orig' && NS.builder3d) return NS.builder3d.origFile(base0);
         const fm = SAVE_FLAT.find(f => f[0] === key) || SAVE_FLAT[0];
         let kind = fm[3], ext = fm[2];
         if (key === 'custom') { kind = $('#bSaveKind').value; ext = ($('#bSaveExt').value || 'txt').replace(/^\.+/, '').replace(/[^A-Za-z0-9_-]/g, '') || 'txt'; }
@@ -1020,7 +1033,7 @@ ${plan && plan.ring ? '<div class="bhint">The rest of the molecule is relaxed au
             if (!B.sk.mol.atoms.length) throw new Error('SMILES is written from the 2D sketch. Draw the molecule (or import a SMILES / .mol file) first; imported 3D coordinates have no bond orders.');
             text = F.toSMILES(B.sk.mol) + ' ' + base + '\n';
         } else throw new Error('Unknown format');
-        if ((kind === 'mol' || kind === 'sdf' || kind === 'mol2' || kind === 'pdb') && B.source === 'import') warnings.push('Bonds were perceived from the geometry and are all written as single bonds.');
+        if ((kind === 'mol' || kind === 'sdf' || kind === 'mol2' || kind === 'pdb') && B.source === 'import' && !B.g.ordersOK) warnings.push('Bonds were perceived from the geometry and are all written as single bonds.');
         return { text, filename: base + '.' + ext, warnings, mime };
     }
 
@@ -1041,7 +1054,9 @@ ${plan && plan.ring ? '<div class="bhint">The rest of the molecule is relaxed au
         if (!B.g) { toast('Draw or open a molecule first.', 'error'); return; }
         const sel = $('#bSaveFmt');
         if (!sel.options.length) sel.innerHTML = SAVE_FORMATS.map(g => `<optgroup label="${g[0]}">${g[1].map(f => `<option value="${f[0]}">${esc(f[1])}</option>`).join('')}</optgroup>`).join('');
+        if (NS.builder3d) NS.builder3d.saveOptions(sel);   // "opened input with this structure", when an input file was opened
         sel.value = preKey || B.saveFmt || (B.exp.program === 'orca' ? 'inp' : 'gjf');
+        if (!sel.value) sel.value = B.exp.program === 'orca' ? 'inp' : 'gjf';
         $('#bSaveName').value = B.exp.name || 'molecule';
         refreshSave();
         const d = $('#bSaveDlg'); if (d.showModal) d.showModal();
@@ -1151,7 +1166,10 @@ ${plan && plan.ring ? '<div class="bhint">The rest of the molecule is relaxed au
         const tool = btn.dataset.tool;
         if (tool === 'atom') B.sk.setTool('atom', { element: btn.dataset.el });
         else if (tool === 'ring') { const r = RINGS[parseInt($('#bRing').value, 10)]; B.sk.setTool('ring', { ringN: r[0], arom: !!r[2] }); }
-        else if (tool === 'group') B.sk.setTool('group', { group: GROUPS[parseInt($('#bGroup').value, 10)][1] });
+        else if (tool === 'group') {
+            const v = $('#bGroup').value, mine = NS.builder3d && /^u:/.test(v) ? NS.builder3d.userSmiles(v) : null;   // My fragments
+            B.sk.setTool('group', { group: mine || GROUPS[parseInt(v, 10)][1] });
+        }
         else B.sk.setTool(tool);
     }
 
@@ -1178,12 +1196,15 @@ ${plan && plan.ring ? '<div class="bhint">The rest of the molecule is relaxed au
             const t = e.target;
             if (!inBuilder() || e.defaultPrevented || (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)))) return;
             if (t && t.closest && t.closest('dialog[open]')) return;
+            // coordinate lines (element x y z, or a Gaussian / ORCA geometry block) become 3D atoms
+            if (NS.builder3d && e.clipboardData && NS.builder3d.pasteCoords(e.clipboardData.getData('text/plain') || '')) { e.preventDefault(); return; }
             B.sk.handlePaste(e);
         });
         selectTool($('#builderMain [data-tool="bond"]'));
         syncExportForm();
         updateAll();
         show3DMsg('Draw a molecule to see it in 3D');
+        if (NS.builder3d) NS.builder3d.init({ B, GROUPS, RINGS, render3D, updateAll, updateEditPanel, toast, import3D, show3DMsg, syncConfUI, autoMult, copy, readPastedStructure });
         // start with a small example so the workspace is not blank
         const light = doc.documentElement.getAttribute('data-theme') === 'light';
         B.sk.setTheme(light ? 'light' : 'dark');

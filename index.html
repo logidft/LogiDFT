@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://unpkg.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' data: https://fonts.gstatic.com https://cdnjs.cloudflare.com; img-src 'self' data: blob: https:; connect-src 'self' https://kknmrxopxnhirntmnwhb.supabase.co wss://kknmrxopxnhirntmnwhb.supabase.co; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://unpkg.com https://cdn.jsdelivr.net https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com; font-src 'self' data: https://fonts.gstatic.com https://cdnjs.cloudflare.com; img-src 'self' data: blob: https:; connect-src 'self' https://pubchem.ncbi.nlm.nih.gov https://kknmrxopxnhirntmnwhb.supabase.co wss://kknmrxopxnhirntmnwhb.supabase.co; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LogiDFT | DFT Log File Parser &amp; Supporting Information Generator</title>
 <meta name="description" content="LogiDFT: parse Gaussian and ORCA log files, build energy tables and reaction energy profiles, generate Supporting Information (Word / PDF) and write new inputs with the molecule builder. Everything stays in your browser.">
@@ -19,6 +19,7 @@
 <link rel="stylesheet" href="css/logidft2.css?v=31">
 <link rel="stylesheet" href="css/logidft-analysis.css?v=1">
 <link rel="stylesheet" href="css/logidft-builder.css?v=24">
+<link rel="stylesheet" href="css/logidft-builder3d.css?v=1">
 <link rel="stylesheet" href="css/logidft-siwriter.css?v=8">
 <link rel="stylesheet" href="css/logidft-accent.css?v=1">
 <script src="js/logidft/accent.js?v=1"></script>
@@ -279,7 +280,7 @@
 <script src="js/logidft/sample.js?v=5"></script>
 <script src="js/logidft/viewer.js?v=15"></script>
 <script src="js/logidft/profile.js?v=12"></script>
-<script src="js/logidft/chem.js?v=4"></script>
+<script src="js/logidft/chem.js?v=5"></script>
 <script src="js/logidft/embed.js?v=3"></script>
 <script src="js/logidft/layout2d.js?v=2"></script>
 <script src="js/logidft/inputs.js?v=7"></script>
@@ -289,7 +290,9 @@
 <script src="js/logidft/sidoc.js?v=13"></script>
 <script src="js/logidft/blender.js?v=34"></script>
 <script src="js/logidft/analysis-ui.js?v=2"></script>
-<script src="js/logidft/builder.js?v=17"></script>
+<script src="js/logidft/molmath.js?v=1"></script>
+<script src="js/logidft/builder3d.js?v=1"></script>
+<script src="js/logidft/builder.js?v=18"></script>
 <script src="js/logidft/siwriter/hrms.js?v=1"></script>
 <script src="js/logidft/siwriter/formatters.js?v=3"></script>
 <script src="js/logidft/siwriter/spectra.js?v=1"></script>
