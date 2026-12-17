@@ -1193,8 +1193,12 @@ ${plan && plan.ring ? '<div class="bhint">The rest of the molecule is relaxed au
         const app = $('#app'); if (!app) return;
         app.dataset.mode = mode;
         $$('.modesw [data-mode]').forEach(b => { const on = b.dataset.mode === mode; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
-        const main = $('#main'), bm = $('#builderMain');
-        if (mode === 'builder') {
+        const main = $('#main'), bm = $('#builderMain'), sw = $('#siwMain');
+        if (sw) sw.hidden = mode !== 'siwriter';
+        if (mode === 'siwriter') {
+            main.hidden = true; if (bm) bm.hidden = true;
+            if (NS.SIW && NS.SIW.ui) NS.SIW.ui.show();
+        } else if (mode === 'builder') {
             main.hidden = true; bm.hidden = false;
             init();
             root.requestAnimationFrame(() => { B.sk.resize(); if (B.viewer) { B.viewer.resize(); B.viewer.render(); } });

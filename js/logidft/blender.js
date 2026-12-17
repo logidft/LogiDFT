@@ -80,7 +80,8 @@
     const active = () => state.files.find(f => f.id === state.activeId) || null;
     // used by the Builder workspace ("From Analyse")
     NS.activeStructure = () => { const f = active(); return f ? { title: f.title || f.fileName || 'structure', atoms: f.atoms } : null; };
-    const inBuilder = () => $('#app').dataset.mode === 'builder';
+    // true in the Builder and SI Writer workspaces, where Analyse's file drop and shortcuts must stay quiet
+    const inBuilder = () => { const m = $('#app').dataset.mode; return m === 'builder' || m === 'siwriter'; };
     const typeInfo = () => NS.ENERGY_TYPES[state.settings.energyType];
     const unitInfo = () => NS.UNITS[state.settings.unit];
     const digits = () => (state.settings.decimals === '' ? unitInfo().digits : Math.max(0, Math.min(6, Number(state.settings.decimals))));

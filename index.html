@@ -19,6 +19,7 @@
 <link rel="stylesheet" href="css/logidft2.css?v=31">
 <link rel="stylesheet" href="css/logidft-analysis.css?v=1">
 <link rel="stylesheet" href="css/logidft-builder.css?v=24">
+<link rel="stylesheet" href="css/logidft-siwriter.css?v=1">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/3Dmol/3.0.0/3Dmol-min.js" integrity="sha384-im1q6KeE/I9CzisqKyDaaKEOraUbZkj2RCRtmq8lpMuZJTjPhLB1xXd8ZzMhxX3R" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 </head>
 <body>
@@ -30,6 +31,14 @@
     <div class="modesw" role="tablist" aria-label="Workspace">
       <button type="button" class="ms on" role="tab" aria-selected="true" data-mode="analyse" title="Analyse: energy table, profile and structures from Gaussian / ORCA logs" aria-label="Analyse workspace"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l5-7 4 4 5-9 4 6"/></svg></button>
       <button type="button" class="ms" role="tab" aria-selected="false" data-mode="builder" title="Builder: draw a molecule, view it in 3D, edit geometry and write Gaussian / ORCA inputs" aria-label="Builder workspace"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 4.500v9L12 20l-8-4.500v-9zM12 11l8-4.500M12 11v9M12 11L4 6.500"/></svg></button>
+      <button type="button" class="ms" role="tab" aria-selected="false" data-mode="siwriter" title="SI Writer: write the Supporting Information (procedures, characterization data, spectra) with automatic checks" aria-label="SI Writer workspace"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h9l5 5v15H6zM15 2v5h5M9 12h8M9 16h8M9 8h3"/></svg></button>
+    </div>
+    <div class="swhdr keep" id="swHdr" role="toolbar" aria-label="SI Writer actions">
+      <span class="swt" id="swTitle">SI Writer</span>
+      <button type="button" class="tb" data-sw="new" title="Start a new, empty SI">New</button>
+      <button type="button" class="tb" data-sw="open" title="Open a saved SI Writer project (.json)">Open…</button>
+      <button type="button" class="tb" data-sw="save" title="Save the project as a .json file">Save project</button>
+      <button type="button" class="tb" data-sw="example" title="Load an example SI">Example</button>
     </div>
     <div class="bhdr keep" id="bHdr" role="toolbar" aria-label="Builder actions">
       <button type="button" class="tb bk" data-b="smiles" title="Import a structure from a SMILES string"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h4l2 8 3-12 2 8h5"/></svg><span>SMILES…</span></button>
@@ -189,6 +198,7 @@
     </section>
   </main>
   <main class="bmain" id="builderMain" hidden aria-label="Builder"></main>
+  <main class="swmain" id="siwMain" hidden aria-label="SI Writer"></main>
   <div hidden>
     <div class="vt" id="vtog" role="group" aria-label="Show or hide regions">
       <button type="button" data-vt="out" aria-pressed="true" title="Outliner (O)"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="1" opacity=".4"/><rect x="14" y="4" width="7" height="7" rx="1"/></svg></button>
@@ -275,8 +285,13 @@
 <script src="js/logidft/builder-sketch.js?v=6"></script>
 <script src="js/logidft/gif.js?v=3"></script>
 <script src="js/logidft/sidoc.js?v=13"></script>
-<script src="js/logidft/blender.js?v=32"></script>
+<script src="js/logidft/blender.js?v=33"></script>
 <script src="js/logidft/analysis-ui.js?v=2"></script>
-<script src="js/logidft/builder.js?v=16"></script>
+<script src="js/logidft/builder.js?v=17"></script>
+<script src="js/logidft/siwriter/hrms.js?v=1"></script>
+<script src="js/logidft/siwriter/formatters.js?v=1"></script>
+<script src="js/logidft/siwriter/model.js?v=1"></script>
+<script src="js/logidft/siwriter/checks.js?v=1"></script>
+<script src="js/logidft/siwriter/ui.js?v=1"></script>
 </body>
 </html>

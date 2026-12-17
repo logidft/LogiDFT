@@ -1,0 +1,140 @@
+/*
+ * LogiDFT SI Writer - the project (one JSON object), saved in this browser and exported / imported as .json.
+ * Nothing is uploaded.
+ */
+(function (root) {
+    'use strict';
+    const NS = (root.LogiDFT = root.LogiDFT || {});
+    const SIW = (NS.SIW = NS.SIW || {});
+    const KEY = 'logidft.siw.project';
+    const VERSION = 1;
+
+    let seq = 0;
+    const uid = p => (p || 'x') + Date.now().toString(36) + (seq++).toString(36);
+
+    const ROLES = ['product', 'starting material', 'application', 'mechanistic', 'intermediate'];
+
+    function newCompound(id, name) {
+        return {
+            id: id || '', name: name || '', role: 'product', formula: '', known: false, chiral: false, solid: false,
+            procedure: '', appearance: '', yield: { mass: '', massUnit: 'mg', mmol: '', pct: '', note: '' }, limitingMmol: '',
+            dr: '', drMethod: '', ee: '', refs: [], note: '',
+            data: {
+                tlc: { eluent: '', ratio: '', rf: '', stain: '' },
+                h1: { freq: '400', solvent: 'CDCl3', peaks: [], raw: '' },
+                c13: { freq: '101', solvent: 'CDCl3', peaks: [], raw: '' },
+                f19: { freq: '376', solvent: 'CDCl3', peaks: [], raw: '' },
+                p31: { freq: '162', solvent: 'CDCl3', peaks: [], raw: '' },
+                b11: { freq: '128', solvent: 'CDCl3', peaks: [], raw: '' },
+                si29: { freq: '79', solvent: 'CDCl3', peaks: [], raw: '' },
+                ir: { mode: 'Neat', bands: [] },
+                hrms: { source: 'ESI', formula: '', adduct: '[M+Na]+', found: '', calcd: '', electron: false },
+                ea: { found: { C: '', H: '', N: '', S: '' } },
+                mp: { lo: '', hi: '', solvent: '' },
+                rot: { value: '', temp: '', c: '', solvent: 'CHCl3' },
+                other: ''
+            },
+            spectra: []
+        };
+    }
+
+    const SECTION_DEFAULTS = [
+        ['General Methods', ''], ['Procedures for Starting Materials Synthesis', ''], ['General Procedures', ''],
+        ['Characterization Data of Products', ''], ['Procedures for Applications', ''], ['Mechanistic Studies', ''],
+        ['DFT Calculations', 'dft'], ['Crystallography Data', ''], ['References', 'refs'], ['NMR Spectra of New Compounds', 'spectra']
+    ];
+
+    function newProject() {
+        return {
+            app: 'LogiDFT-SIWriter', version: VERSION,
+            meta: { title: '', authors: '', affiliation: '', email: '', paperRef: '' },
+            settings: { preset: 'acs', page: 'A4', journal: 'acs', hrmsTolPpm: 5, eaTol: 0.4, linkMode: 'type', linkLabel: 'View {type}' },
+            sections: SECTION_DEFAULTS.map(([title, kind]) => ({ id: uid('s'), title, kind, blocks: [] })),
+            compounds: [], references: [], generalProcedures: []
+        };
+    }
+
+    // ------------------------------------------------------------------ lookups
+    const compoundById = (P, id) => P.compounds.find(c => c.id === id) || null;
+    const sectionOf = (P, cid) => P.sections.find(s => s.blocks.some(b => b.type === 'compound' && b.cid === cid)) || null;
+    /** Section numbers: auto sections (References, Spectra) count like any other. */
+    const sectionNumber = (P, sid) => P.sections.findIndex(s => s.id === sid) + 1;
+    const refNumber = (P, rid) => { const i = P.references.findIndex(r => r.id === rid); return i < 0 ? null : i + 1; };
+
+    /** Compounds in document order (as they appear in the sections), then any that are in no section. */
+    function orderedCompounds(P) {
+        const seen = new Set(), out = [];
+        P.sections.forEach(s => s.blocks.forEach(b => { if (b.type === 'compound' && !seen.has(b.cid)) { const c = compoundById(P, b.cid); if (c) { seen.add(b.cid); out.push(c); } } }));
+        P.compounds.forEach(c => { if (!seen.has(c.id)) out.push(c); });
+        return out;
+    }
+
+    function addCompound(P, sid, id, name, afterBlockId) {
+        const c = newCompound(id, name);
+        P.compounds.push(c);
+        const s = P.sections.find(x => x.id === sid) || P.sections[3];
+        const blk = { id: uid('b'), type: 'compound', cid: c.id };
+        const at = afterBlockId ? s.blocks.findIndex(b => b.id === afterBlockId) + 1 : s.blocks.length;
+        s.blocks.splice(at > 0 ? at : s.blocks.length, 0, blk);
+        return c;
+    }
+    function renameCompound(P, oldId, newId) {
+        const c = compoundById(P, oldId); if (!c || !newId || compoundById(P, newId)) return false;
+        c.id = newId;
+        P.sections.forEach(s => s.blocks.forEach(b => {
+            if (b.type === 'compound' && b.cid === oldId) b.cid = newId;
+            if (typeof b.text === 'string') b.text = b.text.replace(new RegExp(`\\{\\{\\s*(compound|cmp)\\s*:\\s*${oldId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\}\\}`, 'g'), `{{compound:${newId}}}`);
+        }));
+        P.compounds.forEach(x => { x.procedure = String(x.procedure || '').replace(new RegExp(`\\{\\{\\s*(compound|cmp)\\s*:\\s*${oldId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\}\\}`, 'g'), `{{compound:${newId}}}`); });
+        return true;
+    }
+    function removeCompound(P, id) {
+        P.compounds = P.compounds.filter(c => c.id !== id);
+        P.sections.forEach(s => { s.blocks = s.blocks.filter(b => !(b.type === 'compound' && b.cid === id)); });
+    }
+
+    // ------------------------------------------------------------------ persistence
+    /** Fills in fields added in later versions, so old projects open. */
+    function upgrade(P) {
+        const base = newProject();
+        P = Object.assign({}, base, P);
+        P.meta = Object.assign({}, base.meta, P.meta);
+        P.settings = Object.assign({}, base.settings, P.settings);
+        P.compounds = (P.compounds || []).map(c => {
+            const d = newCompound();
+            const out = Object.assign({}, d, c);
+            out.yield = Object.assign({}, d.yield, c.yield);
+            out.data = Object.assign({}, d.data);
+            Object.keys(d.data).forEach(k => { out.data[k] = typeof d.data[k] === 'object' ? Object.assign({}, d.data[k], (c.data || {})[k]) : ((c.data || {})[k] !== undefined ? c.data[k] : d.data[k]); });
+            out.data.ea.found = Object.assign({}, d.data.ea.found, ((c.data || {}).ea || {}).found);
+            return out;
+        });
+        P.sections = (P.sections || []).map(s => Object.assign({ id: uid('s'), title: '', kind: '', blocks: [] }, s));
+        P.references = P.references || [];
+        return P;
+    }
+    function load() {
+        try { const t = root.localStorage && root.localStorage.getItem(KEY); if (t) return upgrade(JSON.parse(t)); } catch (e) { /* unreadable: start fresh */ }
+        return null;
+    }
+    function save(P) {
+        try { root.localStorage.setItem(KEY, JSON.stringify(P)); return true; } catch (e) { return false; }
+    }
+    function fromJSON(text) {
+        const P = JSON.parse(text);
+        if (!P || P.app !== 'LogiDFT-SIWriter') throw new Error('This is not an SI Writer project (.json).');
+        return upgrade(P);
+    }
+    const toJSON = P => JSON.stringify(P, null, 1);
+
+    // ------------------------------------------------------------------ example (an empty project with one placeholder entry)
+    function example() {
+        const P = newProject();
+        P.meta = { title: 'Example Supporting Information', authors: 'A. Author and B. Author*', affiliation: 'Department of Chemistry, Example University', email: 'corresponding@example.edu', paperRef: '' };
+        addCompound(P, P.sections[1].id, '1a', 'Example compound');
+        return P;
+    }
+
+    SIW.model = { KEY, VERSION, ROLES, uid, newProject, newCompound, compoundById, sectionOf, sectionNumber, refNumber, orderedCompounds,
+        addCompound, renameCompound, removeCompound, upgrade, load, save, fromJSON, toJSON, example };
+})(typeof window !== 'undefined' ? window : globalThis);
