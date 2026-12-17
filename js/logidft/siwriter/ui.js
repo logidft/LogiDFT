@@ -154,6 +154,10 @@
                     if (secHit || match(b.text)) kids.push({ key: 'b:' + b.id, bid: b.id, sid: s.id, d: 1, drag: true, hit: q && !secHit, html: `<span class="num">${si + 1}.${sub}</span><span class="nm">${mark(esc(b.text || 'Sub-heading'), words)}</span>` });
                 } else if (b.type === 'gp') {
                     if (secHit || match(b.title, plain(b.text))) kids.push({ key: 'b:' + b.id, bid: b.id, sid: s.id, d: 1, drag: true, hit: q && !secHit, html: `<span class="num">GP</span><span class="nm">${mark(esc(b.title || 'General procedure'), words)}${q && !match(b.title) ? snip(hitWhere([['', ''], ['', ''], ['', ''], ['text', plain(b.text)]], words)) : ''}</span>` });
+                } else if (b.type === 'fig' || b.type === 'table') {
+                    const label = b.type === 'fig' ? `Figure${(b.imgs || []).length > 1 ? ` (${b.imgs.length} pictures)` : ''}` : `Table ${(b.rows || []).length} × ${Math.max(0, ...(b.rows || []).map(r => r.cells.reduce((a, c) => a + (c.span || 1), 0)))}`;
+                    const words2 = plain(b.cap) + ' ' + (b.rows || []).map(r => r.cells.map(c => plain(c.t)).join(' ')).join(' ');
+                    if (secHit || match(label, words2)) kids.push({ key: 'b:' + b.id, bid: b.id, sid: s.id, d: 1, drag: true, hit: q && !secHit, cls: 'dim', html: `<span class="num">${b.type === 'fig' ? '▣' : '▦'}</span><span class="nm">${esc(label)}${has(b.cap) ? ' · ' + mark(esc(plain(b.cap).slice(0, 60)), words) : ''}</span>` });
                 } else if (secHit || match(plain(b.text))) {
                     const t = plain(b.text), lo = t.toLowerCase(), i = q ? Math.max(0, lo.indexOf(words[0]) - 20) : 0;
                     kids.push({ key: 'b:' + b.id, bid: b.id, sid: s.id, d: 1, drag: true, hit: q && !secHit, cls: 'dim', html: `<span class="num">¶</span><span class="nm">${mark(esc(((i ? '…' : '') + t.slice(i, i + 80)) || 'Empty paragraph'), words)}</span>` });
@@ -212,7 +216,7 @@
     // ------------------------------------------------------------------ preview: document items
     // kind: what the block is (Word paragraph type and style element); el: the Style tab element it uses
     const EL_OF = { dftfig: 'body', dftname: 'body', dftrows: 'body', dftco: 'body', table: 'body', p: 'body', ttl: 'body', toc: 'body', space: 'body', h1: 'h1', h2: 'h2', cn: 'cn', bl: 'bl', blc: 'bl', cap: 'cap', img: 'cap', ref: 'ref', ph: 'body' };
-    const CLS_OF = { dftfig: 'blk dftfig', dftname: 'blk dftname', dftrows: 'blk dftrows', dftco: 'blk dftco', table: 'blk dfttabw', p: 'blk', ttl: 'blk ttl', toc: 'blk toc', space: 'sp', h1: 'blk h1', h2: 'blk h2', cn: 'blk cn', bl: 'blk bl tight', blc: 'blk bl cont', cap: 'blk cap', img: 'blk img', ref: 'blk ref', ph: 'blk' };
+    const CLS_OF = { dftfig: 'blk dftfig', dftname: 'blk dftname', dftrows: 'blk dftrows', dftco: 'blk dftco', table: 'blk dfttabw', p: 'blk', ttl: 'blk ttl', toc: 'blk toc', space: 'sp', h1: 'blk h1', h2: 'blk h2', cn: 'blk cn', bl: 'blk bl tight', blc: 'blk bl cont', cap: 'blk cap', img: 'blk img', ref: 'blk ref', ph: 'blk', fig: 'blk fig', trow: 'blk trow', tcap: 'blk cap tcap' };
     const aid = anchor => { if (!anchor) return ''; if (!S.aids[anchor]) S.aids[anchor] = 'swa' + (++S.aidN); return S.aids[anchor]; };
     const style = () => P().style;
     const geom = () => SIW.style.geom(style());
@@ -226,13 +230,57 @@
         const seen = {};
         return ' ' + sp.map(s => { seen[s.type] = (seen[s.type] || 0) + 1; return a(s, X.linkLabel(st, s.type) + (sp.filter(x => x.type === s.type).length > 1 ? ' ' + seen[s.type] : '')); }).join(' ');
     }
+    // ------------------------------------------------------------------ figures and tables (also imported from Word)
+    /** Pictures side by side at their own size (points), scaled down to the text width. */
+    function figLayout(imgs, scale, maxW) {
+        const G = geom(), avail = maxW || G.bodyW, gap = 10, list = (imgs || []).filter(Boolean);
+        const tw = list.reduce((a, im) => a + (im.w || 100), 0) + gap * Math.max(0, list.length - 1);
+        const sc = Math.min(1, avail / (tw || 1)) * Math.min(1, Number(scale) || 1);
+        return list.map(im => ({ id: im.id, w: Math.max(4, Math.round((im.w || 100) * sc)), h: Math.max(4, Math.round((im.h || 100) * sc)) }));
+    }
+    const picHTML = (L, alt) => L.map(im => { const u = SIW.store.url(im.id); return u ? `<img src="${u}" alt="${esc(alt || 'Figure')}" style="width:${im.w}px;height:${im.h}px">` : `<span class="sw-noimg" style="display:inline-flex;width:${im.w}px;height:${im.h}px">picture missing</span>`; }).join('');
+    function figItems(k, b, refNum, extra) {
+        const L = figLayout(b.imgs, b.scale), out = [];
+        if (!L.length) return [{ k, kind: 'ph', html: '<span class="swph">Figure without a picture: select it and choose one.</span>' }];
+        const g = 'fg:' + (b.id || k);
+        out.push(Object.assign({ k, g, kind: 'fig', imgs: L, keepNext: has(b.cap), html: picHTML(L, plain(b.cap)) }, extra || {}));
+        if (has(b.cap)) out.push({ k, g, kind: 'cap', html: F.toHTML(F.richText(b.cap, { refNumber: refNum })) });
+        return out;
+    }
+    function tableItems(k, b, refNum) {
+        const G = geom(), W = G.bodyW, rows = b.rows || [], n = Math.max(1, ...rows.map(r => r.cells.reduce((a, c) => a + (c.span || 1), 0)));
+        let cols = (b.cols || []).slice(0, n); if (cols.length !== n || cols.some(x => !(x > 0))) cols = Array(n).fill(1 / n);
+        const sum = cols.reduce((a, x) => a + x, 0); cols = cols.map(x => x / sum);
+        const colg = `<colgroup>${cols.map(x => `<col style="width:${(x * 100).toFixed(2)}%">`).join('')}</colgroup>`;
+        const out = [];
+        if (has(b.cap)) out.push({ k, kind: 'tcap', keepNext: true, html: F.toHTML(F.richText(b.cap, { refNumber: refNum })) });
+        if (!rows.length) { out.push({ k, kind: 'ph', html: '<span class="swph">Empty table.</span>' }); return out; }
+        let ci0;
+        rows.forEach((r, ri) => {
+            ci0 = 0;
+            const cells = r.cells.map(c => {
+                const span = c.span || 1, cw = cols.slice(ci0, ci0 + span).reduce((a, x) => a + x, 0) * W - 10; ci0 += span;
+                const L = figLayout(c.imgs, 1, cw);
+                const txt = has(c.t) ? F.toHTML(F.richText(c.t, { refNumber: refNum })) : '';
+                return { span, fill: c.fill || '', color: c.color || '', align: c.align || 'center', vm: !!c.vm, imgs: L, html: (L.length ? `<div class="tpic">${picHTML(L, 'Table picture')}</div>` : '') + txt };
+            });
+            const td = cells.map(c => `<td${c.span > 1 ? ` colspan="${c.span}"` : ''} class="${c.vm ? 'vm' : ''}" style="text-align:${c.align}${c.fill ? `;background:${c.fill}` : ''}${c.color ? `;color:${c.color}` : ''}">${c.vm ? '' : c.html}</td>`).join('');
+            out.push({ k, kind: 'trow', tid: b.id, thead: !!r.h, g: 'tb:' + b.id, cols, cells, keepNext: !!r.h && ri + 1 < rows.length,
+                html: `<table class="swt${ri && !(r.h && !rows[ri - 1].h) ? ' cont' : ''}${r.h ? ' th' : ''}">${colg}<tr>${td}</tr></table>` });
+        });
+        return out;
+    }
     function compoundItems(p, c, refNum) {
         const k = 'c:' + c.id, g = 'g:' + c.id, out = [];
         const exists = id => !!M.compoundById(p, id);
         const mark = runs => runs.map(r => (r.link && r.link.kind === 'compound' && !exists(r.link.id) ? Object.assign({}, r, { cls: 'bad' }) : r));
         out.push({ k, g, kind: 'cn', keepNext: true, anchor: 'compound:' + c.id, html: `${esc(c.name || 'Unnamed compound')} (${esc(c.id)})` });
+        (c.figs || []).forEach((fg, i) => out.push(...figItems(k, Object.assign({ id: c.id + ':' + i }, fg), refNum, { g, keepNext: true })));
         const links = viewLinks(c);
-        if (has(c.procedure)) out.push({ k, g, kind: 'p', html: F.toHTML(mark(F.richText(c.procedure, { refNumber: refNum, product: F.productRuns(c) }))) + links });
+        if (has(c.procedure)) {
+            const parts = String(c.procedure).split(/\n{2,}/).filter(x => x.trim());
+            parts.forEach((t, i) => out.push({ k, g, kind: 'p', html: F.toHTML(mark(F.richText(t.trim(), { refNumber: refNum, product: F.productRuns(c) }))) + (i === parts.length - 1 ? links : '') }));
+        }
         else out.push({ k, g, kind: links ? 'p' : 'ph', html: '<span class="swph">Procedure not written yet.</span>' + links });
         const d = c.data, bullets = [
             F.mpRuns(d.mp), F.tlcRuns(d.tlc), F.nmrRuns('h1', d.h1), F.nmrRuns('c13', d.c13), F.nmrRuns('f19', d.f19), F.nmrRuns('p31', d.p31),
@@ -339,6 +387,8 @@
                 if (b.type === 'compound') { const c = M.compoundById(p, b.cid); if (c) items.push(...compoundItems(p, c, refNum)); return; }
                 const k = 'b:' + b.id;
                 if (b.type === 'h2') { sub++; items.push({ k, kind: 'h2', keepNext: true, anchor: 'block:' + b.id, html: `${n}.${sub} ${esc(b.text || '')}` }); return; }
+                if (b.type === 'fig') { items.push(...figItems(k, b, refNum)); return; }
+                if (b.type === 'table') { items.push(...tableItems(k, b, refNum)); return; }
                 if (b.type === 'gp') { items.push({ k, kind: 'p', anchor: 'block:' + b.id, html: `<b>${esc(b.title || 'General Procedure')}:</b> ${F.toHTML(F.richText(b.text, { refNumber: refNum }))}` }); return; }
                 items.push(has(b.text) ? { k, kind: 'p', html: F.toHTML(F.richText(b.text, { refNumber: refNum })) } : { k, kind: 'ph', html: '<span class="swph">Empty paragraph</span>' });
             });
@@ -363,12 +413,17 @@
         items.forEach((it, i) => { if (it.g) groupH[it.g] = (groupH[it.g] || 0) + hs[i]; });
         const pages = [[]]; let used = 0;
         const newPage = () => { if (pages[pages.length - 1].length) { pages.push([]); used = 0; } };
+        const heads = {};   // table id -> its header rows, repeated at the top of a new page
         items.forEach((it, i) => {
             const h = hs[i];
             if (it.breakBefore) newPage();
             if (it.g && (i === 0 || items[i - 1].g !== it.g)) { const gh = groupH[it.g]; if (gh <= BODY_H && used + gh > BODY_H) newPage(); }
             if (it.keepNext && i + 1 < items.length && used + h + Math.min(hs[i + 1], 60) > BODY_H) newPage();
             if (used + h > BODY_H) newPage();
+            if (it.tid) {
+                if (it.thead) (heads[it.tid] = heads[it.tid] || []).push(i);
+                else if (!used && heads[it.tid]) heads[it.tid].forEach(j => { pages[pages.length - 1].push(Object.assign({}, items[j], { anchor: undefined, rep: true, html: items[j].html.replace('class="swt', 'class="swt rep') })); used += hs[j]; });
+            }
             pages[pages.length - 1].push(it); used += h;
         });
         meas.innerHTML = '';
@@ -533,7 +588,7 @@
                     body += grp('Write from the data', 'gm', `<p class="sw-help" style="margin:0 0 6px">Writes the general information, chromatography, NMR (frequencies, solvents with their residual peaks, the multiplicities you used), HRMS (ionization sources used), IR, melting point, optical rotation, HPLC and elemental-analysis paragraphs from what the compounds and reaction tables contain. Instrument names are left as ‹…› to fill in.</p>
                       <button type="button" class="sw-bt sm pri" data-sw="write-gm">${n ? 'Rewrite' : 'Write'} General Methods from my data</button>`);
                 }
-                body += `<div class="sw-row" style="margin:4px 0 10px"><button type="button" class="sw-bt sm" data-sw="add-block" data-t="p">+ Paragraph</button><button type="button" class="sw-bt sm" data-sw="add-block" data-t="h2">+ Sub-heading</button><button type="button" class="sw-bt sm" data-sw="add-block" data-t="gp">+ General procedure</button><button type="button" class="sw-bt sm" data-sw="add-compound">+ Compound</button></div>`;
+                body += `<div class="sw-row" style="margin:4px 0 10px"><button type="button" class="sw-bt sm" data-sw="add-block" data-t="p">+ Paragraph</button><button type="button" class="sw-bt sm" data-sw="add-block" data-t="h2">+ Sub-heading</button><button type="button" class="sw-bt sm" data-sw="add-block" data-t="table">+ Table</button><button type="button" class="sw-bt sm" data-sw="add-block" data-t="fig">+ Figure</button><button type="button" class="sw-bt sm" data-sw="add-block" data-t="gp">+ General procedure</button><button type="button" class="sw-bt sm" data-sw="add-compound">+ Compound</button></div>`;
             }
             body += `<div class="sw-row" style="margin-top:6px"><button type="button" class="sw-bt sm" data-sw="sec-up">Move up</button><button type="button" class="sw-bt sm" data-sw="sec-down">Move down</button><button type="button" class="sw-bt sm" data-sw="sec-add">+ New section after</button>${sec.kind ? '' : '<button type="button" class="sw-bt sm danger" data-sw="sec-del">Delete section</button>'}</div>`;
             return body;
@@ -541,9 +596,11 @@
         if (s.kind === 'block') {
             const f = findBlock(s.bid); if (!f) return '';
             const b = f.b;
-            const kind = b.type === 'h2' ? 'Sub-heading' : b.type === 'gp' ? 'General procedure' : 'Paragraph';
+            const kind = b.type === 'h2' ? 'Sub-heading' : b.type === 'gp' ? 'General procedure' : b.type === 'fig' ? 'Figure' : b.type === 'table' ? 'Table' : 'Paragraph';
             let body = `<div class="sw-ph" style="padding:0;border:0;height:24px">${kind} · section ${M.sectionNumber(p, f.s.id)}</div>`;
-            if (b.type === 'h2') body += `<div class="sw-fl" style="--c:1">${fld('Sub-heading', 'blk|text', b.text)}</div>`;
+            if (b.type === 'fig') body += figEditor(b, 'blk');
+            else if (b.type === 'table') body += tableEditor(b);
+            else if (b.type === 'h2') body += `<div class="sw-fl" style="--c:1">${fld('Sub-heading', 'blk|text', b.text)}</div>`;
             else {
                 if (b.type === 'gp') body += `<div class="sw-fl" style="--c:1">${fld('Name', 'blk|title', b.title, 'placeholder="General Procedure A"')}</div>`;
                 body += `<textarea rows="9" data-b="blk|text" id="swBlkText" aria-label="Text" data-phr="1" spellcheck="true" lang="en">${esc(b.text)}</textarea><div class="sw-phr" data-for="swBlkText"></div>${tokenBar('swBlkText', false)}`;
@@ -553,6 +610,69 @@
             return body;
         }
         return '';
+    }
+
+    // picture list editor, for a figure block ('blk') or the structure / scheme pictures of a compound ('cfig')
+    function figEditor(b, scope) {
+        const imgs = b.imgs || [];
+        let h = `<div class="sw-figs">${imgs.map((im, i) => { const u = SIW.store.url(im.id); return `<div class="sw-figt">${u ? `<img src="${u}" alt="">` : '<span class="sw-noimg">missing</span>'}<span class="sw-mini">${Math.round(im.w)} × ${Math.round(im.h)} pt</span><span class="sw-row" style="gap:3px">${i ? `<button type="button" class="sw-bt sm" data-sw="fig-mv" data-s="${scope}" data-i="${i}" data-d="-1" title="Move left" aria-label="Move left">←</button>` : ''}<button type="button" class="sw-bt sm danger" data-sw="fig-del" data-s="${scope}" data-i="${i}" title="Remove picture" aria-label="Remove picture">✕</button></span></div>`; }).join('')}</div>`;
+        h += `<div class="sw-row" style="margin:6px 0"><button type="button" class="sw-bt sm" data-sw="fig-add" data-s="${scope}">+ Picture…</button><span class="sw-mini">PNG, JPEG, EMF/WMF (ChemDraw), PDF</span></div>`;
+        if (scope === 'blk') {
+            h += `<div class="sw-fl" style="--c:2"><label>Size<select data-b="blk|scale" data-rr="1">${[[1, 'Original (fit to page)'], [0.75, '75 %'], [0.5, '50 %'], [0.35, '35 %']].map(([v, l]) => `<option value="${v}"${Number(b.scale || 1) === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label></div>`;
+            h += `<label class="sw-mini" for="swFigCap">Caption (optional)</label><textarea rows="2" id="swFigCap" data-b="blk|cap" aria-label="Caption" placeholder="Figure S1: …">${esc(b.cap || '')}</textarea>`;
+        }
+        return h;
+    }
+    function tableEditor(b) {
+        const rows = b.rows || [], n = Math.max(1, ...rows.map(r => r.cells.length));
+        let h = `<label class="sw-mini" for="swTabCap">Title above the table (optional)</label><input id="swTabCap" data-b="blk|cap" value="${esc(b.cap || '')}" aria-label="Table title">`;
+        h += `<div class="sw-tedit" style="--n:${n}" role="grid" aria-label="Table cells">${rows.map((r, ri) => `<div class="sw-terow${r.h ? ' h' : ''}" role="row"><button type="button" class="sw-bt sm sw-trh" data-sw="tr-menu" data-r="${ri}" title="Row ${ri + 1}: header / shade / delete" aria-label="Row ${ri + 1} options">${ri + 1}</button>${r.cells.map((c, ci) => `<span class="sw-tecell" role="gridcell" style="${c.span > 1 ? `grid-column:span ${c.span};` : ''}${c.fill ? `background:${esc(c.fill)};` : ''}">${(c.imgs || []).length ? `<span class="sw-mini">▣ ${(c.imgs || []).length}</span>` : ''}<input data-b="tc|${ri}.${ci}" value="${esc(c.t || '')}" aria-label="Row ${ri + 1}, cell ${ci + 1}"${c.vm ? ' placeholder="(merged)"' : ''}></span>`).join('')}</div>`).join('')}</div>`;
+        const tr = S.tabRow;
+        if (tr !== undefined && rows[tr]) h += `<div class="sw-row" style="margin:4px 0"><span class="sw-mini">Row ${tr + 1}:</span><button type="button" class="sw-bt sm" data-sw="tr-op" data-op="head">${rows[tr].h ? 'Not a header' : 'Header row'}</button><button type="button" class="sw-bt sm" data-sw="tr-op" data-op="shade">${rows[tr].cells.some(c => c.fill) ? 'No shading' : 'Shade'}</button><button type="button" class="sw-bt sm" data-sw="tr-op" data-op="up">Move up</button><button type="button" class="sw-bt sm" data-sw="tr-op" data-op="ins">Insert row below</button><button type="button" class="sw-bt sm danger" data-sw="tr-op" data-op="del">Delete row</button></div>`;
+        h += `<div class="sw-row" style="margin:6px 0"><button type="button" class="sw-bt sm" data-sw="tb-op" data-op="row">+ Row</button><button type="button" class="sw-bt sm" data-sw="tb-op" data-op="col">+ Column</button><button type="button" class="sw-bt sm" data-sw="tb-op" data-op="delcol">− Last column</button></div>`;
+        h += '<p class="sw-help">Cells take the same markup as the text: **bold**, *italic*, ^{sup}, _{sub}. Click a row number for header, shading and delete.</p>';
+        return h;
+    }
+    // the place a picture list lives: a figure block or the selected compound
+    function figTarget(scope) {
+        if (scope === 'blk') { const f = findBlock(S.sel.bid); return f ? f.b : null; }
+        const c = selCompound(); if (!c) return null;
+        if (!c.figs || !c.figs.length) c.figs = [{ imgs: [] }];
+        return c.figs[0];
+    }
+    /** Stores picture files (PNG/JPEG/…, EMF/WMF metafiles, PDF pages) and returns [{ id, w, h }] in points. */
+    async function storePictures(files) {
+        const out = [];
+        for (const file of files) {
+            try {
+                if (SIW.metafile.isMetafile(file.name)) {
+                    const r = await SIW.metafile.render(new Uint8Array(await file.arrayBuffer()));
+                    if (!r || !r.drawn) { toast(`${file.name}: nothing could be drawn from this picture.`, 'error'); continue; }
+                    const id = M.uid('fg'); await SIW.store.put(id, r.blob); out.push({ id, w: r.w, h: r.h });
+                } else if (/pdf$/i.test(file.type) || /\.pdf$/i.test(file.name || '')) {
+                    for (const pg of await SIW.store.pdfPages(file)) { const id = M.uid('fg'); await SIW.store.put(id, pg.blob); out.push({ id, w: pg.w * 0.36, h: pg.h * 0.36 }); }
+                } else if (/^image\//.test(file.type)) {
+                    const r = await SIW.store.imageSize(file); URL.revokeObjectURL(r.url);
+                    const id = M.uid('fg'); await SIW.store.put(id, file); out.push({ id, w: r.w * 0.75, h: r.h * 0.75 });
+                } else toast(`${file.name}: not a picture.`, 'error');
+            } catch (e) { toast(`${file.name}: ${e.message || e}`, 'error'); }
+        }
+        return out;
+    }
+    function pickPictures(scope) {
+        const inp = doc.createElement('input'); inp.type = 'file'; inp.multiple = true; inp.accept = 'image/*,.emf,.wmf,.emz,.wmz,.pdf';
+        inp.onchange = async () => { const t = figTarget(scope); if (!t) return; const got = await storePictures([...inp.files]); if (got.length) { t.imgs = (t.imgs || []).concat(got); S.keepScroll = true; changed(true); } };
+        inp.click();
+    }
+    /** Every stored picture id the project uses: spectra, figures, table pictures and compound schemes. */
+    function allImageIds() {
+        const p = P(), ids = [];
+        p.compounds.forEach(c => { (c.spectra || []).forEach(s => ids.push(s.id)); (c.figs || []).forEach(f => (f.imgs || []).forEach(im => ids.push(im.id))); });
+        p.sections.forEach(s => s.blocks.forEach(b => {
+            (b.imgs || []).forEach(im => ids.push(im.id));
+            (b.rows || []).forEach(r => r.cells.forEach(c => (c.imgs || []).forEach(im => ids.push(im.id))));
+        }));
+        return ids;
     }
 
     function refsHTML() {
@@ -670,6 +790,9 @@
           </div>
           <div class="sw-chk">${chk('Known compound', 'c|known', c.known, 'data-rr="1"')}${chk('Solid', 'c|solid', c.solid)}${chk('Enantioenriched', 'c|chiral', c.chiral, 'data-rr="1"')}${mw ? `<span class="sw-mini" style="margin-left:auto">MW ${mw.toFixed(2)}</span>` : ''}</div>
           <div class="sw-gi" data-f="id,name,formula,section" style="margin:-4px 0 8px"></div>`;
+        // structure / scheme pictures printed under the name (ChemDraw from a Word file, or added here)
+        const nf = (c.figs || []).reduce((a, f) => a + (f.imgs || []).length, 0);
+        h += `<details class="sw-grp sw-det"${nf ? ' open' : ''}><summary class="gh">Structure / scheme<span class="r">${nf ? nf + ' picture' + (nf === 1 ? '' : 's') : 'none'}</span></summary><div class="gb">${figEditor((c.figs && c.figs[0]) || { imgs: [] }, 'cfig')}<p class="sw-help">Printed between the compound name and the procedure, at its own size (scaled down to the text width).</p></div></details>`;
         // reaction table: writes the procedure and the yield
         h += reactionHTML(c);
         // procedure and yield
@@ -930,7 +1053,8 @@
             return path === 'type' ? 'structural' : true;
         }
         else if (scope === 'sec') { const s = p.sections.find(x => x.id === S.sel.sid); if (s) s[path] = val; }
-        else if (scope === 'blk') { const f = findBlock(S.sel.bid); if (f) f.b[path] = val; }
+        else if (scope === 'blk') { const f = findBlock(S.sel.bid); if (f) f.b[path] = path === 'scale' ? Number(val) || 1 : val; }
+        else if (scope === 'tc') { const f = findBlock(S.sel.bid), [ri, ci] = path.split('.').map(Number); const c = f && f.b.rows && f.b.rows[ri] && f.b.rows[ri].cells[ci]; if (c) c.t = val; }
         else if (scope.startsWith('ref:')) { const r = p.references.find(x => x.id === scope.slice(4)); if (r) r[path] = val; }
         else {
             const c = selCompound(); if (!c) return false;
@@ -1008,11 +1132,38 @@
         'add-block': t => {
             const s = P().sections.find(x => x.id === S.sel.sid); if (!s) return;
             const type = t.dataset.t, b = { id: M.uid('b'), type, text: '' };
+            if (type === 'table') { delete b.text; b.cap = ''; b.rows = [0, 1, 2].map(r => ({ h: r === 0, cells: [0, 1, 2].map(() => ({ t: r === 0 ? '**Header**' : '' })) })); }
+            if (type === 'fig') { delete b.text; b.cap = ''; b.imgs = []; b.scale = 1; }
             if (type === 'gp') b.title = 'General Procedure ' + String.fromCharCode(65 + s.blocks.filter(x => x.type === 'gp').length);
             s.blocks.push(b);
             S.sel = { kind: 'block', bid: b.id, sid: s.id };
             changed(true);
             const ta = $('#swIns textarea, #swIns [data-b="blk|text"]'); if (ta) ta.focus();
+        },
+        // pictures of a figure block / compound
+        'fig-add': t => pickPictures(t.dataset.s),
+        'fig-del': t => { const g = figTarget(t.dataset.s); if (!g) return; const [im] = g.imgs.splice(Number(t.dataset.i), 1); if (im) SIW.store.del(im.id).catch(() => {}); S.keepScroll = true; changed(true); },
+        'fig-mv': t => { const g = figTarget(t.dataset.s); if (!g) return; const i = Number(t.dataset.i); const [im] = g.imgs.splice(i, 1); g.imgs.splice(i - 1, 0, im); S.keepScroll = true; changed(true); },
+        // tables
+        'tr-menu': t => { const r = Number(t.dataset.r); S.tabRow = S.tabRow === r ? undefined : r; S.keepScroll = true; renderInspector(); },
+        'tr-op': t => {
+            const f = findBlock(S.sel.bid); if (!f || S.tabRow === undefined) return;
+            const rows = f.b.rows, i = S.tabRow, r = rows[i]; if (!r) return;
+            const op = t.dataset.op;
+            if (op === 'head') r.h = !r.h;
+            else if (op === 'shade') { const on = !r.cells.some(c => c.fill); r.cells.forEach(c => { c.fill = on ? '#f2f2f2' : ''; }); }
+            else if (op === 'up' && i > 0) { rows.splice(i, 1); rows.splice(i - 1, 0, r); S.tabRow = i - 1; }
+            else if (op === 'ins') { rows.splice(i + 1, 0, { h: false, cells: r.cells.map(c => ({ t: '', span: c.span || 1 })) }); S.tabRow = i + 1; }
+            else if (op === 'del') { if (rows.length > 1) { rows.splice(i, 1); S.tabRow = undefined; } }
+            S.keepScroll = true; changed(true);
+        },
+        'tb-op': t => {
+            const f = findBlock(S.sel.bid); if (!f) return;
+            const b = f.b, n = Math.max(1, ...b.rows.map(r => r.cells.reduce((a, c) => a + (c.span || 1), 0)));
+            if (t.dataset.op === 'row') b.rows.push({ h: false, cells: Array.from({ length: n }, () => ({ t: '' })) });
+            if (t.dataset.op === 'col') { b.rows.forEach(r => r.cells.push({ t: r.h ? '**Header**' : '' })); b.cols = null; }
+            if (t.dataset.op === 'delcol' && n > 1) { b.rows.forEach(r => { const c = r.cells[r.cells.length - 1]; if ((c.span || 1) > 1) c.span--; else if (r.cells.length > 1) r.cells.pop(); }); b.cols = null; }
+            S.keepScroll = true; changed(true);
         },
         'sec-up': () => moveSection(-1), 'sec-down': () => moveSection(1),
         'sec-add': () => { const p = P(), i = p.sections.findIndex(x => x.id === S.sel.sid); const s = { id: M.uid('s'), title: 'New section', kind: '', blocks: [] }; p.sections.splice(i + 1, 0, s); S.sel = { kind: 'section', sid: s.id }; changed(true); const t = $('#swIns [data-b="sec|title"]'); if (t) { t.focus(); t.select(); } },
@@ -1024,7 +1175,12 @@
             p.sections = p.sections.filter(x => x !== s); S.sel = { kind: 'meta' }; changed(true);
         },
         'blk-up': () => moveSel(-1), 'blk-down': () => moveSel(1),
-        'blk-del': () => { const f = findBlock(S.sel.bid); if (!f) return; if (has(f.b.text) && !root.confirm('Delete this block?')) return; f.s.blocks.splice(f.s.blocks.indexOf(f.b), 1); S.sel = { kind: 'section', sid: f.s.id }; changed(true); },
+        'blk-del': () => {
+            const f = findBlock(S.sel.bid); if (!f) return;
+            const b = f.b, pics = (b.imgs || []).concat(...(b.rows || []).map(r => [].concat(...r.cells.map(c => c.imgs || []))));
+            if ((has(b.text) || pics.length || (b.rows || []).some(r => r.cells.some(c => has(c.t)))) && !root.confirm('Delete this block?')) return;
+            pics.forEach(im => SIW.store.del(im.id).catch(() => {}));
+            f.s.blocks.splice(f.s.blocks.indexOf(f.b), 1); S.sel = { kind: 'section', sid: f.s.id }; changed(true); },
         'cmp-del': () => { const c = selCompound(); if (!c || !root.confirm(`Delete compound ${c.id}?`)) return; const s = M.sectionOf(P(), c.id); M.removeCompound(P(), c.id); S.sel = s ? { kind: 'section', sid: s.id } : { kind: 'meta' }; changed(true); },
         'cmp-dup': () => {
             const c = selCompound(); if (!c) return;
@@ -1077,7 +1233,7 @@
         'open': () => $('#swOpen').click(),
         'new': () => {
             if ((P().compounds.length || P().meta.title) && !root.confirm('Start a new, empty SI? The current project will be replaced.')) return;
-            allSpectra().forEach(sp => SIW.store.del(sp.id).catch(() => {}));
+            allImageIds().forEach(id => SIW.store.del(id).catch(() => {}));
             S.P = M.newProject(); S.sel = { kind: 'meta' }; S.tab = 'edit'; S.unmatched = []; changed(true);
         },
         // spectra
@@ -1184,9 +1340,9 @@
     // ------------------------------------------------------------------ project files
     async function saveProject() {
         const p = P(), images = {};
-        for (const sp of allSpectra()) { try { const b = await SIW.store.get(sp.id); if (b) images[sp.id] = await SIW.store.blobToDataURL(b); } catch (e) { /* missing picture: saved without it */ } }
+        for (const id of allImageIds()) { try { const b = await SIW.store.get(id); if (b) images[id] = await SIW.store.blobToDataURL(b); } catch (e) { /* missing picture: saved without it */ } }
         download(JSON.stringify(Object.assign({}, p, { images }), null, 1), (p.meta.title ? p.meta.title.replace(/[^\w-]+/g, '_').slice(0, 40) : 'SI') + '_SIWriter.json');
-        toast('Project saved as a .json file' + (Object.keys(images).length ? ` with ${Object.keys(images).length} spectra.` : '.'), 'ok');
+        toast('Project saved as a .json file' + (Object.keys(images).length ? ` with ${Object.keys(images).length} picture${Object.keys(images).length === 1 ? '' : 's'}.` : '.'), 'ok');
     }
     async function openProject(text, name) {
         const raw = JSON.parse(text);
@@ -1195,7 +1351,7 @@
         delete np.images;
         for (const [id, url] of Object.entries(images)) { try { await SIW.store.put(id, await SIW.store.dataURLToBlob(url)); } catch (e) { /* skip */ } }
         S.P = np; S.sel = { kind: 'meta' }; S.tab = 'edit'; S.unmatched = [];
-        await SIW.store.warm(allSpectra().map(s => s.id));
+        await SIW.store.warm(allImageIds());
         changed(true); toast(`Opened ${name}.`, 'ok');
     }
 
@@ -1209,11 +1365,25 @@
             S.P = M.upgrade(res.project); S.sel = { kind: 'meta' }; S.unmatched = []; S.search = ''; const sb = $('#swSearch'); if (sb) sb.value = '';
             S.importReport = { name: file.name, lines: res.report };
             changed(true);
-            // spectra: matched ones go straight to their compound, the rest wait in the Spectra tab
+            // figures, ChemDraw drawings and pictures in tables, under the ids the project uses
+            let lost = 0;
+            for (const f of res.figures || []) { try { await SIW.store.put(f.id, f.blob); } catch (e) { lost++; } }
+            // spectra: matched ones go straight to their compound with their caption as written, the rest wait in the Spectra tab
+            const rest = [];
             for (const im of res.images) {
+                const c = im.cid && im.type && M.compoundById(P(), im.cid);
+                if (c && im.w) {
+                    const sp = { id: M.uid('sp'), type: im.type, file: im.name, w: im.w, h: im.h, caption: im.capRich || '' };
+                    try { await SIW.store.put(sp.id, im.blob); insertSpectrum(c, sp); } catch (e) { lost++; }
+                } else rest.push(im);
+            }
+            for (const im of rest) {
                 const f = new File([im.blob], im.name, { type: im.blob.type });
                 await addFiles([f], im.cid || null, im.cid ? im.type || null : null);
             }
+            if (lost) S.importReport.lines.push(`${lost} picture${lost === 1 ? '' : 's'} could not be stored in this browser (storage full?).`);
+            await SIW.store.warm(allImageIds());
+            changed(true);
             S.tab = 'checks'; S.keepScroll = false; renderAll();
             if (P().settings.spell !== false) loadSpell();
             const n = res.project.compounds.length;
@@ -1469,7 +1639,7 @@
         if (!S.P) {
             S.P = M.load() || M.newProject();
             // pictures live in IndexedDB: make them displayable, then redraw the pages
-            SIW.store.warm(allSpectra().map(x => x.id)).then(missing => { renderPreview(); if (missing.length) toast(`${missing.length} spectrum picture${missing.length === 1 ? ' is' : 's are'} missing from this browser: add ${missing.length === 1 ? 'it' : 'them'} again or open the saved project.`, 'error'); }).catch(() => {});
+            SIW.store.warm(allImageIds()).then(missing => { renderPreview(); if (missing.length) toast(`${missing.length} picture${missing.length === 1 ? ' is' : 's are'} missing from this browser: add ${missing.length === 1 ? 'it' : 'them'} again or open the saved project.`, 'error'); }).catch(() => {});
         }
         renderAll();
         if (P().settings.spell !== false) loadSpell();

@@ -67,8 +67,56 @@
         }
 
         const kids = [];
-        for (const it of items) {
-            if (it.kind === 'ph') continue;
+        const pics = async (L, maxW) => {   // pictures at their preview size (points)
+            const out = [];
+            for (const im of L || []) {
+                const data = await images(im.id); if (!data) continue;
+                if (out.length) out.push(new D.TextRun({ text: '  ' }));
+                out.push(new D.ImageRun({ data, transformation: { width: Math.round(im.w * PX_PER_PT), height: Math.round(im.h * PX_PER_PT) } }));
+            }
+            void maxW; return out;
+        };
+        const cssHex = c => { const m = /#([0-9a-f]{6})/i.exec(c || '') || /#([0-9a-f])([0-9a-f])([0-9a-f])\b/i.exec(c || ''); return !m ? undefined : m.length === 2 ? m[1].toUpperCase() : (m[1] + m[1] + m[2] + m[2] + m[3] + m[3]).toUpperCase(); };
+        async function tableOf(rows) {
+            const total = Math.round(G.bodyW * TWIP_PER_PT), cols = rows[0].cols, cw = cols.map(x => Math.round(x * total));
+            const line = { style: D.BorderStyle.SINGLE, size: 4, color: 'C8C8C8' }, none = { style: D.BorderStyle.NONE, size: 0, color: 'FFFFFF' };
+            const trs = [];
+            for (const r of rows) {
+                const tcs = []; let ci = 0;
+                for (const c of r.cells) {
+                    const span = c.span || 1, w = cw.slice(ci, ci + span).reduce((a, x) => a + x, 0); ci += span;
+                    const base = { font: E.body.font, size: E.body.size, b: !!r.thead, i: false, color: cssHex(c.color) || hex(E.body.color) };
+                    const ps = [];
+                    const im = await pics(c.imgs);
+                    if (im.length) ps.push(new D.Paragraph({ alignment: D.AlignmentType.CENTER, children: im }));
+                    const txt = c.vm ? '' : c.html.replace(/<div class="tpic">[\s\S]*?<\/div>/, '');
+                    if (txt.trim() || !ps.length) ps.push(new D.Paragraph({ alignment: c.align === 'left' ? D.AlignmentType.LEFT : c.align === 'right' ? D.AlignmentType.RIGHT : D.AlignmentType.CENTER, spacing: { after: 0, line: 252 }, children: txt.trim() ? inline(txt, base) : [] }));
+                    tcs.push(new D.TableCell({
+                        columnSpan: span > 1 ? span : undefined, width: { size: w, type: D.WidthType.DXA }, margins: { top: 40, bottom: 40, left: 90, right: 90 },
+                        verticalAlign: D.VerticalAlign.CENTER,
+                        borders: { top: c.vm ? none : line, bottom: line, left: line, right: line },
+                        shading: cssHex(c.fill) ? { type: D.ShadingType.CLEAR, fill: cssHex(c.fill), color: 'auto' } : undefined,
+                        children: ps
+                    }));
+                }
+                trs.push(new D.TableRow({ tableHeader: !!r.thead && rows.indexOf(r) === rows.filter(x => x.thead).indexOf(r), cantSplit: true, children: tcs }));
+            }
+            return new D.Table({ width: { size: total, type: D.WidthType.DXA }, columnWidths: cw, rows: trs });
+        }
+        for (let ii = 0; ii < items.length; ii++) {
+            const it = items[ii];
+            if (it.kind === 'ph' || it.rep) continue;
+            if (it.kind === 'trow') {
+                const rows = [it]; while (ii + 1 < items.length && items[ii + 1].kind === 'trow' && items[ii + 1].tid === it.tid) rows.push(items[++ii]);
+                kids.push(await tableOf(rows));
+                kids.push(new D.Paragraph({ children: [], spacing: { after } }));
+                continue;
+            }
+            if (it.kind === 'fig') {
+                const runs0 = await pics(it.imgs);
+                if (runs0.length) kids.push(new D.Paragraph({ children: runs0, alignment: D.AlignmentType.CENTER, keepNext: !!it.keepNext, spacing: { after: it.keepNext ? 60 : after * 2 } }));
+                continue;
+            }
             const e = elOf(it.kind);
             const base = { font: e.font, size: it.size || e.size, b: it.bold !== undefined ? it.bold : e.b, i: e.i, color: hex(e.color) };
             const pOpts = {

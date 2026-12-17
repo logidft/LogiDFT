@@ -73,18 +73,42 @@
 
         const doc = parse(xml), body = doc.getElementsByTagNameNS('*', 'body')[0];
         const paras = [];
+        const EMU_PT = 12700;
+        const rid = x => x.getAttribute('r:embed') || x.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'embed')
+            || x.getAttribute('r:id') || x.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id') || '';
+        /** Pictures of a drawing / VML shape / OLE object (ChemDraw) with their size on the page in points. */
+        function picsOf(el, imgs) {
+            if (el.localName === 'AlternateContent') { const ch = kid(el, 'Choice') || kid(el, 'Fallback'); if (ch) kids(ch).forEach(x => picsOf(x, imgs)); return; }
+            let w = 0, h = 0;
+            const ext = el.getElementsByTagNameNS('*', 'extent')[0];
+            if (ext) { w = Number(ext.getAttribute('cx')) / EMU_PT; h = Number(ext.getAttribute('cy')) / EMU_PT; }
+            const shape = el.getElementsByTagNameNS('*', 'shape')[0];
+            if (!w && shape) {
+                const st = shape.getAttribute('style') || '';
+                const num = k => { const m = new RegExp(k + '\\s*:\\s*([\\d.]+)\\s*(pt|in|cm|mm|px)?').exec(st); if (!m) return 0; const v = Number(m[1]); return v * ({ pt: 1, in: 72, cm: 28.3465, mm: 2.83465, px: 0.75 }[m[2] || 'pt']); };
+                w = num('width'); h = num('height');
+            }
+            const found = [];
+            el.querySelectorAll('*').forEach(x => {
+                if ((x.localName === 'blip' || x.localName === 'imagedata') && !found.length) { const id = rid(x); if (id && rels[id]) found.push(id); }
+            });
+            found.forEach(id => { if (!imgs.some(y => y.rid === id && y.el === el)) imgs.push({ rid: id, target: rels[id].target, ole: el.localName === 'object', w, h, el }); });
+        }
         function runsOf(p, pStyle) {
-            const runs = [], imgs = [];
+            const runs = [], imgs = [], marks = [];
             const pb = sty(pStyle, 'b'), pi = sty(pStyle, 'i');
-            (function walk(el) {
+            (function walk(el, link) {
                 for (const n of kids(el)) {
                     const ln = n.localName;
                     if (ln === 'del' || ln === 'pPr' || ln === 'instrText' || ln === 'commentReference' || ln === 'footnoteReference') continue;
+                    if (ln === 'bookmarkStart') { const nm = attr(n, 'name'); if (nm && !/^_GoBack$/.test(nm)) marks.push(nm); continue; }
                     if (ln === 'r') {
                         const rpr = kid(n, 'rPr'), rs = rpr && kid(rpr, 'rStyle') ? attr(kid(rpr, 'rStyle'), 'val') : '';
                         const b = rpr && kid(rpr, 'b') ? on(kid(rpr, 'b')) : (rs && sty(rs, 'b') !== null ? sty(rs, 'b') : !!pb);
                         const it = rpr && kid(rpr, 'i') ? on(kid(rpr, 'i')) : (rs && sty(rs, 'i') !== null ? sty(rs, 'i') : !!pi);
                         const va = rpr && kid(rpr, 'vertAlign') ? attr(kid(rpr, 'vertAlign'), 'val') : '';
+                        const col = rpr && kid(rpr, 'color') ? attr(kid(rpr, 'color'), 'val') : '';
+                        const shd = rpr && kid(rpr, 'shd') ? attr(kid(rpr, 'shd'), 'fill') : (rpr && kid(rpr, 'highlight') ? attr(kid(rpr, 'highlight'), 'val') : '');
                         let t = '';
                         for (const c of kids(n)) {
                             const cl = c.localName;
@@ -93,47 +117,59 @@
                             else if (cl === 'br' || cl === 'cr') t += '\n';
                             else if (cl === 'noBreakHyphen') t += '-';
                             else if (cl === 'sym') { const code = parseInt(attr(c, 'char'), 16); if (code) { const ch = String.fromCharCode(code >= 0xF000 ? code - 0xF000 : code); t += SYMBOL[ch] || ch; } }
-                            else if (cl === 'drawing' || cl === 'pict' || cl === 'object') {
-                                c.querySelectorAll('*').forEach(x => {
-                                    const id = x.localName === 'blip' ? (x.getAttribute('r:embed') || x.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'embed'))
-                                        : x.localName === 'imagedata' ? (x.getAttribute('r:id') || x.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id')) : '';
-                                    if (id && rels[id] && !imgs.some(y => y.rid === id)) imgs.push({ rid: id, target: rels[id].target, ole: cl === 'object' });
-                                });
-                            }
+                            else if (cl === 'drawing' || cl === 'pict' || cl === 'object' || cl === 'AlternateContent') picsOf(c, imgs);
                         }
-                        if (t) runs.push({ t, b: !!b, i: !!it, sup: va === 'superscript', sub: va === 'subscript' });
-                    } else if (ln === 'hyperlink' && attr(n, 'anchor') && /^\s*View\b/.test(n.textContent)) {
-                        // "View ¹H", "View Procedure": navigation links of an exported SI, not content
-                    } else walk(n);   // hyperlink, ins, smartTag, fldSimple, sdt …
+                        if (t) runs.push({ t, b: !!b, i: !!it, sup: va === 'superscript', sub: va === 'subscript', color: /^[0-9a-f]{6}$/i.test(col) && !/^(000000|auto)$/i.test(col) ? col : '', shd: /^[0-9a-f]{6}$/i.test(shd) && !/^(auto|ffffff)$/i.test(shd) ? shd : '', link: link || '' });
+                    } else if (ln === 'hyperlink') walk(n, attr(n, 'anchor') ? '#' + attr(n, 'anchor') : (n.getAttribute('r:id') ? 'url' : ''));
+                    else if (ln === 'AlternateContent') picsOf(n, imgs);
+                    else walk(n, link);   // ins, smartTag, fldSimple, sdt …
                 }
-            })(p);
-            return { runs, imgs };
+            })(p, '');
+            // REF / HYPERLINK \l fields ("View Spectra" made with a field instead of a hyperlink)
+            p.querySelectorAll('*').forEach(x => { if (x.localName === 'instrText' || x.localName === 'fldSimple') { const code = x.localName === 'fldSimple' ? attr(x, 'instr') : x.textContent; const m = /HYPERLINK\s+\\l\s+"([^"]+)"/.exec(code || ''); if (m) runs.forEach(r => { if (!r.link && /^\s*View\b/.test(r.t)) r.link = '#' + m[1]; }); } });
+            return { runs, imgs, marks };
         }
         function para(p, table) {
             const ppr = kid(p, 'pPr'), sid = ppr && kid(ppr, 'pStyle') ? attr(kid(ppr, 'pStyle'), 'val') : '';
             const sname = styleName(sid), ol = ppr && kid(ppr, 'outlineLvl') ? Number(attr(kid(ppr, 'outlineLvl'), 'val')) : sty(sid, 'outline');
             const m = /^heading\s*(\d)/i.exec(sname);
             const head = m ? Number(m[1]) : /^title$/i.test(sname) ? 0 : (ol !== null && ol !== undefined && ol < 9 ? ol + 1 : null);
-            const { runs, imgs } = runsOf(p, sid);
+            const { runs, imgs, marks } = runsOf(p, sid);
+            // "View Spectra" / "View Procedure" navigation links of an exported SI: kept aside (they are rebuilt from the data)
+            const nav = [];
+            for (let k = runs.length - 1; k >= 0; k--) if (runs[k].link && runs[k].link[0] === '#' && /^\s*View\b/.test(runs.filter(r => r.link === runs[k].link).map(r => r.t).join(''))) { nav.unshift(runs[k]); runs.splice(k, 1); }
+            const navLinks = [];
+            nav.forEach(r => { const last = navLinks[navLinks.length - 1]; if (last && last.to === r.link.slice(1)) last.text += r.t; else navLinks.push({ to: r.link.slice(1), text: r.t, shd: r.shd, color: r.color }); });
             // a typed bullet ("•<tab>TLC …") is layout, not text
             while (runs.length && /^\s*$/.test(runs[0].t)) runs.shift();
             if (runs.length && /^\s*[•▪◦·‣∙]\s*/.test(runs[0].t)) { runs[0] = Object.assign({}, runs[0], { t: runs[0].t.replace(/^\s*[•▪◦·‣∙]\s*/, '') }); if (!runs[0].t) runs.shift(); }
             if (runs.length) runs[runs.length - 1] = Object.assign({}, runs[runs.length - 1], { t: runs[runs.length - 1].t.replace(/\s+$/, '') || runs[runs.length - 1].t });
-            return { style: sname, head, runs, imgs, table: !!table, toc: /^toc/i.test(sname) };
+            const jc = ppr && kid(ppr, 'jc') ? attr(kid(ppr, 'jc'), 'val') : '';
+            return { style: sname, head, runs, imgs, marks, nav: navLinks, table: !!table, toc: /^toc/i.test(sname), jc };
+        }
+        /** A Word table as rows of cells: { cells: [{ paras, span, vm, fill }], h (header row) }. */
+        function tableOf(tbl) {
+            const grid = kid(tbl, 'tblGrid'), cols = grid ? kids(grid, 'gridCol').map(g => Number(attr(g, 'w')) || 0) : [];
+            const rows = kids(tbl, 'tr').map(tr => {
+                const trPr = kid(tr, 'trPr'), h = !!(trPr && kid(trPr, 'tblHeader') && on(kid(trPr, 'tblHeader')));
+                const cells = kids(tr, 'tc').map(tc => {
+                    const pr = kid(tc, 'tcPr'), span = pr && kid(pr, 'gridSpan') ? Number(attr(kid(pr, 'gridSpan'), 'val')) || 1 : 1;
+                    const vmEl = pr && kid(pr, 'vMerge'), vm = !!vmEl && attr(vmEl, 'val') !== 'restart';
+                    const shd = pr && kid(pr, 'shd') ? attr(kid(pr, 'shd'), 'fill') : '';
+                    const ps = []; kids(tc).forEach(x => { if (x.localName === 'p') ps.push(para(x, true)); else if (x.localName === 'tbl') tableOf(x).rows.forEach(r => r.cells.forEach(c => ps.push(...c.paras))); else if (x.localName === 'sdt') { const c = kid(x, 'sdtContent'); if (c) kids(c, 'p').forEach(y => ps.push(para(y, true))); } });
+                    return { paras: ps, span, vm, fill: /^[0-9a-f]{6}$/i.test(shd) && !/^ffffff$/i.test(shd) ? '#' + shd.toLowerCase() : '' };
+                });
+                return { h, cells };
+            });
+            return { rows, cols };
         }
         (function walkBody(el) {
             for (const n of kids(el)) {
                 if (n.localName === 'p') paras.push(para(n));
                 else if (n.localName === 'tbl') {
-                    kids(n, 'tr').forEach(tr => {
-                        const cells = kids(tr, 'tc').map(tc => kids(tc, 'p').map(p => para(p, true)));
-                        // one paragraph per row: cells joined by tabs (keeps pictures)
-                        const runs = [], imgs = [];
-                        cells.forEach((ps, ci) => { if (ci) runs.push({ t: '\t', b: false, i: false, sup: false, sub: false }); ps.forEach((x, pi) => { if (pi) runs.push({ t: ' ', b: false, i: false, sup: false, sub: false }); runs.push(...x.runs); imgs.push(...x.imgs); }); });
-                        // a cell with a picture and a cell with its caption are kept apart as two paragraphs
-                        if (imgs.length && cells.length > 1) cells.forEach(ps => ps.forEach(x => paras.push(x)));
-                        else paras.push({ style: '', head: null, runs, imgs, table: true });
-                    });
+                    const t = tableOf(n);
+                    const all = [].concat(...t.rows.map(r => [].concat(...r.cells.map(c => c.paras))));
+                    paras.push({ style: '', head: null, runs: [], imgs: [].concat(...all.map(x => x.imgs)), marks: [].concat(...all.map(x => x.marks)), nav: [].concat(...all.map(x => x.nav)), table: true, tbl: t });
                 } else if (n.localName === 'sdt') { const c = kid(n, 'sdtContent'); if (c) walkBody(c); }
                 else if (n.localName === 'customXml' || n.localName === 'ins') walkBody(n);
             }
@@ -145,7 +181,22 @@
             if (!media[path]) { const b = await z.read(path); if (b) media[path] = b; }
             im.path = path;
         }
-        return { paras, media };
+        const pics = {};
+        for (const [path, bytes] of Object.entries(media)) {
+            const ext = ((/\.(\w+)$/.exec(path) || ['', ''])[1]).toLowerCase();
+            try {
+                if (/^(emf|wmf|emz|wmz)$/.test(ext)) {
+                    const r = SIW.metafile ? await SIW.metafile.render(bytes) : null;
+                    pics[path] = r && r.drawn ? { blob: r.blob, px: r.px, pt: [r.w, r.h] } : { bad: 'metafile' };
+                } else if (/^(png|jpe?g|gif|bmp|webp)$/.test(ext)) {
+                    const blob = new Blob([bytes], { type: 'image/' + ext.replace('jpg', 'jpeg') });
+                    let px = [0, 0];
+                    try { const bm = await root.createImageBitmap(blob); px = [bm.width, bm.height]; if (bm.close) bm.close(); } catch (e) { /* size unknown */ }
+                    pics[path] = { blob, px };
+                } else pics[path] = { bad: ext };
+            } catch (e) { pics[path] = { bad: String(e.message || e) }; }
+        }
+        return { paras, media, pics };
     }
 
     // ------------------------------------------------------------------ text of a paragraph
@@ -362,7 +413,7 @@
     const REF_HEAD = /^(references|references and notes|notes and references|bibliography|literature)\b/i;
     // an unnumbered bold heading that starts the body rather than the title page
     const FRONT_END = /^(experimental(\s+(section|part|details|procedures?))?|general(\s+(information|methods?|remarks|considerations|experimental|procedures?))?|materials(\s+and\s+methods)?|methods|instrumentation|synthesis\b|preparation\b|characteri[sz]ation|(table\s+of\s+)?contents|references|copies\s+of|nmr\s+spectra|computational|x-ray|crystallograph)/i;
-    const isEmptyP = p => !plainOf(p.runs).trim() && !p.imgs.length;
+    const isEmptyP = p => !p.tbl && !plainOf(p.runs).trim() && !p.imgs.length;
 
     function interpret(docx) {
         const M = SIW.model, P = M.newProject(), report = [], images = [];
@@ -373,7 +424,7 @@
         const front = [];
         while (i < paras.length) {
             const p = paras[i], t = plainOf(p.runs).replace(/\s+/g, ' ').trim();
-            if (p.head !== null && p.head !== undefined && p.head > 0) break;
+            if (p.tbl || (p.head !== null && p.head !== undefined && p.head > 0)) break;
             if (labelHeader(p) || gpHeader(p) || isDataStart(t)) break;
             const h = headingOf(p, t); if (h && (h.num || (h.level === 0 && FRONT_END.test(h.text)))) break;
             if (/^(table of )?contents$/i.test(t)) { i++; continue; }
@@ -394,18 +445,103 @@
         if (P.meta.title) report.push(`Title page: "${P.meta.title.slice(0, 70)}${P.meta.title.length > 70 ? '…' : ''}"`);
 
         // ---- body
-        let sec = null, cur = null, inRefs = false, inSpectra = false, lastCaptionFor = null;
+        let sec = null, cur = null, inRefs = false, inSpectra = false, lastCaptionFor = null, lastCaptionRich = '', lastHint = null, capAt = -9, capUsed = true;
+        /** The compound a spectrum caption belongs to, from the document's own links: its "View Procedure" link, or the bookmark a compound's "View Spectra" link points at. */
+        const spectrumHint = ps => {
+            for (const x of ps) {
+                if (!navLook.back && (x.nav || []).length) navLook.back = x.nav[0];
+                for (const n of x.nav || []) if (markCid[n.to]) return markCid[n.to];
+                for (const m of x.marks || []) if (navTo[m]) return navTo[m];
+            }
+            return null;
+        };
         const secOf = (title, kind) => { const s = { id: M.uid('s'), title, kind: kind || '', blocks: [] }; P.sections.push(s); return s; };
         const ensureSec = () => sec || (sec = secOf('Characterization Data', ''));
         const pendingImgs = [];
         const refNums = {};
-        let nParas = 0, nGp = 0;
+        let nParas = 0, nGp = 0, nFig = 0, nTab = 0, nBadPic = 0;
+        const figFiles = [], figOf = {};
+        const pics = docx.pics || {};
+        /** { id, w, h } (points, the size it had in Word) of a picture in the document; null if it cannot be shown. */
+        const figRef = im => {
+            const pc = pics[im.path];
+            if (!pc || !pc.blob) { nBadPic++; return null; }
+            if (!figOf[im.path]) { figOf[im.path] = M.uid('fg'); figFiles.push({ id: figOf[im.path], blob: pc.blob }); }
+            let w = im.w, h = im.h;
+            if (!(w > 0 && h > 0)) { if (pc.pt) [w, h] = pc.pt; else if (pc.px && pc.px[0]) [w, h] = [pc.px[0] * 0.75, pc.px[1] * 0.75]; else [w, h] = [200, 150]; }
+            return { id: figOf[im.path], w: Math.round(w * 100) / 100, h: Math.round(h * 100) / 100 };
+        };
+        const CAPTION = /^(?:Figure|Fig\.|Scheme|Chart|Table)\s*S?\d+[a-z]?\s*[:.]/i;
+        // navigation links of the document ("View Spectra" -> spectrum caption, "View Procedure" -> compound entry)
+        const markCid = {}, navTo = {}, navLook = { spectra: null, back: null };
+        const noteMarks = (p, cid) => { (p.marks || []).forEach(m => { if (cid) markCid[m] = cid; }); };
+        const noteNav = (p, cid) => (p.nav || []).forEach(n => { if (cid) navTo[n.to] = cid; if (!navLook.spectra) navLook.spectra = n; });
+        /** A table from Word: a table block, or figure rows when it only lays out pictures. */
+        function tableBlock(p) {
+            const T = p.tbl, rows = T.rows;
+            const textOf = c => c.paras.map(x => plainOf(x.runs).trim()).filter(Boolean).join(' ');
+            const anyText = rows.some(r => r.cells.some(c => textOf(c)));
+            if (!anyText) {   // a grid of pictures (photos of the set-up, schemes side by side)
+                rows.forEach(r => { const L = [].concat(...r.cells.map(c => [].concat(...c.paras.map(x => x.imgs)))).map(figRef).filter(Boolean); if (L.length) { ensureSec().blocks.push({ id: M.uid('b'), type: 'fig', imgs: L, cap: '', scale: 1 }); nFig++; } });
+                return;
+            }
+            const tot = (T.cols || []).reduce((a, x) => a + x, 0);
+            const b = { id: M.uid('b'), type: 'table', cap: '', cols: tot ? T.cols.map(x => x / tot) : null, rows: [] };
+            rows.forEach((r, ri) => {
+                const cells = r.cells.map(c => {
+                    const rich = c.paras.map(x => richOf(x.runs)).filter(x => x.trim()).join(' ');
+                    const col = (c.paras.map(x => x.runs.find(rr => rr.t.trim() && rr.color)).find(Boolean) || {}).color;
+                    const jc = (c.paras.find(x => x.jc) || {}).jc || '';
+                    const L = [].concat(...c.paras.map(x => x.imgs)).map(figRef).filter(Boolean);
+                    const cell = { t: rich };
+                    if ((c.span || 1) > 1) cell.span = c.span;
+                    if (c.vm) cell.vm = true;
+                    if (c.fill) cell.fill = c.fill;
+                    if (col) cell.color = '#' + col.toLowerCase();
+                    cell.align = /^(center|both|distribute)$/.test(jc) ? 'center' : /^(right|end)$/.test(jc) ? 'right' : 'left';
+                    if (L.length) cell.imgs = L;
+                    return cell;
+                });
+                const allBold = r.cells.every(c => !textOf(c) || c.paras.every(x => !plainOf(x.runs).trim() || boldShare(x.runs) > 0.8));
+                const h = r.h || (ri === 0 && allBold && rows.length > 1);
+                if (h) cells.forEach(c => { c.t = c.t.replace(/^\*\*([^*]+)\*\*((?:\^\{[^}]*\})*)$/, '$1$2'); });   // a header row prints bold anyway
+                b.rows.push({ h, cells });
+            });
+            const bl = ensureSec().blocks, prev = bl[bl.length - 1];
+            if (prev && prev.type === 'p' && /^\**\s*Table\s*S?\d+/i.test(prev.text)) { b.cap = prev.text; bl.pop(); nParas--; }
+            else { const nx = paras[i + 1]; if (nx && !nx.tbl && /^Table\s*S?\d+/i.test(plainOf(nx.runs).trim())) { b.cap = richOf(nx.runs); i++; } }
+            bl.push(b); nTab++;
+        }
         for (; i < paras.length; i++) {
             const p = paras[i], t = plainOf(p.runs).replace(/[ \t]+/g, ' ').trim();
             if (isTocLine(p, t) || /^(table of )?contents$/i.test(t)) continue;
-            // pictures (spectra): their caption is the text just after them (or just before)
+            if (p.tbl) {
+                if (inSpectra) {   // pictures with their captions laid out in a table
+                    p.tbl.rows.forEach((r, ri) => {
+                        const ps = [].concat(...r.cells.map(c => c.paras)), txt = ps.map(x => plainOf(x.runs).trim()).filter(Boolean).join(' ');
+                        const nxt = p.tbl.rows[ri + 1] ? [].concat(...p.tbl.rows[ri + 1].cells.map(c => c.paras)) : [];
+                        const hint = spectrumHint(ps.concat(txt ? [] : nxt));
+                        ps.forEach(x => x.imgs.forEach(im => pendingImgs.push({ im, at: i, inSpectra: true, caption: txt || nxt.map(y => plainOf(y.runs).trim()).filter(Boolean).join(' '), capRich: (txt ? ps : nxt).map(y => richOf(y.runs)).filter(Boolean).join(' '), hint })));
+                    });
+                } else { cur = null; tableBlock(p); }
+                continue;
+            }
+            // pictures: spectra in the spectra section, otherwise figures (a compound's structure / scheme when inside its entry)
             if (p.imgs.length) {
-                p.imgs.forEach(im => pendingImgs.push({ im, before: lastCaptionFor, at: i, sec: sec, inSpectra }));
+                if (inSpectra) p.imgs.forEach(im => {
+                    const x = { im, before: lastCaptionFor, beforeRich: lastCaptionRich, hintBefore: lastHint, at: i, inSpectra };
+                    if (lastCaptionFor && !capUsed && i - capAt <= 2) { x.caption = lastCaptionFor; x.capRich = lastCaptionRich; x.hint = lastHint; capUsed = true; }
+                    pendingImgs.push(x);
+                });
+                else {
+                    const L = p.imgs.map(figRef).filter(Boolean);
+                    const nx = paras[i + 1], nxt = nx && !nx.tbl ? plainOf(nx.runs).trim() : '';
+                    const cap = CAPTION.test(nxt) ? richOf(nx.runs) : '';
+                    if (L.length) {
+                        if (cur && !cap) { cur.figs = cur.figs || [{ imgs: [] }]; cur.figs[0].imgs.push(...L); }
+                        else { ensureSec().blocks.push({ id: M.uid('b'), type: 'fig', imgs: L, cap, scale: 1 }); nFig++; if (cap) i++; cur = cap ? null : cur; }
+                    }
+                }
                 if (!t) continue;
             }
             const h = !p.table ? headingOf(p, t) : null;
@@ -429,12 +565,17 @@
                 refNums[num] = id;
                 continue;
             }
-            if (inSpectra) { lastCaptionFor = t; const pend = pendingImgs.filter(x => !x.caption && x.at < i && x.at >= i - 3); pend.forEach(x => { x.caption = t; }); continue; }
+            if (inSpectra) {
+                const hint = spectrumHint([p]);
+                lastCaptionFor = t; lastCaptionRich = richOf(p.runs); lastHint = hint; capAt = i; capUsed = false;
+                const pend = pendingImgs.filter(x => !x.caption && x.at < i && x.at >= i - 3); pend.forEach(x => { x.caption = t; x.capRich = lastCaptionRich; x.hint = x.hint || hint; capUsed = true; });
+                continue;
+            }
             if (lh) {
                 const c = M.newCompound(lh.id, cleanName(lh.name));
                 if (P.compounds.some(x => x.id === c.id)) { report.push(`Compound ${c.id} appears twice: the second entry was added as ${c.id}-2.`); c.id += '-2'; }
                 P.compounds.push(c); ensureSec().blocks.push({ id: M.uid('b'), type: 'compound', cid: c.id });
-                cur = c;
+                cur = c; noteMarks(p, c.id); noteNav(p, c.id);
                 if (lh.rest.length) body(c, lh.rest);
                 continue;
             }
@@ -446,7 +587,7 @@
                 nGp++; cur = null;
                 continue;
             }
-            if (cur) { body(cur, p.runs); continue; }
+            if (cur) { noteMarks(p, cur.id); noteNav(p, cur.id); body(cur, p.runs); continue; }
             // plain paragraph
             if (t) { ensureSec().blocks.push({ id: M.uid('b'), type: 'p', text: richOf(p.runs) }); nParas++; }
         }
@@ -471,7 +612,7 @@
                 const onlyYield = x => { const y = x.replace(/[*_^{}]/g, '').trim(); const a = APPEAR.exec(y); return a && a.index <= 3 && /^\s*(?:an?\s+)?[\w -]+\s*\([^()]*%[^()]*\)\s*\.?\s*$/i.test(y) && c.yield.pct; };
                 const hasProduct = keep.some(x => /\{\{product\}\}/.test(x)) || /\{\{product\}\}/.test(c.procedure || '');
                 richPre = keep.filter(x => !(hasProduct && onlyYield(x))).join(' ').trim();
-                if (richPre) c.procedure = (c.procedure ? c.procedure + ' ' : '') + richPre;
+                if (richPre) c.procedure = (c.procedure ? c.procedure + '\n\n' : '') + richPre;
             }
             sd.segs.forEach(seg => applySeg(c, seg, report));
         }
@@ -505,23 +646,37 @@
         });
         P.sections.forEach(s => s.blocks.forEach(b => { if (b.text) b.text = cite(linkIds(b.text)); }));
 
-        // ---- spectra pictures
-        const okImg = /\.(png|jpe?g|gif|bmp|webp)$/i;
+        // ---- spectra pictures: the compound from the document's own links first, then from the caption
         let skipped = 0;
+        const seenPic = new Set();
         pendingImgs.forEach(x => {
-            if (!x.caption) { const nxt = paras.slice(x.at, x.at + 3).map(p => plainOf(p.runs).trim()).find(Boolean); x.caption = nxt || x.before || ''; }
+            if (!x.caption) {
+                const k = paras.slice(x.at, x.at + 3).find(p => !p.tbl && plainOf(p.runs).trim());
+                if (k) { x.caption = plainOf(k.runs).trim(); x.capRich = richOf(k.runs); x.hint = x.hint || spectrumHint([k]); }
+                else { x.caption = x.before || ''; x.capRich = x.beforeRich || ''; x.hint = x.hint || x.hintBefore; }
+            }
+            if (seenPic.has(x.im.path + '|' + x.at)) return; seenPic.add(x.im.path + '|' + x.at);
             const cap = x.caption || '';
-            const spectral = x.inSpectra || /\b(NMR|HPLC|SFC|spectr|chromatogram)/i.test(cap);
-            if (!spectral) return;
-            if (!okImg.test(x.im.path)) { skipped++; return; }
-            const bytes = docx.media[x.im.path]; if (!bytes) return;
+            const pc = pics[x.im.path];
+            if (!pc || !pc.blob) { skipped++; return; }
             const idm = new RegExp(`(?:compound|of|for)\\s+\\(?(${LABEL})\\)?`, 'i').exec(cap) || new RegExp(`(?:^|[\\s(])(${LABEL})(?=[\\s).,]|$)`).exec(cap.replace(/\b\d+\s*MHz|\b(1H|13C|19F|31P|11B|29Si)\b|\bS\d+\b|Figure\s+S?\d+/gi, ' '));
-            const cid = idm && ids.has(idm[1]) ? idm[1] : '';
+            const cid = x.hint && ids.has(x.hint) ? x.hint : idm && ids.has(idm[1]) ? idm[1] : '';
             const ty = SIW.spectra.match(cap.replace(/[¹]H/g, '1H').replace(/¹³C/g, '13C').replace(/¹⁹F/g, '19F').replace(/³¹P/g, '31P'), [...ids]).type;
-            const ext = (/\.(\w+)$/.exec(x.im.path) || ['', 'png'])[1].toLowerCase().replace('jpg', 'jpeg');
+            const ext = pc.blob.type === 'image/jpeg' ? 'jpg' : (pc.blob.type.split('/')[1] || 'png');
+            const [w, h] = pc.px && pc.px[0] ? pc.px : [0, 0];
             images.push({ name: cid && ty ? `${cid}_${{ h1: '1H', c13: '13C', f19: '19F', p31: '31P', b11: '11B', si29: '29Si', hplc: 'HPLC', hplcrac: 'rac_HPLC', dept: 'DEPT', cosy: 'COSY', hsqc: 'HSQC', hmbc: 'HMBC', noesy: 'NOESY', ir: 'IR' }[ty] || ty}.${ext}` : `${cap.slice(0, 60).replace(/[\\/:*?"<>|]/g, ' ') || 'picture'}.${ext}`,
-                blob: new Blob([bytes], { type: 'image/' + ext }), cid, type: ty, caption: cap });
+                blob: pc.blob, cid, type: ty, caption: cap, capRich: (x.capRich || '').trim(), w, h, byLink: !!(x.hint && cid === x.hint) });
         });
+
+        // ---- the look of the document's links: "View Spectra" (one) or "View ¹H NMR" (per type), its colour, the back link's label
+        if (navLook.spectra) {
+            const lt = navLook.spectra.text.trim();
+            if (/\b(NMR|1H|13C|¹H|¹³C|HPLC|IR)\b/i.test(lt)) P.settings.linkMode = 'type';
+            else if (lt) { P.settings.linkMode = 'one'; P.settings.linkLabel = lt; }
+            if (navLook.spectra.shd) P.settings.linkColor = '#' + navLook.spectra.shd.toLowerCase();
+            P.settings.linkLook = navLook.spectra.shd ? 'button' : 'text';
+        }
+        if (navLook.back && navLook.back.text.trim()) { P.settings.backLink = true; P.settings.backLabel = navLook.back.text.trim(); }
 
         // ---- sections the SI Writer always has
         if (!P.sections.length) P.sections.push({ id: M.uid('s'), title: 'Characterization Data', kind: '', blocks: [] });
@@ -531,15 +686,16 @@
         // ---- report
         const withData = P.compounds.filter(c => c.data.h1.peaks.length || c.data.c13.peaks.length).length;
         report.unshift(`${P.compounds.length} compound${P.compounds.length === 1 ? '' : 's'} (${withData} with NMR data read into the tables), ${nGp} general procedure${nGp === 1 ? '' : 's'}, ${nParas} paragraph${nParas === 1 ? '' : 's'}, ${P.references.length} reference${P.references.length === 1 ? '' : 's'}, ${P.sections.filter(s => !s.kind).length} sections.`);
-        if (images.length) report.push(`${images.length} spectrum picture${images.length === 1 ? '' : 's'}: ${images.filter(x => x.cid && x.type).length} matched to compound and type by their captions.`);
-        if (skipped) report.push(`${skipped} picture${skipped === 1 ? ' is' : 's are'} in a Windows-only format (EMF/WMF, e.g. ChemDraw) and ${skipped === 1 ? 'was' : 'were'} not imported: paste ${skipped === 1 ? 'it' : 'them'} as PNG.`);
+        if (images.length) { const lk = images.filter(x => x.byLink).length; report.push(`${images.length} spectrum picture${images.length === 1 ? '' : 's'}: ${images.filter(x => x.cid && x.type).length} matched to compound and type${lk ? ` (${lk} through the document's own View Spectra / View Procedure links)` : ' by their captions'}; their captions are kept as written.`); }
+        if (nFig || nTab) report.push(`${nTab ? `${nTab} table${nTab === 1 ? '' : 's'} kept as table${nTab === 1 ? '' : 's'}` : ''}${nFig && nTab ? ', ' : ''}${nFig ? `${nFig} figure${nFig === 1 ? '' : 's'} (schemes, ChemDraw drawings, photos)` : ''}${P.compounds.some(c => c.figs && c.figs.length) ? `; structures inside ${P.compounds.filter(c => c.figs && c.figs.length).length} compound entr${P.compounds.filter(c => c.figs && c.figs.length).length === 1 ? 'y' : 'ies'}` : ''}. ChemDraw objects come in as pictures: edit the drawing in ChemDraw and paste it again.`);
+        if (skipped || nBadPic) report.push(`${skipped + nBadPic} picture${skipped + nBadPic === 1 ? '' : 's'} could not be shown (a format the browser cannot draw, e.g. TIFF): paste ${skipped + nBadPic === 1 ? 'it' : 'them'} again as PNG.`);
         const other = P.compounds.filter(c => c.data.other).map(c => c.id);
         if (other.length) report.push(`Text kept under "Other data" (not a recognised field) for ${other.slice(0, 8).join(', ')}${other.length > 8 ? ' …' : ''}.`);
         const noFormula = P.compounds.filter(c => !c.formula).map(c => c.id);
         const noProc = P.compounds.filter(c => !String(c.procedure || '').trim() && (c.yield.pct || c.yield.mass || c.appearance)).map(c => c.id);
         if (noProc.length) report.push(`No procedure text for ${noProc.slice(0, 8).join(', ')}${noProc.length > 8 ? ' …' : ''}: the yield and appearance were read and print once the procedure is written (reaction table › Write the procedure, or type it with the Product clause).`);
         if (noFormula.length) report.push(`No molecular formula found for ${noFormula.slice(0, 8).join(', ')}${noFormula.length > 8 ? ' …' : ''} (it is taken from the HRMS "calcd for" formula).`);
-        return { project: P, images, report };
+        return { project: P, images, figures: figFiles, report };
     }
 
     async function importDocx(buf) { return interpret(await readDocx(buf)); }

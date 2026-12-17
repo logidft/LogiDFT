@@ -285,3 +285,30 @@ table.sw-pk td.x button:hover{color:var(--sw-err)}
 .sw-lkdemo{margin-left:auto;background:#fff;padding:3px 8px;border-radius:3px;font:12px Arial,sans-serif}
 .sw-lkdemo .sw-vb{font-weight:700;font-size:.8em;padding:1px 5px;border-radius:2px;white-space:nowrap}
 .sw-lkdemo .sw-vt{text-decoration:underline}
+/* figures and tables (added here or imported from Word) */
+.sw-flow .blk.fig{text-align:center!important;line-height:0}
+.sw-flow .blk.fig img,.sw-flow .tpic img{display:inline-block;vertical-align:bottom;margin:0 5px}
+.sw-flow .blk.trow{padding-bottom:0!important;text-align:left}
+.sw-flow table.swt{width:100%;border-collapse:collapse;table-layout:fixed;line-height:1.35}
+.sw-flow table.swt td{border:1px solid #c8c8c8;padding:3px 6px;vertical-align:middle;overflow-wrap:anywhere}
+.sw-flow table.swt.cont td{border-top:0}
+.sw-flow table.swt.th td{font-weight:700}
+.sw-flow table.swt td.vm{border-top:0}
+.sw-flow .tpic{line-height:0;margin:2px 0}
+.sw-flow .tpic img{margin:0 2px}
+.sw-flow .blk.trow:has(+ .blk:not(.trow)){padding-bottom:10px!important}
+.sw-flow .blk.trow.last-row{padding-bottom:10px!important}
+.sw-flow .blk.tcap{font-weight:700;padding-bottom:4px!important}
+#swPrint .sw-flow table.swt td{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.sw-figs{display:flex;flex-wrap:wrap;gap:8px}
+.sw-figt{display:flex;flex-direction:column;align-items:center;gap:3px;padding:5px;border:1px solid var(--sw-line);border-radius:4px;background:#fff;max-width:150px}
+.sw-figt img{max-width:138px;max-height:90px;object-fit:contain}
+.sw-figt .sw-mini{color:#555}
+.sw-tedit{display:flex;flex-direction:column;gap:2px;margin:6px 0;overflow-x:auto}
+.sw-terow{display:grid;grid-template-columns:26px repeat(var(--n),minmax(70px,1fr));gap:2px;align-items:stretch}
+.sw-terow.h input{font-weight:700}
+.sw-tecell{display:flex;align-items:center;gap:2px;border-radius:3px}
+.sw-tecell input{flex:1;min-width:0;height:24px;font-size:11.5px}
+.sw-trh{padding:0!important;height:24px!important}
+.sw-det>summary{cursor:pointer;list-style:none}
+.sw-det>summary::-webkit-details-marker{display:none}
