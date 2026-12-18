@@ -3,12 +3,15 @@
  * with the shorter names most SI documents use: tert-butyl, isopropyl, vinyl, allyl, benzyl, acetoxy ...).
  *
  * Covered: acyclic chains; monocycles (benzene, common heteroaromatics, saturated rings with retained or
- * Hantzsch-Widman names, cycloalkanes / -enes); spiro[x.y] and bicyclo[x.y.z] systems, with oxa / thia / aza
- * replacement; principal groups carboxylic acid > ester (incl. carbamates) > amide > nitrile > aldehyde > ketone >
+ * Hantzsch-Widman names, cycloalkanes / -enes); fused bicycles from a table (naphthalene, quinoline, isoquinoline,
+ * quinoxaline, quinazoline, cinnoline, phthalazine, 1-benzopyran, 1,4-benzodioxine, indene, indole, isoindole,
+ * benzofuran, benzothiophene, benzimidazole, indazole, benzoxazole, benzothiazole, 1,3-benzodioxole) with indicated
+ * hydrogen, hydro prefixes and added hydrogen (quinolin-4(1H)-one); spiro[x.y] and bicyclo[x.y.z]
+ * systems, with oxa / thia / aza replacement; principal groups carboxylic acid > ester (incl. carbamates) > amide > nitrile > aldehyde > ketone >
  * alcohol > thiol > amine; prefixes for halogens, ethers, sulfides, nitro, amino, acylamino, alkoxycarbonyl, acyl,
  * carbamoyl, cyano, formyl and ring or chain substituents.
- * Not covered (the result says so instead of guessing): fused aromatic rings, ring assemblies of three or more
- * rings, charges other than nitro, elements other than C H N O S F Cl Br I, sulfonyl / sulfinyl, imines, N-N and
+ * Not covered (the result says so instead of guessing): ring systems of three or more rings (carbazole,
+ * anthracene, steroids), other fused bicycles (azulene, indolizine, purine), charges other than nitro, elements other than C H N O S F Cl Br I, sulfonyl / sulfinyl, imines, N-N and
  * N-O bonds, ureas, carbonates, anhydrides, acid halides. Stereodescriptors (R/S, E/Z) are not given.
  *
  * name(mol) -> { ok: true, name, notes: [] } | { ok: false, reason }
@@ -56,6 +59,7 @@
         for (let i = 0; i < Math.min(a.length, b.length); i++) if (a[i] !== b[i]) return a[i] - b[i];
         return 0;
     }
+    const lab = n => (Number.isInteger(n) ? String(n) : Math.floor(n) + 'a');   // 3.5 -> "3a" (fusion atoms)
     const elide = (base, next) => (/^[aeiouy]/.test(next) && /e$/.test(base) ? base.slice(0, -1) : base);
 
     /**
@@ -214,11 +218,16 @@
             });
             if (bridges.length !== 3) fail('This ring system is not covered.');
             s.bridges = bridges;
-            // a fused benzene (or other aromatic ring) is a fusion name, not covered
             const smallest = bridges.slice().sort((a, b) => a.length - b.length);
             const ringA = [heads[0], ...smallest[0], heads[1], ...smallest[1].slice().reverse()], ringB = [heads[0], ...smallest[0], heads[1], ...smallest[2].slice().reverse()];
-            if (aromatic(M, ringA) || aromatic(M, ringB)) fail('Fused aromatic ring systems (naphthalene, indole, quinoline ...) are not covered yet.');
-        } else fail('Ring systems with more than two rings are not covered yet.');
+            // ortho-fused (the bridgeheads are bonded): a fusion name such as naphthalene, 1H-indole, 2,3-dihydro-1H-indene
+            if (!smallest[0].length) {
+                const per = [heads[0], ...smallest[1], heads[1], ...smallest[2].slice().reverse()];
+                const fm = fusedMatches(M, per, heads[0], heads[1]);
+                if (fm.length) { s.type = 'fused'; s.fused = fm; return; }
+            }
+            if (aromatic(M, ringA) || aromatic(M, ringB)) fail('This fused ring system is not covered yet (covered: naphthalene, quinoline, isoquinoline, quinoxaline, quinazoline, indole, indene, benzofuran, benzothiophene, benzimidazole, indazole, benzoxazole, benzothiazole, 1,3-benzodioxole, chromene and their hydro forms).');
+        } else fail('Ring systems with more than two rings (carbazole, anthracene, steroids ...) are not covered yet.');
     }
     /** Hückel test of one Kekulé ring (5- and 6-membered). */
     function aromatic(M, cyc) {
@@ -351,6 +360,60 @@
         ['1,3-oxazinane', 'O C N C C C', 0], ['hexahydropyrimidine', 'N C N C C C', 0], ['1,4-oxazepane', 'O C C N C C C', 0], ['1,4-diazepane', 'N C C N C C C', 0]
     ].map(([name, pat, arom]) => ({ name, arom: !!arom, pat: pat === 'C6' ? ['c', 'c', 'c', 'c', 'c', 'c'] : pat.split(' ') }));
 
+    // ortho-fused bicycles, periphery in numbering order ('*' = fusion carbon); ind: the mancude parent cites indicated hydrogen
+    const P66 = [1, 2, 3, 4, 4.5, 5, 6, 7, 8, 8.5], P65 = [1, 2, 3, 3.5, 4, 5, 6, 7, 7.5];
+    const FUSED = [
+        ['naphthalene', 'C C C C * C C C C *', 0], ['quinoline', 'N C C C * C C C C *', 0], ['isoquinoline', 'C N C C * C C C C *', 0],
+        ['quinoxaline', 'N C C N * C C C C *', 0], ['quinazoline', 'N C N C * C C C C *', 0], ['cinnoline', 'N N C C * C C C C *', 0],
+        ['phthalazine', 'C N N C * C C C C *', 0], ['1-benzopyran', 'O C C C * C C C C *', 1], ['2-benzopyran', 'C O C C * C C C C *', 1],
+        ['1,4-benzodioxine', 'O C C O * C C C C *', 0], ['1,4-benzoxazine', 'O C C N * C C C C *', 1],
+        ['indene', 'C C C * C C C C *', 1], ['indole', 'N C C * C C C C *', 1], ['isoindole', 'C N C * C C C C *', 1],
+        ['1-benzofuran', 'O C C * C C C C *', 0], ['2-benzofuran', 'C O C * C C C C *', 0], ['1-benzothiophene', 'S C C * C C C C *', 0],
+        ['benzimidazole', 'N C N * C C C C *', 1], ['indazole', 'N N C * C C C C *', 1], ['1,3-benzoxazole', 'O C N * C C C C *', 0],
+        ['1,3-benzothiazole', 'S C N * C C C C *', 0], ['1,2-benzoxazole', 'O N C * C C C C *', 0], ['1,2-benzothiazole', 'S N C * C C C C *', 0],
+        ['1,3-benzodioxole', 'O C O * C C C C *', 1]
+    ].map(([name, pat, ind]) => { const p = pat.split(' '); return { name, ind: !!ind, pat: p, pos: p.length === 10 ? P66 : P65 }; });
+    /** Matches of an ortho-fused bicycle (periphery atoms in ring order, the two fusion atoms) against FUSED. */
+    function fusedMatches(M, per, fa, fb) {
+        const L = per.length, out = [];
+        for (const f of FUSED) {
+            if (f.pat.length !== L) continue;
+            for (let st = 0; st < L; st++) for (const dir of [1, -1]) {
+                const o = Array.from({ length: L }, (_, k) => per[((st + dir * k) % L + L) % L]);
+                if (!o.every((a, k) => (f.pat[k] === '*' ? (a === fa || a === fb) && M.el[a] === 'C' : M.el[a] === f.pat[k] && a !== fa && a !== fb))) continue;
+                out.push({ order: o, kind: 'fused', entry: f, loc: new Map(o.map((a, k) => [a, f.pos[k]])) });
+            }
+        }
+        return out;
+    }
+    /**
+     * Indicated hydrogen, added hydrogen and hydro prefixes of a fused bicycle: the positions without a ring double bond
+     * (other than O and S) are "hydro" positions; one goes to indicated hydrogen when the parent needs it (preferably
+     * where the suffix or free valence is), a ring ketone of a parent without one takes "added hydrogen".
+     */
+    function fusedInfo(M, o, prefer, ones) {
+        const set = new Set(o.order), loc = o.loc;
+        let sat = o.order.filter(a => !M.nb[a].some(x => x.o === 2 && set.has(x.to)) && M.el[a] !== 'O' && M.el[a] !== 'S').map(a => loc.get(a)).sort((p, q) => p - q);
+        let ind = null; const added = new Map();
+        if (o.entry.ind && sat.length) {
+            const pref = sat.filter(p => (prefer || []).includes(p));
+            ind = pref.length ? pref[0] : sat[0];
+            sat = sat.filter(p => p !== ind);
+        }
+        (ones || []).forEach(p => {
+            if (p === ind || !sat.includes(p)) return;
+            const q = sat.find(x => x !== p && !(ones || []).includes(x));
+            if (q === undefined) return;
+            added.set(p, q); sat = sat.filter(x => x !== p && x !== q);
+        });
+        if (sat.length % 2) fail('This partly hydrogenated ring system cannot be named here.');
+        const all = sat.length === o.order.length;
+        const hydro = sat.length ? (all ? '' : sat.map(lab).join(',') + '-') + mult(sat.length) + 'hydro' + (ind === null && !all ? '' : '') : '';
+        let name = (ind !== null ? lab(ind) + 'H-' : '') + o.entry.name;
+        if (hydro) name = hydro + (/^\d/.test(name) ? '-' : '') + name;
+        return { name, ind, added, hydro: sat };
+    }
+
     function atomMatches(M, a, p, arom) {
         const e = M.el[a];
         if (arom) {
@@ -388,6 +451,8 @@
                 for (const o of orders) for (const m of ents) if (o.every((a, k) => atomMatches(M, a, m.pat[k], false))) out.push({ order: o, name: m.name, kind: 'table' });
                 if (!out.length) fail('This saturated heterocycle is not covered.');
             }
+        } else if (s.type === 'fused') {
+            s.fused.forEach(o => out.push(o));
         } else if (s.type === 'spiro') {
             const [c1, c2] = s.cycles, sp = s.spiro;
             const variants = c1.length === c2.length ? [[c1, c2], [c2, c1]] : c1.length < c2.length ? [[c1, c2]] : [[c2, c1]];
@@ -410,6 +475,7 @@
         // ring double bonds for numbering and the -ene ending
         out.forEach(o => {
             const set = new Set(o.order);
+            if (o.kind === 'fused') { o.mb = []; return; }
             const loc = new Map(o.order.map((a, i) => [a, i + 1]));
             o.loc = loc;
             if (o.kind === 'table' || o.kind === 'benzene') { o.mb = []; return; }
@@ -432,8 +498,9 @@
     const bondLocNum = (o, x) => { const p = o.loc.get(x.a), q = o.loc.get(x.b); const lo = Math.min(p, q), hi = Math.max(p, q); return o.kind === 'carbo' && lo === 1 && hi === o.order.length ? hi : lo; };
 
     /** Parent hydride name of a ring numbering (ends in "e"): benzene, pyridine, cyclohex-2-ene, 2-azaspiro[3.5]nonane. */
-    function ringName(M, o) {
+    function ringName(M, o, prefer, ones) {
         if (o.kind === 'benzene') return o.name;
+        if (o.kind === 'fused') return fusedInfo(M, o, prefer, ones).name;
         if (o.kind === 'table') {
             const [plain, hw] = o.name.split('|');
             return hw && o.order.some(a => M.nb[a].some(x => x.o === 2 && M.el[x.to] === 'O')) ? hw : plain;
@@ -608,11 +675,12 @@
 
         // ---------------- ring substituents
         function ringSubParts(s, r, p) {
-            let best = null;
+            let best = null, err = null;
             for (const o of numberings(M, s)) {
-                const cand = evalParent(o, { free: r, from: p, ringSys: s });
+                let cand; try { cand = evalParent(o, { free: r, from: p, ringSys: s }); } catch (e) { if (e instanceof NoName) { err = e; continue; } throw e; }
                 if (!best || cmpCand(cand, best) < 0) best = cand;
             }
+            if (!best) throw err || new NoName('This ring is not covered.');
             return best.parts;
         }
         function ringSub(s, r, p) {
@@ -668,7 +736,12 @@
             const heteroSeq = o.kind === 'spiro' || o.kind === 'bicyclo' ? [].concat(...HETERO_ORDER.map(e => atoms.map((a, i) => (M.el[a] === e ? i + 1 : 0)).filter(Boolean))) : [];
             const suffLocs = suff.map(s => loc.get(s.at)).sort((p, q) => p - q);
             const freeLoc = isSub ? [loc.get(ctx.free)] : [];
-            const mbLocs = mb.map(mbLoc).sort((p, q) => p - q), eneLocs = mb.filter(x => x.o === 2).map(mbLoc).sort((p, q) => p - q);
+            let mbLocs = mb.map(mbLoc).sort((p, q) => p - q), eneLocs = mb.filter(x => x.o === 2).map(mbLoc).sort((p, q) => p - q), indLoc = [];
+            if (o.kind === 'fused') {   // indicated hydrogen, then hydro prefixes take the place of the -ene locants
+                const ones = !isSub && PRINC === 'ketone' ? suffLocs : [];   // only =O pulls the indicated hydrogen to its position
+                const fi = fusedInfo(M, o, ones, ones);
+                indLoc = fi.ind === null ? [] : [fi.ind]; mbLocs = fi.hydro;
+            }
             const preLocs = pre.map(x => loc.get(x.at)).sort((p, q) => p - q);
             const alpha = pre.slice().sort((x, y) => (sortKey(x.name) < sortKey(y.name) ? -1 : sortKey(x.name) > sortKey(y.name) ? 1 : loc.get(x.at) - loc.get(y.at))).map(x => loc.get(x.at));
             // parent seniority (larger is better, so negate for ascending comparison)
@@ -680,7 +753,7 @@
             const key = {
                 nSuff: -suff.length, ringFirst: o.kind === 'chain' ? 1 : 0, ringSen, len: o.kind === 'chain' ? -L : 0,
                 nMb: -mb.length, nDb: -mb.filter(x => x.o === 2).length,
-                hetero: heteroLocs, heteroSeq, free: freeLoc, suff: suffLocs, mb: mbLocs, ene: eneLocs,
+                hetero: heteroLocs, heteroSeq, ind: indLoc, free: freeLoc, suff: suffLocs, mb: mbLocs, ene: eneLocs,
                 nPre: -pre.length, pre: preLocs, alpha,
                 // diesters with different alkyl groups: the group first in alphabetical order gets the lower locant
                 esterAlpha: suff.filter(x => x.fg.type === 'ester').map(x => ({ l: loc.get(x.at), k: sortKey(sub(x.fg.R, x.fg.O2, 1)) })).sort((x, y) => (x.k < y.k ? -1 : x.k > y.k ? 1 : x.l - y.l)).map(x => x.l)
@@ -691,7 +764,7 @@
         }
         function cmpCand(A, B) {
             const a = A.key, b = B.key;
-            const order = ['nSuff', 'ringFirst', 'ringSen', 'len', 'nMb', 'nDb', 'hetero', 'heteroSeq', 'free', 'suff', 'mb', 'ene', 'nPre', 'pre', 'alpha', 'esterAlpha'];
+            const order = ['nSuff', 'ringFirst', 'ringSen', 'len', 'nMb', 'nDb', 'hetero', 'heteroSeq', 'ind', 'free', 'suff', 'mb', 'ene', 'nPre', 'pre', 'alpha', 'esterAlpha'];
             for (const k of order) {
                 const x = a[k], y = b[k];
                 const d = Array.isArray(x) ? cmpSet(x, y) : x - y;
@@ -718,7 +791,7 @@
         function subParts(c) {
             const o = c.o, ctx = c.ctx, loc = o.loc;
             const free = loc.get(ctx.free);
-            const preList = c.pre.map(x => ({ loc: String(loc.get(x.at)), name: x.name }));
+            const preList = c.pre.map(x => ({ loc: lab(loc.get(x.at)), name: x.name }));
             if (o.kind === 'chain') {
                 const L = o.order.length;
                 if (ctx.acyl) {
@@ -745,13 +818,13 @@
                 return { subName: full };
             }
             // ring substituent
-            const base = ringName(M, o);
+            const base = ringName(M, o, [], []);
             const benzene = o.kind === 'benzene';
             const carbo = o.kind === 'carbo' && !c.mb.length;
             const pre = prefixText(preList, false);
             if (benzene) return { subName: joinPrefix(pre, 'phenyl'), prefix: pre, benzene: true, base: 'benzene', attachLoc: '' };
             if (carbo) return { subName: joinPrefix(pre, base.replace(/ane$/, 'yl')), prefix: pre, base, attachLoc: '' };
-            return { subName: joinPrefix(pre, elide(base, 'yl') + `-${free}-yl`), prefix: pre, base, attachLoc: String(free) };
+            return { subName: joinPrefix(pre, elide(base, 'yl') + `-${lab(free)}-yl`), prefix: pre, base, attachLoc: lab(free) };
         }
 
         // ---------------- the whole molecule
@@ -804,7 +877,7 @@
         function assemble(c) {
             const o = c.o, loc = o.loc, L = o.order.length;
             const chain = o.kind === 'chain';
-            const pre = c.pre.map(x => ({ loc: String(loc.get(x.at)), name: x.name }));
+            const pre = c.pre.map(x => ({ loc: lab(loc.get(x.at)), name: x.name }));
             // N-substituents of a principal amine or amide
             let esterGroups = [];
             const nS = c.suff.filter(s => s.fg.type === 'amine' || s.fg.type === 'amide'), nN = nS.length;
@@ -814,7 +887,7 @@
             c.suff.forEach(s => {
                 const f = s.fg;
                 if (f.type === 'amine' || f.type === 'amide') {
-                    const N = f.N, nl = nN < 2 ? 'N' : primes ? 'N' + "'".repeat(order.indexOf(s)) : 'N' + loc.get(s.at);
+                    const N = f.N, nl = nN < 2 ? 'N' : primes ? 'N' + "'".repeat(order.indexOf(s)) : 'N' + lab(loc.get(s.at));
                     M.nb[N].forEach(x => { if (x.to !== s.at && x.to !== f.C) pre.push({ loc: nl, name: sub(x.to, N, 1) }); });
                 }
                 if (f.type === 'ester') esterGroups.push({ loc: loc.get(s.at), name: stripWrap(sub(f.R, f.O2, 1)) });
@@ -826,9 +899,11 @@
             let omit = (symmetric && nAttach === 1) || (chain && L === 1) || (chain && L === 2 && !c.mb.length && nAttach === 1);
             if (chain && L === 2 && c.mb.length && nAttach <= 1) omit = true;
             const benzene = o.kind === 'benzene';
-            let base = chain ? chainBase(o, c.mb) : ringName(M, Object.assign({}, o, { omitEne: false }));
+            let base = chain ? chainBase(o, c.mb) : ringName(M, Object.assign({}, o, { omitEne: false }), PRINC === 'ketone' ? sl : [], PRINC === 'ketone' ? sl : []);
             if (o.kind === 'carbo' && c.mb.length === 1 && c.mb[0].o === 2 && !nAttach) base = 'cyclo' + stem(L) + 'ene';
-            const locStr = (arr) => (omit ? '' : arr.join(','));
+            // a ring ketone of a fused system may need "added hydrogen": naphthalen-1(2H)-one
+            const fi = o.kind === 'fused' ? fusedInfo(M, o, PRINC === 'ketone' ? sl : [], PRINC === 'ketone' ? sl : []) : null;
+            const locStr = (arr) => (omit ? '' : arr.map(x => lab(x) + (fi && fi.added.has(x) ? `(${lab(fi.added.get(x))}H)` : '')).join(','));
             let name;
             const ringAcyl = !chain;          // ring: carboxylic acid, carboxylate, carbonitrile ...
             const acylSuffixes = { acid: ['oic acid', 'carboxylic acid'], ester: ['oate', 'carboxylate'], amide: ['amide', 'carboxamide'], nitrile: ['nitrile', 'carbonitrile'], aldehyde: ['al', 'carbaldehyde'] };
@@ -869,7 +944,7 @@
                 const g = esterGroups;
                 let alk;
                 if (g.every(x => x.name === g[0].name)) alk = g.length > 1 ? (isSimple(g[0].name) ? mult(g.length) + g[0].name : MULTC[g.length] + wrap(g[0].name)) : g[0].name;
-                else alk = g.sort((p, q) => p.loc - q.loc).map(x => `${x.loc}-${x.name}`).join(' ');
+                else alk = g.sort((p, q) => p.loc - q.loc).map(x => `${lab(x.loc)}-${x.name}`).join(' ');
                 full = alk + ' ' + full;
             }
             return full;

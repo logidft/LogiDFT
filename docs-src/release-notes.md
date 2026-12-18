@@ -9,7 +9,7 @@
 
 ### SI Writer
 
-- **IUPAC names from the drawing**, worked out offline: chains, common rings, spiro and bicyclo systems and the usual functional groups (including Boc and other carbamates); structures outside this are reported, not guessed.
+- **IUPAC names from the drawing**, worked out offline: chains, common rings, fused two-ring systems (naphthalene, indole, quinoline, benzofuran, benzimidazole … and their hydro forms), spiro and bicyclo systems and the usual functional groups (including Boc and other carbamates); structures outside this are reported, not guessed.
 - **Spectrum captions**: the spectrum type is bold (**¹H NMR** (400 MHz, CDCl₃) spectra of compound **3a**).
 - **Draw or Find a Structure**: draw a compound or reagent (Builder drawing tools) for its formula, MW, HRMS mass and elemental analysis offline, or find it in PubChem by name, CAS No. or SMILES for the IUPAC name and CAS No.; fills the compound or a reagent row. New **CAS No.** field with a check-digit test, and a **Periodic Table** in the drawing toolbar.
 - **Review**: turn check results into comments, add your own, and export a Word file with the comments and the suggested fixes as tracked changes.
