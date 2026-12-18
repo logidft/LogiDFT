@@ -228,7 +228,9 @@
      * so a list made by hand or imported from Word can change style too. Returns null for anything else.
      */
     function fromText(text) {
-        const s = clean(text).replace(/\s*DOI:?\s*10\.\S+$/i, '');
+        // a DOI at the end ("…, DOI: https://doi.org/10.1021/…" or "DOI: 10.1021/…") is kept apart
+        let doi = '';
+        const s = clean(text).replace(/[,;.]?\s*(?:DOI:?\s*)?(?:https?:\/\/(?:dx\.)?doi\.org\/)?(10\.\d{4,9}\/\S+?)\.?$/i, (m, d) => { if (!/doi|^10\./i.test(m.replace(/^[,;.]?\s*/, ''))) return m; doi = d; return ''; }).trim();
         let m = /^(.*?)\s*\*([^*]+)\*\s*\*\*(\d{4})\*\*\s*,?\s*(?:\*([^*]+)\*\s*,?\s*)?(?:\(([^)]*)\)\s*,?\s*)?([^*]*?)\s*\.?\s*$/.exec(s);
         let head, journal = '', year, volume, pages, plainJ = false;
         if (m) { head = m[1].trim(); journal = m[2].trim(); year = m[3]; volume = (m[4] || '').trim(); pages = m[6]; }
@@ -255,7 +257,7 @@
         let title = rest.replace(/\.$/, '').trim();
         if (plainJ) {
             // the journal is the last part of the text before the year: capitalised words and abbreviations ("J. Org. Chem.", "Organometallics")
-            const isJournal = t => t && t.length <= 70 && t.split(/\s+/).every(w => /^(\p{Lu}[\p{L}'-]*\.?|&|of|and|in|der|für|de|[A-Z]\.?)$/u.test(w));
+            const isJournal = t => t && t.length <= 80 && t.split(/\s+/).every(w => /^(\p{Lu}[\p{L}'-]*\.?,?|&|of|and|in|der|für|de|[A-Z]\.?|\d{1,2})$/u.test(w));
             // the title ends at the first full stop after a whole word (not after an abbreviation such as "J." or "Org.") that leaves a journal name
             const abbr = w => /^\p{Lu}\p{Ll}{0,3}$/u.test(w);
             const cut = [...rest.matchAll(/\.\s+/g)].map(x => x.index).find(i => !abbr((/(\S+)$/.exec(rest.slice(0, i)) || ['', ''])[1]) && isJournal(rest.slice(i + 1).trim()));
@@ -269,7 +271,8 @@
             }
             if (!journal) return null;
         }
-        const e = { type: 'journal', authors, title, journal, year, volume, pages, mk: true };
+        const e = { type: 'journal', authors, title, journal, year, volume, pages: pages.replace(/(\d)\s*-\s*(\d)/g, '$1–$2'), mk: true };
+        if (doi) e.doi = doi.replace(/[.,;]+$/, '');
         if (etal) e.etal = true;
         return e;
     }
@@ -300,6 +303,7 @@
             const t = format(src, style);
             if (!t) { kept++; return; }
             r.src = src;
+            if (src.doi && !r.doi) r.doi = src.doi;   // a DOI read from the text moves to its own field
             if (t !== r.text) { r.text = t; changed++; }
         });
         return { changed, kept };
