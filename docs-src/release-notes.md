@@ -13,6 +13,7 @@
 - **Reference styles**: ACS, RSC, Wiley, Elsevier, Thieme, Nature and Science; the list and its numbers are rewritten when the style changes.
 - The **Outline** can be hidden to a slim strip from its header.
 - *mol%* and *mol %* are both accepted by the style checker.
+- Fixes: the **Page Size** choice (A4 / Letter) now applies; a figure still waiting for its picture keeps its caption; **Move Up / Move Down** are greyed out at the start and end; ticking **electron mass** updates a calculated HRMS value that was not typed by hand.
 - Buttons and tabs are labelled in title case (**Save Project**, **Add Log Files**) across the app.
 - **PDF export** saves the file directly (no print dialog), with selectable text, embedded fonts, bookmarks, and links that work in every PDF reader.
 - **Import references** from RIS, EndNote (.enw, XML), BibTeX and PubMed files, written in ACS style; references already in the list are skipped.
@@ -37,6 +38,7 @@
 - **Clean-up** draws molecules like a textbook.
 - Calculation settings are read from opened input files and logs.
 - Functional groups, metal ECPs, IRC / NMR / TD-DFT jobs and the single-point companion file.
+- Fix: <kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd> undo and redo the drawing also right after a toolbar button was clicked.
 
 ### Analyse
 

@@ -267,11 +267,14 @@
         for (let i = 0; i < list.length; i += n) rows.push(list.slice(i, i + n).map(im => { const w = im.w || 100, h = im.h || 100, sc = Math.min(1, slot / w) * sc0; return { id: im.id, w: Math.max(4, Math.floor(w * sc)), h: Math.max(4, Math.floor(h * sc)), ole: im.ole }; }));
         return { rows, gap };
     }
+    // a figure still waiting for its picture keeps its caption on the page
+    const noPic = (k, g, b, refNum) => [{ k, kind: 'ph', html: '<span class="swph">Figure without a picture: select it and choose one.</span>' }]
+        .concat(has(b.cap) ? [{ k, g, kind: 'cap', html: F.toHTML(F.richText(b.cap, { refNumber: refNum })) }] : []);
     function figItems(k, b, refNum, extra) {
         const out = [], g = 'fg:' + (b.id || k);
         if (b.perRow) {
             const R = figRows(b);
-            if (!R.rows.length) return [{ k, kind: 'ph', html: '<span class="swph">Figure without a picture: select it and choose one.</span>' }];
+            if (!R.rows.length) return noPic(k, g, b, refNum);
             R.rows.forEach((L, ri) => {
                 const last = ri === R.rows.length - 1;
                 out.push(Object.assign({ k, g, kind: 'fig', imgs: L, gap: R.gap, rowGap: last ? 0 : R.gap, keepNext: !last || has(b.cap), html: picHTML(L, plain(b.cap), R.gap, last ? 0 : R.gap) }, extra || {}));
@@ -280,7 +283,7 @@
             return out;
         }
         const L = figLayout(b.imgs, b.scale);
-        if (!L.length) return [{ k, kind: 'ph', html: '<span class="swph">Figure without a picture: select it and choose one.</span>' }];
+        if (!L.length) return noPic(k, g, b, refNum);
         out.push(Object.assign({ k, g, kind: 'fig', imgs: L, keepNext: has(b.cap), html: picHTML(L, plain(b.cap)) }, extra || {}));
         if (has(b.cap)) out.push({ k, g, kind: 'cap', html: F.toHTML(F.richText(b.cap, { refNumber: refNum })) });
         return out;
@@ -643,7 +646,7 @@
                 }
                 body += `<div class="sw-row" style="margin:4px 0 10px"><button type="button" class="sw-bt sm" data-sw="add-block" data-t="p">+ Paragraph</button><button type="button" class="sw-bt sm" data-sw="add-block" data-t="h2">+ Sub-heading</button><button type="button" class="sw-bt sm" data-sw="add-block" data-t="table">+ Table</button><button type="button" class="sw-bt sm" data-sw="add-block" data-t="fig">+ Figure</button><button type="button" class="sw-bt sm" data-sw="add-block" data-t="gp">+ General Procedure</button><button type="button" class="sw-bt sm" data-sw="add-compound">+ Compound</button></div>`;
             }
-            body += `<div class="sw-row" style="margin-top:6px"><button type="button" class="sw-bt sm" data-sw="sec-up">Move Up</button><button type="button" class="sw-bt sm" data-sw="sec-down">Move Down</button><button type="button" class="sw-bt sm" data-sw="sec-add">+ New Section After</button>${sec.kind ? '' : '<button type="button" class="sw-bt sm danger" data-sw="sec-del">Delete Section</button>'}</div>`;
+            body += `<div class="sw-row" style="margin-top:6px"><button type="button" class="sw-bt sm" data-sw="sec-up"${moveSection(-1, true) ? '' : ' disabled title="Already the first section"'}>Move Up</button><button type="button" class="sw-bt sm" data-sw="sec-down"${moveSection(1, true) ? '' : ' disabled title="Already the last section"'}>Move Down</button><button type="button" class="sw-bt sm" data-sw="sec-add">+ New Section After</button>${sec.kind ? '' : '<button type="button" class="sw-bt sm danger" data-sw="sec-del">Delete Section</button>'}</div>`;
             return body;
         }
         if (s.kind === 'block') {
@@ -661,7 +664,7 @@
                 body += `<textarea rows="9" data-b="blk|text" id="swBlkText" aria-label="Text" data-phr="1" spellcheck="true" lang="en">${esc(b.text)}</textarea><div class="sw-phr" data-for="swBlkText"></div>${tokenBar('swBlkText', false)}`;
             }
             body += '<div class="sw-gi" data-f="text"></div>';
-            body += `<div class="sw-row" style="margin-top:10px"><button type="button" class="sw-bt sm" data-sw="blk-up">Move Up</button><button type="button" class="sw-bt sm" data-sw="blk-down">Move Down</button><button type="button" class="sw-bt sm danger" data-sw="blk-del">Delete</button></div>`;
+            body += `<div class="sw-row" style="margin-top:10px"><button type="button" class="sw-bt sm" data-sw="blk-up"${moveSel(-1, true) ? '' : ' disabled title="Already at the top"'}>Move Up</button><button type="button" class="sw-bt sm" data-sw="blk-down"${moveSel(1, true) ? '' : ' disabled title="Already at the end"'}>Move Down</button><button type="button" class="sw-bt sm danger" data-sw="blk-del">Delete</button></div>`;
             return body;
         }
         return '';
@@ -1266,6 +1269,11 @@
                     c.data.hrms.formula = val;
                     const h = $('#swIns [data-b="c|data.hrms.formula"]'); if (h && h !== t) h.value = val;
                 }
+                // a calcd. value that matches the old electron-mass setting follows the checkbox (one written by hand stays)
+                if (path === 'data.hrms.electron' && has(c.data.hrms.calcd) && has(c.data.hrms.formula)) {
+                    const old = SIW.chem.hrms(c.data.hrms.formula, c.data.hrms.adduct, { electron: !val }), nu = SIW.chem.hrms(c.data.hrms.formula, c.data.hrms.adduct, { electron: !!val });
+                    if (old.ok && nu.ok && Math.abs(Number(c.data.hrms.calcd) - old.mz) < 0.00006) c.data.hrms.calcd = nu.mz.toFixed(4);
+                }
                 if (/\.J$/.test(path)) setPath(c, path, String(val).split(/[,;\s]+/).filter(Boolean));
                 else setPath(c, path, val);
                 autoCompound(c, path);
@@ -1721,22 +1729,25 @@
         }
     }
 
-    function moveSection(dir) {
+    // dry: only say whether the move is possible (the button is greyed out when it is not)
+    function moveSection(dir, dry) {
         const a = P().sections, i = a.findIndex(x => x.id === S.sel.sid), j = i + dir;
-        if (i < 0 || j < 0 || j >= a.length) return;
-        [a[i], a[j]] = [a[j], a[i]]; changed(true);
+        if (i < 0 || j < 0 || j >= a.length) return false;
+        if (dry) return true;
+        [a[i], a[j]] = [a[j], a[i]]; changed(true); return true;
     }
-    function moveSel(dir) {
+    function moveSel(dir, dry) {
         const bid = S.sel.kind === 'block' ? S.sel.bid : S.sel.kind === 'compound' ? (findBlockOfCompound(S.sel.cid) || {}).id : null;
-        const f = bid && findBlock(bid); if (!f) return;
+        const f = bid && findBlock(bid); if (!f) return false;
         const i = f.s.blocks.indexOf(f.b), j = i + dir;
-        if (j >= 0 && j < f.s.blocks.length) { [f.s.blocks[i], f.s.blocks[j]] = [f.s.blocks[j], f.s.blocks[i]]; changed(true); return; }
+        if (j >= 0 && j < f.s.blocks.length) { if (dry) return true; [f.s.blocks[i], f.s.blocks[j]] = [f.s.blocks[j], f.s.blocks[i]]; changed(true); return true; }
         // past the end of the section: move into the neighbouring section
         const secs = P().sections, si = secs.indexOf(f.s), t = secs[si + dir];
-        if (!t || t.kind === 'refs' || t.kind === 'spectra') return;
+        if (!t || t.kind === 'refs' || t.kind === 'spectra') return false;
+        if (dry) return true;
         f.s.blocks.splice(i, 1);
         if (dir < 0) t.blocks.push(f.b); else t.blocks.unshift(f.b);
-        changed(true);
+        changed(true); return true;
     }
     const findBlockOfCompound = cid => { for (const s of P().sections) { const b = s.blocks.find(x => x.type === 'compound' && x.cid === cid); if (b) return b; } return null; };
 

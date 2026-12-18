@@ -1256,6 +1256,16 @@ ${plan && plan.ring ? '<div class="bhint">The rest of the molecule is relaxed au
         const t = e.target; if (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
         if (e.key === '[') togglePane('l'); else if (e.key === ']') togglePane('r');
     });
+    // Ctrl+Z / Ctrl+Y for the drawing also after a toolbar button was clicked (the canvas then no longer has the focus).
+    // On window, so it runs after the canvas and the 3D view, which mark the keys they handle with preventDefault.
+    window.addEventListener('keydown', e => {
+        if (e.defaultPrevented || !inBuilder() || !(e.ctrlKey || e.metaKey) || e.altKey || !B.sk) return;
+        const t = e.target; if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+        const p = $('.bpanes'); if (p && p.classList.contains('c-l')) return;   // drawing panel hidden
+        const k = e.key.toLowerCase();
+        if (k === 'z') { e.preventDefault(); if (e.shiftKey) B.sk.redo(); else B.sk.undo(); }
+        else if (k === 'y') { e.preventDefault(); B.sk.redo(); }
+    });
 
     NS.builder = { setMode, state: B, _loadText: loadText, _regen: regen3D, _import3D: import3D, _togglePane: togglePane, _restorePanes: restorePanes };
 })(typeof window !== 'undefined' ? window : globalThis);
