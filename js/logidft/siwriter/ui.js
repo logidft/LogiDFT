@@ -1238,7 +1238,8 @@
         if (scope === 'meta') p.meta[path] = val;
         else if (scope === 'set') { p.settings[path] = ['backLink', 'dftFromAnalyse', 'spell', 'rxLive'].includes(path) ? !!val : path === 'perPage' ? Number(val) : val; if (path === 'rxLive' && val) { const c = selCompound(); if (c && rxHasRows(c)) { c.procAuto = c.procedure; autoCompound(c, 'rx.scale'); } } if (path === 'spell' && val) loadSpell(); }
         else if (scope === 'sty') {
-            const st = p.style, num = /size$|^page\.(mt|ml|start)$|^line$|^after$/.test(path);
+            // font sizes, margins, first page number and spacing are numbers; the page size ("A4", "Letter") is not
+            const st = p.style, num = /^el\.\w+\.size$|^page\.(mt|ml|start)$|^line$|^after$/.test(path);
             let v = val;
             if (num) { v = Number(val); if (!Number.isFinite(v) || val === '') return false; }
             setPath(st, path, v);
