@@ -43,6 +43,22 @@
         const o = Object.assign({}, d, s);
         o.page = Object.assign({}, d.page, s.page);
         o.el = {}; ELEMENTS.forEach(([k]) => { o.el[k] = Object.assign({}, d.el[k], (s.el || {})[k]); });
+        // the style is written into the page's CSS: keep only values of the expected shape (a project file is untrusted)
+        const okNum = (v, lo, hi, dv) => (typeof v === 'number' && v >= lo && v <= hi ? v : dv);
+        ELEMENTS.forEach(([k]) => {
+            const e = o.el[k], de = d.el[k];
+            e.font = typeof e.font === 'string' && /^[A-Za-z0-9 _-]{1,40}$/.test(e.font) ? e.font : de.font;
+            e.size = okNum(e.size, 4, 48, de.size);
+            e.color = typeof e.color === 'string' && /^#[0-9a-f]{6}$/i.test(e.color) ? e.color : de.color;
+            e.b = !!e.b; e.i = !!e.i;
+        });
+        const pg = o.page, dp = d.page;
+        if (!PAGES[pg.size]) pg.size = dp.size;
+        ['mt', 'mb', 'ml', 'mr'].forEach(k => { pg[k] = okNum(pg[k], 0, 10, dp[k]); });
+        pg.start = Number.isInteger(pg.start) && pg.start >= 0 && pg.start < 10000 ? pg.start : dp.start;
+        pg.prefix = typeof pg.prefix === 'string' ? pg.prefix.replace(/[^A-Za-z0-9.\-]/g, '').slice(0, 6) : dp.prefix;
+        ['line', 'after'].forEach(k => { if (k in o && k in d) o[k] = okNum(o[k], 0, 40, d[k]); });
+        if (!['justify', 'left'].includes(o.align)) o.align = d.align;
         return o;
     }
 

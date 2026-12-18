@@ -1089,7 +1089,7 @@ ${chk('b3Smaller', S.smaller, 'Move the smaller side automatically', 'When you p
             return `<p class="b3h">Click atoms, or drag a loop around them (Shift-drag adds). Double-click selects a whole molecule. Alt-drag turns the view.</p>
 <div class="b3n"><b>${S.pick.size}</b> atom${S.pick.size === 1 ? '' : 's'} selected</div>
 <div class="b3r">${btn('pk-all', 'All')}${btn('pk-none', 'None')}${btn('pk-inv', 'Invert')}${btn('pk-mol', 'Whole molecule', 'Add every atom bonded (through any path) to the selection')}${btn('pk-grow', '+1 bond', 'Add the atoms one bond further')}</div>
-<div class="b3r"><select id="b3PkEl" aria-label="Element">${els.map(e => `<option>${e}</option>`).join('')}</select>${btn('pk-el', 'Select element')}</div>
+<div class="b3r"><select id="b3PkEl" aria-label="Element">${els.map(e => `<option>${esc(e)}</option>`).join('')}</select>${btn('pk-el', 'Select element')}</div>
 <div class="b3r"><input type="text" id="b3PkNum" placeholder="Atom numbers: 1-5, 8" aria-label="Atom numbers" spellcheck="false">${btn('pk-num', 'Select')}</div>
 <div class="b3r">${btn('pk-del', 'Delete', 'Delete the selected atoms (Del)', 'warn' + (S.pick.size ? '' : ' dis'))}${btn('frag-pick', 'Save as fragment…', 'Save the selected atoms to My fragments. Pick one hydrogen too to choose where the fragment attaches', S.pick.size ? '' : 'dis')}</div>`;
         }
@@ -1138,7 +1138,7 @@ ${rows ? '<div class="b3sub">On screen</div>' + rows + `<div class="b3r">${btn('
             if (!has) return '<p class="b3h">Draw or open a molecule first, or paste coordinates (element x y z per line) here and Apply.</p><textarea id="b3Co" class="b3co" spellcheck="false"></textarea><div class="b3r">' + btn('co-apply', 'Apply') + '</div>';
             const seg = v => `<button type="button" class="b3b${S.coordTab === v[0] ? ' on' : ''}" data-x="co-tab" data-v="${v[0]}">${v[1]}</button>`;
             let body;
-            if (S.coordTab === 'table') body = `<div class="b3tbl"><table><thead><tr><th>#</th><th></th><th>x</th><th>y</th><th>z</th></tr></thead><tbody>${B.g.atoms.map((a, i) => { const p = P(i); return `<tr><td>${i + 1}</td><td>${a.el}</td>${p.map((v, k) => `<td><input type="number" step="0.01" data-ti="${i}" data-tk="${k}" value="${v.toFixed(4)}"></td>`).join('')}</tr>`; }).join('')}</tbody></table></div>`;
+            if (S.coordTab === 'table') body = `<div class="b3tbl"><table><thead><tr><th>#</th><th></th><th>x</th><th>y</th><th>z</th></tr></thead><tbody>${B.g.atoms.map((a, i) => { const p = P(i); return `<tr><td>${i + 1}</td><td>${esc(a.el)}</td>${p.map((v, k) => `<td><input type="number" step="0.01" data-ti="${i}" data-tk="${k}" value="${v.toFixed(4)}"></td>`).join('')}</tr>`; }).join('')}</tbody></table></div>`;
             else body = `<textarea id="b3Co" class="b3co" spellcheck="false" aria-label="Coordinates">${esc(S.coordText !== null ? S.coordText : S.coordTab === 'zmat' ? zmText() : xyzText())}</textarea>`;
             return `<div class="b3r b3seg">${[['xyz', 'XYZ'], ['zmat', 'Z-matrix'], ['table', 'Table']].map(seg).join('')}</div>${body}
 <div class="b3r">${btn('co-apply', 'Apply', 'Apply the edited coordinates (one undo step)', 'pri')}${btn('co-copy', 'Copy')}${btn('co-revert', 'Revert', 'Back to the coordinates on screen')}</div>

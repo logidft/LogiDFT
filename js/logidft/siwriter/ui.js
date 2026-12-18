@@ -271,6 +271,7 @@
         if (has(b.cap)) out.push({ k, g, kind: 'cap', html: F.toHTML(F.richText(b.cap, { refNumber: refNum })) });
         return out;
     }
+    const cssColour = v => typeof v === 'string' && /^#[0-9a-f]{3}(?:[0-9a-f]{3})?$/i.test(v.trim()) ? v.trim() : '';
     function tableItems(k, b, refNum) {
         const G = geom(), W = G.bodyW, rows = b.rows || [], n = Math.max(1, ...rows.map(r => r.cells.reduce((a, c) => a + (c.span || 1), 0)));
         let cols = (b.cols || []).slice(0, n); if (cols.length !== n || cols.some(x => !(x > 0))) cols = Array(n).fill(1 / n);
@@ -286,7 +287,8 @@
                 const span = c.span || 1, cw = cols.slice(ci0, ci0 + span).reduce((a, x) => a + x, 0) * W - 10; ci0 += span;
                 const L = figLayout(c.imgs, 1, cw);
                 const txt = has(c.t) ? F.toHTML(F.richText(c.t, { refNumber: refNum })) : '';
-                return { span, fill: c.fill || '', color: c.color || '', align: c.align || 'center', vm: !!c.vm, imgs: L, html: (L.length ? `<div class="tpic">${picHTML(L, 'Table picture')}</div>` : '') + txt };
+                // colours and alignment go into a style attribute: only a hex colour and a known keyword get through (a project file is untrusted)
+                return { span, fill: cssColour(c.fill), color: cssColour(c.color), align: ['left', 'center', 'right', 'justify'].includes(c.align) ? c.align : 'center', vm: !!c.vm, imgs: L, html: (L.length ? `<div class="tpic">${picHTML(L, 'Table picture')}</div>` : '') + txt };
             });
             const td = cells.map(c => `<td${c.span > 1 ? ` colspan="${c.span}"` : ''} class="${c.vm ? 'vm' : ''}" style="text-align:${c.align}${c.fill ? `;background:${c.fill}` : ''}${c.color ? `;color:${c.color}` : ''}">${c.vm ? '' : c.html}</td>`).join('');
             out.push({ k, kind: 'trow', tid: b.id, thead: !!r.h, g: 'tb:' + b.id, cols, cells, keepNext: !!r.h && ri + 1 < rows.length,
@@ -712,6 +714,14 @@
         if (o.preview) await SIW.store.put(id + '~olepv', o.preview);
         for (let i = 0; i < o.floats.length; i++) { await SIW.store.put(`${id}~f${i}ole`, o.floats[i].data); await SIW.store.put(`${id}~f${i}olepv`, o.floats[i].preview); }
         return { prog: o.prog, ext: o.ext, noBase: o.noBase || undefined, bw: o.bw, bh: o.bh, floats: o.floats.map(f => ({ prog: f.prog, ext: f.ext, dx: f.dx, dy: f.dy, w: f.w, h: f.h })) };
+    }
+    /** Deletes stored pictures the open project no longer uses (left behind when another project or a Word SI replaced it),
+     *  so unpublished spectra do not linger in this browser. Run only when the whole project is in place, never mid-import. */
+    async function pruneStore() {
+        try {
+            const keep = new Set(allImageIds(true)), all = await SIW.store.keys();
+            for (const id of all || []) if (!keep.has(id)) await SIW.store.del(id).catch(() => {});
+        } catch (e) { /* storage unavailable: nothing to clean */ }
     }
     function allImageIds(withOle) {
         const p = P(), ids = [];
@@ -1412,6 +1422,7 @@
         S.P = np; S.sel = { kind: 'meta' }; S.tab = 'edit'; S.unmatched = [];
         await SIW.store.warm(allImageIds());
         changed(true); toast(`Opened ${name}.`, 'ok');
+        pruneStore();
     }
 
     // ------------------------------------------------------------------ import from Word
@@ -1452,6 +1463,7 @@
             if (lost) S.importReport.lines.push(`${lost} picture${lost === 1 ? '' : 's'} could not be stored in this browser (storage full?).`);
             await SIW.store.warm(allImageIds());
             changed(true);
+            pruneStore();
             S.tab = 'checks'; S.keepScroll = false; renderAll();
             if (P().settings.spell !== false) loadSpell();
             const n = res.project.compounds.length;
@@ -1706,8 +1718,11 @@
     function show() {
         build();
         if (!S.P) {
-            S.P = M.load() || M.newProject();
-            // pictures live in IndexedDB: make them displayable, then redraw the pages
+            const saved = M.load();
+            S.P = saved || M.newProject();
+            // pictures live in IndexedDB: make them displayable, then redraw the pages; drop leftovers of earlier projects
+            // (only when the saved project was read, so an unreadable save never costs its pictures)
+            if (saved) pruneStore();
             SIW.store.warm(allImageIds()).then(missing => { renderPreview(); if (missing.length) toast(`${missing.length} picture${missing.length === 1 ? ' is' : 's are'} missing from this browser: add ${missing.length === 1 ? 'it' : 'them'} again or open the saved project.`, 'error'); }).catch(() => {});
         }
         renderAll();

@@ -408,7 +408,7 @@
             const ad = normAdduct(s); if (ad) h.adduct = ad;
             const calc = /calc(?:d|ulated)?\.?\s*(?:for\s*([^\s:=,]+(?:\s*[+\-−]\s*(?=[\s:=,]))?))?[^0-9]{0,40}?(\d+\.\d{2,})/i.exec(s);
             const found = /found\s*[:=]?\s*(\d+\.\d{2,})/i.exec(s);
-            // "HRMS (ESI): C15H20ONa [M+Na]+ 239.1412; found …" (no "calcd for")
+            // "HRMS (ESI): C10H12O2Na [M+Na]+ 187.0730; found …" (no "calcd for")
             const bare = !calc && /[:)]\s*((?:[A-Z][a-z]?\d*){2,})\s*\[\s*M[^\]]*\]\s*\d?\s*[+\-−–]?\s*[:=]?\s*(\d+\.\d{2,})/.exec(s);
             if (bare) { h.calcd = bare[2]; const neu = neutralFromIon(bare[1], h.adduct); if (neu) { if (!c.formula) c.formula = neu; h.formula = neu; } }
             if (calc) { h.calcd = calc[2]; if (calc[1]) { const ion = calc[1].replace(/[\[\]()]|M[+\-]/g, ''); const neu = neutralFromIon(ion, h.adduct); if (neu) { if (!c.formula) c.formula = neu; h.formula = neu; } } }

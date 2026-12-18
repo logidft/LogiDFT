@@ -254,15 +254,16 @@
     // ------------------------------------------------------------------ SI document (Word / PDF)
 
     const LIBS = {
-        docx: { url: 'https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js', get: () => root.docx },
-        jspdf: { url: 'https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js', get: () => root.jspdf && root.jspdf.jsPDF }
+        // pinned versions with Subresource Integrity: a changed file on the CDN is refused, not run
+        docx: { url: 'https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js', sri: 'sha384-4xaIisuLEy2lo2HkB2C4rEf7v8jbTb2kuogX6TkuEt9feTWKBSFSOzsqNNbV+sKh', get: () => root.docx },
+        jspdf: { url: 'https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js', sri: 'sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk', get: () => root.jspdf && root.jspdf.jsPDF }
     };
     function loadLib(name) {
         const L = LIBS[name];
         if (L.get()) return Promise.resolve(L.get());
         return new Promise((resolve, reject) => {
             const sc = doc.createElement('script');
-            sc.src = L.url; sc.async = true; sc.crossOrigin = 'anonymous';
+            sc.src = L.url; sc.async = true; sc.crossOrigin = 'anonymous'; sc.integrity = L.sri; sc.referrerPolicy = 'no-referrer';
             sc.onload = () => (L.get() ? resolve(L.get()) : reject(new Error('library did not initialise')));
             sc.onerror = () => reject(new Error('could not download the ' + name + ' library (offline or blocked?)'));
             doc.head.appendChild(sc);
@@ -1214,7 +1215,8 @@
         if (typeof l.title !== 'string') l.title = l.fileName.replace(/\.[^/.]+$/, '');
         if (typeof l.terminatedNormally !== 'boolean') l.terminatedNormally = null;
         l.warnings = l.warnings.filter(w => typeof w === 'string');
-        l.atoms = l.atoms.map(a => ({ symbol: a.symbol.slice(0, 3), atomicNum: Number.isInteger(a.atomicNum) ? a.atomicNum : (NS.SYMBOL_TO_NUM && NS.SYMBOL_TO_NUM[a.symbol]) || 0, x: a.x, y: a.y, z: a.z }));
+        const symOf = s => String(s).replace(/[^A-Za-z]/g, '').slice(0, 3) || 'X';   // element symbols are letters only: nothing else reaches the drawings
+        l.atoms = l.atoms.map(a => ({ symbol: symOf(a.symbol), atomicNum: Number.isInteger(a.atomicNum) ? a.atomicNum : (NS.SYMBOL_TO_NUM && NS.SYMBOL_TO_NUM[a.symbol]) || 0, x: a.x, y: a.y, z: a.z }));
         if (!arrNum(l.freqs)) l.freqs = [];
         if (!arrNum(l.irIntensities)) l.irIntensities = [];
         if (!arrNum(l.imaginaryFreqs)) l.imaginaryFreqs = [];
@@ -1225,13 +1227,13 @@
         l.charges = charges;
         const o = l.orbitals;
         l.orbitals = o && typeof o === 'object' && num(o.homo) ? { homo: o.homo, lumo: num(o.lumo) ? o.lumo : null, homoAlpha: num(o.homoAlpha) ? o.homoAlpha : o.homo, lumoAlpha: num(o.lumoAlpha) ? o.lumoAlpha : null, homoBeta: num(o.homoBeta) ? o.homoBeta : null, lumoBeta: num(o.lumoBeta) ? o.lumoBeta : null } : null;
-        l.nmr = Array.isArray(l.nmr) ? l.nmr.filter(r => r && Number.isInteger(r.atom) && typeof r.symbol === 'string' && num(r.iso)).map(r => ({ atom: r.atom, symbol: r.symbol.slice(0, 3), iso: r.iso, aniso: num(r.aniso) ? r.aniso : 0 })) : [];
+        l.nmr = Array.isArray(l.nmr) ? l.nmr.filter(r => r && Number.isInteger(r.atom) && typeof r.symbol === 'string' && num(r.iso)).map(r => ({ atom: r.atom, symbol: symOf(r.symbol), iso: r.iso, aniso: num(r.aniso) ? r.aniso : 0 })) : [];
         l.excitations = Array.isArray(l.excitations) ? l.excitations.filter(e => e && num(e.eV) && num(e.nm) && num(e.f)).map(e => ({ n: Number.isInteger(e.n) ? e.n : 0, label: String(e.label || '').slice(0, 20), eV: e.eV, nm: e.nm, f: e.f })) : [];
         l.optSteps = Array.isArray(l.optSteps) ? l.optSteps.filter(st => st && Array.isArray(st.conv)).map(st => ({ energy: num(st.energy) ? st.energy : null, conv: st.conv.filter(c => c && typeof c.name === 'string' && num(c.threshold)).map(c => ({ name: c.name.slice(0, 30), value: num(c.value) ? c.value : null, threshold: c.threshold, ok: !!c.ok })) })) : [];
         const okAtoms = a => Array.isArray(a) && a.every(x => x && typeof x.symbol === 'string' && num(x.x) && num(x.y) && num(x.z));
         const p = l.path;
         l.path = p && typeof p === 'object' && ['irc', 'scan', 'neb'].includes(p.kind) && Array.isArray(p.points)
-            ? { kind: p.kind, xLabel: String(p.xLabel || '').slice(0, 80), points: p.points.filter(q => q && num(q.x)).map(q => ({ x: q.x, energy: num(q.energy) ? q.energy : null, atoms: okAtoms(q.atoms) ? q.atoms : null })) } : null;
+            ? { kind: p.kind, xLabel: String(p.xLabel || '').slice(0, 80), points: p.points.filter(q => q && num(q.x)).map(q => ({ x: q.x, energy: num(q.energy) ? q.energy : null, atoms: okAtoms(q.atoms) ? q.atoms.map(a => ({ symbol: symOf(a.symbol), x: a.x, y: a.y, z: a.z })) : null })) } : null;
         const t = l.thermoInfo;
         l.thermoInfo = t && typeof t === 'object' ? { T: num(t.T) ? t.T : null, P: num(t.P) ? t.P : null, mass: num(t.mass) ? t.mass : null, rotTemps: arrNum(t.rotTemps) ? t.rotTemps : [], symNumber: num(t.symNumber) ? t.symNumber : null, linear: !!t.linear, baseQs: t.baseQs === 'grimme' ? 'grimme' : undefined } : null;
         l.spin = l.spin && num(l.spin.value) ? { value: l.spin.value, ideal: num(l.spin.ideal) ? l.spin.ideal : null } : null;

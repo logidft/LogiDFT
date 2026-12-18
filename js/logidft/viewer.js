@@ -221,7 +221,7 @@
                         text = (c >= 0 ? '+' : '−') + Math.abs(c).toFixed(2);
                     }
                     const p = proj([a.x, a.y, a.z]);
-                    labels += `<text x="${p[0].toFixed(1)}" y="${(p[1] + 4).toFixed(1)}" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" font-weight="600" fill="#0f172a" stroke="#fff" stroke-width="3" paint-order="stroke">${text}</text>`;
+                    labels += `<text x="${p[0].toFixed(1)}" y="${(p[1] + 4).toFixed(1)}" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" font-weight="600" fill="#0f172a" stroke="#fff" stroke-width="3" paint-order="stroke">${NS.escapeHtml(text)}</text>`;
                 });
             }
             const k = scale || 1;

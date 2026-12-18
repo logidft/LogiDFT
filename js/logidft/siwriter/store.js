@@ -47,6 +47,12 @@
     }
 
     // ------------------------------------------------------------------ libraries (pinned versions, loaded on first use)
+    // pinned versions with Subresource Integrity (SRI): a file changed on the CDN is refused instead of run
+    const SRI = {
+        'https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js': 'sha384-4xaIisuLEy2lo2HkB2C4rEf7v8jbTb2kuogX6TkuEt9feTWKBSFSOzsqNNbV+sKh',
+        'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js': 'sha384-SnzOobpRMLXZ52iJvZm/C0fYw0OQemTXzTjIsdsfMcrCtCEe9qgzxTd3RSklO5x2',
+        'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js': 'sha384-/1qUCSGwTur9vjf/z9lmu/eCUYbpOTgSjmpbMQZ1/CtX2v/WcAIKqRv+U1DUCG6e'
+    };
     const LIBS = {
         docx: { src: ['https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js'], get: () => root.docx },
         pdfjs: {
@@ -59,7 +65,9 @@
     function script(src) {
         return new Promise((resolve, reject) => {
             const sc = root.document.createElement('script');
-            sc.src = src; sc.async = false; sc.crossOrigin = 'anonymous';
+            sc.src = src; sc.async = false; sc.crossOrigin = 'anonymous'; sc.referrerPolicy = 'no-referrer';
+            if (!SRI[src]) { reject(new Error('Refusing to load an unpinned script: ' + src)); return; }
+            sc.integrity = SRI[src];
             sc.onload = resolve;
             sc.onerror = () => reject(new Error('Could not download ' + src.split('/npm/')[1].split('/')[0] + ' (offline or blocked?).'));
             root.document.head.appendChild(sc);

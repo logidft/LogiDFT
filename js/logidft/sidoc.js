@@ -273,7 +273,7 @@
                 const w = Math.max(1, 2 * PUB_BOND_R * it.s * (it.metal ? 0.85 : 1));
                 return `<line x1="${f(it.a[0])}" y1="${f(it.a[1])}" x2="${f(it.b[0])}" y2="${f(it.b[1])}" stroke="${mix(bondCol, fg)}" stroke-width="${w.toFixed(2)}" stroke-linecap="round"/>`;
             }
-            const a = atoms[it.atom], p = P[it.atom], key = a.symbol + '_' + Math.round(fg * 24);
+            const a = atoms[it.atom], p = P[it.atom], key = idSafe(a.symbol) + '_' + Math.round(fg * 24);
             used[key] = { sym: a.symbol, fog: fg };
             const r = Math.max(2, rad(a) * p[3]);
             return `<circle cx="${f(p[0])}" cy="${f(p[1])}" r="${r.toFixed(2)}" fill="url(#${id}${key})" stroke="${mix('#111111', fg)}" stroke-width="${Math.max(0.6, 0.045 * r).toFixed(2)}"/>`;
@@ -345,7 +345,7 @@
                 const [p1, p2] = it.seg, col = style === 'ballstick' ? bondCol : colourOf(it.el);
                 return `<line x1="${f(X(p1))}" y1="${f(Y(p1))}" x2="${f(X(p2))}" y2="${f(Y(p2))}" stroke="${col}" stroke-width="${(style === 'wire' ? bw : bw * it.k).toFixed(1)}" stroke-linecap="${style === 'ballstick' ? 'round' : 'butt'}"/>`;
             }
-            const a = atoms[it.atom], p = Q[it.atom], sym = a.symbol;
+            const a = atoms[it.atom], p = Q[it.atom], sym = idSafe(a.symbol);
             used[sym] = true;
             const r = Math.max(style === 'stick' ? bw * p[3] / 2 : 2, rad(a) * sc * p[3]);
             return `<circle cx="${f(X(p))}" cy="${f(Y(p))}" r="${r.toFixed(1)}" fill="url(#${id}${sym})"${style === 'stick' ? '' : ' stroke="#303030" stroke-width="0.4"'}/>`;
@@ -420,6 +420,8 @@
 
     // ------------------------------------------------------------------ HTML preview
 
+    /** An element symbol as it may appear inside an SVG id / url(#…) reference. */
+    const idSafe = s => String(s).replace(/[^A-Za-z0-9]/g, '') || 'X';
     function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 
     function previewHTML(m, figureSvg) {

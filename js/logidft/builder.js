@@ -663,7 +663,7 @@ ${plan && plan.ring ? '<div class="bhint">The rest of the molecule is relaxed au
 
     // ------------------------------------------------------------------ file import
     function import3D(atoms, bonds, title, charge) {
-        const at = atoms.map(a => ({ el: a.el, x: a.x, y: a.y, z: a.z, charge: a.charge || 0 }));
+        const at = atoms.map(a => ({ el: String(a.el).replace(/[^A-Za-z]/g, '').slice(0, 3) || 'X', x: a.x, y: a.y, z: a.z, charge: a.charge || 0 }));
         const bd = bonds || C.perceiveBonds3D(at);
         B.g = graphFrom3D(at, bd);
         B.x = new Float64Array(at.length * 3); at.forEach((a, i) => { B.x[3 * i] = a.x; B.x[3 * i + 1] = a.y; B.x[3 * i + 2] = a.z; });

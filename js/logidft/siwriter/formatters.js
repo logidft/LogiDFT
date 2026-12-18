@@ -168,7 +168,7 @@
             s = s.slice(head.index + head[0].length);
         }
         s = s.replace(/^.*?(?:δ\s*)+/, '').replace(/^delta\s*=?\s*/i, '').replace(/\s*ppm\.?\s*$/i, '');
-        // a sentence after the list ("… 22.1. Two carbons were not resolved at 101 MHz.") is kept as a note
+        // a sentence after the list ("… 14.2. One carbon was not observed.") is kept as a note
         const tail = /\.\s+([A-Z][^()]*?)\.?\s*$/.exec(s);
         if (tail && !/^\d/.test(tail[1]) && /\b(not|resolved|overlap|observed|visible|obscured|broad|signals?|carbons?|protons?|peaks?|isomer|rotamer|mixture|ratio)\b/i.test(tail[1])) { res.tail = tail[1].trim() + '.'; s = s.slice(0, tail.index); }
         s = s.replace(/[.;]\s*$/, '');

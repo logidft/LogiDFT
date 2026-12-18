@@ -39,6 +39,8 @@ Files are read in your browser. LogiDFT has no upload, no server-side storage an
 
 - **Analyse and Builder** keep their work until the page is closed. Save a project to keep it (Analyse: **Save project**, a `.logidft` file).
 - **SI Writer** saves the open project in the browser as you type (pictures included), so it is still there when you open the page again. Use **Save project** for a `.json` file you can move to another computer or back up.
+- **On a shared computer**, remove your SI Writer work when you finish: **Save project** to keep a copy, then **New** empties the project and deletes its pictures from the browser. Opening another project or importing a Word SI also deletes the pictures the previous project used.
+- **Only open project files from people you trust.** LogiDFT checks what it reads from them, but a project file is still someone else's data.
 
 ## Citing LogiDFT
 
