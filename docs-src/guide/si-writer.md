@@ -26,6 +26,8 @@ For each compound you enter the name, label, procedure, appearance, yield and da
 
 **Draw / Find Structure** (next to the compound name) and the ✎ button on each row of the reaction table open a drawing window with the Builder's drawing tools. Draw the structure, paste it (MOL text or SMILES; in ChemDraw use Edit ▸ Copy As ▸ MOL Text), or search PubChem by name, CAS No. or SMILES.
 
+**Periodic Table** in the drawing toolbar picks any element the formula and mass calculations know (45 elements, including Li, Mg, Ti, Fe, Co, Ni, Cu, Zn, Ru, Rh, Pd, Ag, Ir, Pt and Au); the button shows the element in use.
+
 - **Worked out from the drawing, offline:** molecular formula, MW, the exact mass of the compound's HRMS ion, the calculated elemental analysis and the SMILES. Nothing is sent anywhere for these.
 - **From PubChem, only when you click:** IUPAC name, CAS No., PubChem CID, common name and other names. A search sends only what you type; **Look Up This Drawing in PubChem** sends the structure as SMILES.
 - **Use for Compound** fills the name, formula (the HRMS formula follows) and CAS No., and keeps the drawing with the compound so it opens again with **Edit Structure**. **Add as Reagent** and the ✎ button fill a reagent row: the common name, the MW (so the amount is worked out) and the CAS No. Values already filled in are only replaced after you confirm.

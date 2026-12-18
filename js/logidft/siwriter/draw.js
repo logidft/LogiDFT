@@ -24,6 +24,21 @@
         ['wedge', '◀', 'Wedge bond'], ['hash', '┅', 'Hashed bond'], ['charge+', '+', 'Positive charge'], ['charge-', '−', 'Negative charge'],
         ['move', 'Move', 'Move atoms'], ['lasso', 'Select', 'Lasso select'], ['erase', 'Erase', 'Erase']];
     const ELEMENTS = ['C', 'N', 'O', 'S', 'F', 'Cl', 'Br', 'I', 'P', 'B', 'Si', 'H'];
+    // periods 1-6 by group (1-18); '' = empty cell. Elements the formula and mass calculations know can be picked.
+    const PT = [
+        ['H', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', 'He'],
+        ['Li', 'Be', '', '', '', '', '', '', '', '', '', '', 'B', 'C', 'N', 'O', 'F', 'Ne'],
+        ['Na', 'Mg', '', '', '', '', '', '', '', '', '', '', 'Al', 'Si', 'P', 'S', 'Cl', 'Ar'],
+        ['K', 'Ca', 'Sc', 'Ti', 'V', 'Cr', 'Mn', 'Fe', 'Co', 'Ni', 'Cu', 'Zn', 'Ga', 'Ge', 'As', 'Se', 'Br', 'Kr'],
+        ['Rb', 'Sr', 'Y', 'Zr', 'Nb', 'Mo', 'Tc', 'Ru', 'Rh', 'Pd', 'Ag', 'Cd', 'In', 'Sn', 'Sb', 'Te', 'I', 'Xe'],
+        ['Cs', 'Ba', 'La', 'Hf', 'Ta', 'W', 'Re', 'Os', 'Ir', 'Pt', 'Au', 'Hg', 'Tl', 'Pb', 'Bi', 'Po', 'At', 'Rn']];
+    function ptHTML() {
+        const C = NS.chem, ok = e => C.known(e) && SIW.chem.AVG[e] !== undefined;
+        return `<div class="swd-ptg" role="grid" aria-label="Periodic table">${PT.map(row => row.map(e => !e ? '<span></span>'
+            : ok(e) ? `<button type="button" class="swd-pe" data-swd="pt-el" data-el="${e}" title="${e}">${e}</button>`
+            : `<button type="button" class="swd-pe" disabled title="${e}: not supported by the formula and mass calculations">${e}</button>`).join('')).join('')}</div>
+            <p class="swd-pth">Pick an element, then click an atom or empty space in the drawing. Greyed-out elements are not supported.</p>`;
+    }
 
     /** A CAS Registry Number with a correct check digit. */
     function isCAS(s) {
@@ -141,11 +156,11 @@
    <button type="button" class="sw-bt pri" data-swd="search">Search PubChem</button></div>
   <div class="swd-hits" id="swdHits" aria-live="polite"></div>
   <div class="swd-tools" id="swdTools">${TOOLS.map(([t, l, ti]) => `<button type="button" class="swd-t" data-swd="tool" data-t="${t}" title="${ti}">${l}</button>`).join('')}<span class="swd-sep"></span>
-   ${ELEMENTS.map(e => `<button type="button" class="swd-t" data-swd="el" data-el="${e}" title="Atom ${e}">${e}</button>`).join('')}<span class="swd-sep"></span>
+   ${ELEMENTS.map(e => `<button type="button" class="swd-t" data-swd="el" data-el="${e}" title="Atom ${e}">${e}</button>`).join('')}<button type="button" class="swd-t" data-swd="pt" id="swdPtBtn" title="Periodic table: pick any element" aria-haspopup="true" aria-expanded="false">Periodic Table</button><span class="swd-sep"></span>
    <select id="swdRing" aria-label="Ring">${RINGS.map((r, i) => `<option value="${i}">${r[1]}</option>`).join('')}</select><button type="button" class="swd-t" data-swd="ring" title="Place a ring: click empty space, an atom or a bond">Ring</button>
    <select id="swdGroup" aria-label="Group">${GROUPS.map((g, i) => `<option value="${i}">${g[0]}</option>`).join('')}</select><button type="button" class="swd-t" data-swd="group" title="Attach a group: click an atom">Group</button><span class="swd-sep"></span>
    <button type="button" class="swd-t" data-swd="undo" title="Undo (Ctrl+Z)">↶</button><button type="button" class="swd-t" data-swd="redo" title="Redo (Ctrl+Y)">↷</button><button type="button" class="swd-t" data-swd="clean" title="Tidy the drawing">Clean-up</button><button type="button" class="swd-t" data-swd="clear" title="Clear the drawing">Clear</button></div>
-  <div class="swd-cv"><canvas id="swdCanvas" aria-label="2D structure drawing"></canvas><p class="swd-hint">Draw here, or paste MOL text or SMILES (Ctrl+V; in ChemDraw: Edit ▸ Copy As ▸ MOL Text). Same tools as the Builder.</p></div>
+  <div class="swd-cv"><div class="swd-pt" id="swdPt" hidden></div><canvas id="swdCanvas" aria-label="2D structure drawing"></canvas><p class="swd-hint">Draw here, or paste MOL text or SMILES (Ctrl+V; in ChemDraw: Edit ▸ Copy As ▸ MOL Text). Same tools as the Builder.</p></div>
  </div>
  <div class="swd-r">
   <div class="swd-sec">Worked Out from the Drawing <span class="swd-badge ok">offline, nothing sent</span></div>
@@ -162,6 +177,8 @@
         d.addEventListener('click', onClick);
         d.addEventListener('change', e => { if (e.target.id === 'swdRing') pickTool('ring'); else if (e.target.id === 'swdGroup') pickTool('group'); else if (e.target.dataset.use !== undefined) refreshButtons(); });
         d.addEventListener('close', () => { S.token++; });
+        d.addEventListener('cancel', e => { if (!$('#swdPt', d).hidden) { e.preventDefault(); showPT(false); $('#swdPtBtn', d).focus(); } });
+        $('#swdCanvas', d).addEventListener('pointerdown', () => { if (!$('#swdPt', d).hidden) showPT(false); }, true);
         $('#swdQ', d).addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); search(); } });
         d.addEventListener('paste', e => { if (S.sk && e.target === S.sk.cv) S.sk.handlePaste(e); });
         S.dlg = d;
@@ -177,11 +194,21 @@
             const k = e.key.toLowerCase(); if (k === 'z') { e.preventDefault(); if (e.shiftKey) S.sk.redo(); else S.sk.undo(); } else if (k === 'y') { e.preventDefault(); S.sk.redo(); }
         });
     }
+    function showPT(on) {
+        const box = $('#swdPt', S.dlg);
+        if (on && !box.innerHTML) box.innerHTML = ptHTML();
+        box.hidden = !on; $('#swdPtBtn', S.dlg).setAttribute('aria-expanded', String(!!on));
+        if (on) { const b = box.querySelector('.swd-pe:not([disabled])'); if (b) b.focus(); }
+    }
     function say(t, bad) { const m = $('#swdMsg', S.dlg); m.textContent = t || ''; m.classList.toggle('bad', !!bad); }
     function pickTool(t, el) {
         S.dlg.querySelectorAll('.swd-t.on').forEach(b => b.classList.remove('on'));
         let btn;
-        if (t === 'atom') { S.sk.setTool('atom', { element: el }); btn = S.dlg.querySelector(`[data-swd=el][data-el="${el}"]`); }
+        const ptb = $('#swdPtBtn', S.dlg); ptb.textContent = 'Periodic Table';
+        if (t === 'atom') {
+            S.sk.setTool('atom', { element: el }); btn = S.dlg.querySelector(`[data-swd=el][data-el="${el}"]`);
+            if (!btn) { btn = ptb; ptb.textContent = 'Periodic Table: ' + el; }
+        }
         else if (t === 'ring') { const r = RINGS[Number($('#swdRing', S.dlg).value) || 0]; S.sk.setTool('ring', { ringN: r[0], arom: !!r[2] }); btn = S.dlg.querySelector('[data-swd=ring]'); }
         else if (t === 'group') { const g = GROUPS[Number($('#swdGroup', S.dlg).value) || 0]; S.sk.setTool('group', { group: g[1] }); btn = S.dlg.querySelector('[data-swd=group]'); }
         else { S.sk.setTool(t); btn = S.dlg.querySelector(`[data-swd=tool][data-t="${t}"]`); }
@@ -298,6 +325,8 @@
         if (a === 'hit') { choose(Number(t.dataset.i), 0, !S.pc || !S.pc.fromDrawing).catch(err => say(err.message, true)); return; }
         if (a === 'tool') { pickTool(t.dataset.t); return; }
         if (a === 'el') { pickTool('atom', t.dataset.el); return; }
+        if (a === 'pt') { showPT($('#swdPt', S.dlg).hidden); return; }
+        if (a === 'pt-el') { pickTool('atom', t.dataset.el); showPT(false); S.sk.cv.focus(); return; }
         if (a === 'ring' || a === 'group') { pickTool(a); return; }
         if (a === 'undo') { S.sk.undo(); return; }
         if (a === 'redo') { S.sk.redo(); return; }
@@ -332,7 +361,7 @@
         S.sk.resize();
         const m = cleanMol(S.opts.mol);
         S.sk.setMol(m || { atoms: [], bonds: [] });
-        pickTool('bond');
+        showPT(false); pickTool('bond');
         renderLocal(); renderPC(); renderHits();
         (m ? S.sk.cv : $('#swdQ', d)).focus();
         return true;

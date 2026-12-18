@@ -393,3 +393,9 @@ dialog.sw-draw[open]{display:flex}
 .swd-msg{flex:1;font-size:12px;color:var(--tx2)}.swd-msg.bad{color:var(--sw-warn)}
 .swd-f .sw-bt{height:30px;padding:0 14px;font-size:13px}
 @media (max-width:900px){.swd-b{grid-template-columns:1fr;grid-template-rows:minmax(300px,1fr) auto}.swd-l{border-right:0;border-bottom:1px solid var(--sw-line)}}
+.swd-pt{position:absolute;left:10px;top:8px;z-index:3;background:var(--bg2);border:1px solid var(--sw-line);border-radius:8px;padding:10px;box-shadow:0 12px 30px rgba(0,0,0,.35)}
+.swd-ptg{display:grid;grid-template-columns:repeat(18,32px);gap:3px}
+.swd-pe{height:28px;border-radius:4px;border:1px solid var(--sw-line);background:var(--bg4);color:var(--tx);font:600 11.5px Inter,system-ui,sans-serif;padding:0;cursor:pointer}
+.swd-pe:hover:not([disabled]),.swd-pe:focus-visible{background:var(--sw-blue);border-color:var(--sw-blue);color:#fff;outline:0}
+.swd-pe[disabled]{opacity:.3;cursor:default}
+.swd-pth{margin:8px 0 0;font-size:11px;color:var(--tx2)}
