@@ -1,5 +1,7 @@
 ---
 layout: home
+title: "LogiDFT | DFT Analysis, Molecule Builder & Supporting Information Writer"
+titleTemplate: false
 
 hero:
   name: LogiDFT

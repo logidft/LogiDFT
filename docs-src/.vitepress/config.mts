@@ -2,6 +2,8 @@ import { defineConfig } from 'vitepress'
 
 const APP = 'https://logidft.github.io/LogiDFT/'
 const REPO = 'https://github.com/logidft/LogiDFT'
+const SITE = 'https://logidft.github.io/LogiDFT/docs/'
+const OG_IMAGE = SITE + 'og-image.png'
 
 // The guide is served from /LogiDFT/docs/ next to the app (which stays at /LogiDFT/).
 // Build: npm run build (writes ../docs, which GitHub Pages serves from main).
@@ -15,8 +17,28 @@ export default defineConfig({
   appearance: 'dark',
   head: [
     ['link', { rel: 'icon', type: 'image/svg+xml', href: '/LogiDFT/docs/logo.svg' }],
-    ['meta', { name: 'theme-color', content: '#1b1b1f' }]
+    ['meta', { name: 'theme-color', content: '#1b1b1f' }],
+    // link previews (chat apps, social media): the landing page picture
+    ['meta', { property: 'og:type', content: 'website' }],
+    ['meta', { property: 'og:site_name', content: 'LogiDFT' }],
+    ['meta', { property: 'og:image', content: OG_IMAGE }],
+    ['meta', { property: 'og:image:width', content: '1200' }],
+    ['meta', { property: 'og:image:height', content: '630' }],
+    ['meta', { property: 'og:image:alt', content: 'LogiDFT landing page' }],
+    ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
+    ['meta', { name: 'twitter:image', content: OG_IMAGE }]
   ],
+  // each page's own title, description and address in its link preview
+  transformHead({ pageData, title, description }) {
+    const url = SITE + pageData.relativePath.replace(/(^|\/)index\.md$/, '$1').replace(/\.md$/, '.html')
+    return [
+      ['meta', { property: 'og:title', content: title }],
+      ['meta', { property: 'og:description', content: description }],
+      ['meta', { property: 'og:url', content: url }],
+      ['meta', { name: 'twitter:title', content: title }],
+      ['meta', { name: 'twitter:description', content: description }]
+    ]
+  },
   themeConfig: {
     logo: '/logo.svg',
     siteTitle: 'LogiDFT',
