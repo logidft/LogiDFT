@@ -4,7 +4,7 @@ The **Analyse** workspace reads Gaussian and ORCA output files and turns them in
 
 ## Adding files
 
-- Drop log files on the page, or use **Add log files** (<kbd>Ctrl</kbd>+<kbd>O</kbd>).
+- Drop log files on the page, or use **Add Log Files** (<kbd>Ctrl</kbd>+<kbd>O</kbd>).
 - Gaussian `.log` / `.out` and ORCA `.out` files are read; ORCA `.hess` files too.
 - A frequency job `name.log` and a single point `name_sp.log` are paired into one composite energy.
 
@@ -21,7 +21,7 @@ The **Analyse** workspace reads Gaussian and ORCA output files and turns them in
 
 ## Saving
 
-**Save project** (<kbd>Ctrl</kbd>+<kbd>S</kbd>) writes a `.logidft` file with the files and settings, which opens again later.
+**Save Project** (<kbd>Ctrl</kbd>+<kbd>S</kbd>) writes a `.logidft` file with the files and settings, which opens again later.
 
 ## Job health check
 

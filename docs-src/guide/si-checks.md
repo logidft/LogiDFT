@@ -19,5 +19,5 @@ The **Checks** tab lists errors and warnings, each with a link to the place to f
 - **Yield**: the mass, mmol and % yield against each other and the scale.
 - **NMR**: peak lists, multiplicities, *J* values and integrals against the formula.
 - **Data present**: missing data, spectra or procedures.
-- **Spelling and style**: chemistry-aware spelling, units and common SI phrasing, with one-click fixes.
+- **Spelling and style**: chemistry-aware spelling, units and common SI phrasing, with one-click fixes. Both *mol%* and *mol %* are accepted, as journals differ.
 - **Citations**: references cited and references listed.

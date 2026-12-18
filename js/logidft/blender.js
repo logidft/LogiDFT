@@ -761,7 +761,7 @@
         const low = plotted.length ? plotted.reduce((a, b) => (b.rel < a.rel ? b : a)) : null;
         $('#statLow').textContent = low ? `Lowest ${typeInfo().symbol}: ${low.label} (${signed(low.rel * f, d)} ${unitInfo().label})` : '';
         const wn = files.filter(x => x.warnings.length).length;
-        const sw = $('#statWarn'); sw.hidden = !wn; sw.textContent = `⚠ ${wn} structure${wn === 1 ? '' : 's'} with warnings`;
+        const sw = $('#statWarn'); sw.hidden = !wn; sw.textContent = `⚠ ${wn} Structure${wn === 1 ? '' : 's'} with Warnings`;
         $('#statRef').textContent = profile.ref ? `Reference: ${profile.ref.label}` : '';
         $('#statUnit').textContent = unitInfo().label;
         $('#statCount').textContent = `${state.logs.length} file${state.logs.length === 1 ? '' : 's'} · ${files.length} structure${files.length === 1 ? '' : 's'}${tsN.length ? ' · ' + tsN.length + ' TS' : ''}`;

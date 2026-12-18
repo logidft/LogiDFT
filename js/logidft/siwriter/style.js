@@ -8,8 +8,8 @@
     const SIW = NS.SIW = NS.SIW || {};
 
     const ELEMENTS = [
-        ['body', 'Body text'], ['h1', 'Heading 1'], ['h2', 'Heading 2'], ['cn', 'Compound name'],
-        ['bl', 'Data bullets'], ['cap', 'Spectrum caption'], ['ref', 'References']
+        ['body', 'Body Text'], ['h1', 'Heading 1'], ['h2', 'Heading 2'], ['cn', 'Compound Name'],
+        ['bl', 'Data Bullets'], ['cap', 'Spectrum Caption'], ['ref', 'References']
     ];
     const FONTS = ['Arial', 'Helvetica', 'Calibri', 'Times New Roman', 'Cambria', 'Georgia', 'Garamond'];
     const PAGES = { A4: [595.3, 841.9], Letter: [612, 792] };

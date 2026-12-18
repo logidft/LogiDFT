@@ -1,6 +1,6 @@
 /*
  * LogiDFT SI Writer - reference import.
- * Reads the files reference managers export and writes each entry in ACS style:
+ * Reads the files reference managers export and writes each entry in a publisher's style (ACS by default):
  *   RIS (.ris: EndNote, Zotero, Mendeley, journals), EndNote tagged (.enw), EndNote XML (.xml),
  *   BibTeX (.bib) and PubMed / MEDLINE (.nbib, .txt).
  * Everything happens in the browser. The text goes into the reference list with the SI Writer's own
@@ -44,11 +44,11 @@
 
     const CORP = '\u0001';
     const PARTICLES = /^(van|von|der|den|de|del|della|di|da|du|le|la|dos|das|ter|ten|zu|af|al|bin|ibn)$/i;
-    /** One person as ACS writes it: "Last, F. M." (hyphenated first names: J.-P.). */
-    function person(raw) {
-        if (String(raw).startsWith(CORP)) return clean(String(raw).slice(1));   // a group author, written as given
+    /** One person split into { last, init: "F. M.", suf } (hyphenated first names: J.-P.); a group author is { corp }. */
+    function personParts(raw) {
+        if (String(raw).startsWith(CORP)) return { corp: clean(String(raw).slice(1)) };   // a group author, written as given
         let s = clean(raw).replace(/\.(?=[^\s-])/g, '. ');
-        if (!s) return '';
+        if (!s) return null;
         let last, first;
         if (s.includes(',')) {
             const parts = s.split(',').map(clean);
@@ -60,7 +60,7 @@
             if (suffix) first = first + ', ' + suffix.replace(/^(jr|sr)$/i, '$1.');
         } else {
             const w = s.split(' ');
-            if (w.length === 1) return s;
+            if (w.length === 1) return { last: s, init: '', suf: '' };
             // PubMed "FAU" style is handled by the caller; here "First Middle van Last"
             let i = w.length - 1;
             while (i > 1 && PARTICLES.test(w[i - 1])) i--;
@@ -74,7 +74,14 @@
             if (/^[A-Z]{2,3}$/.test(n) && n === n.toUpperCase()) return n.split('').map(c => c + '.').join(' '); // MEDLINE "JP"
             return n.split('-').map(p => (p.match(/\p{L}/u) || [''])[0].toUpperCase() + '.').join('-');
         }).join(' ');
-        return init ? `${last}, ${init}${suf ? ', ' + suf[1] : ''}` : last;
+        return { last, init, suf: suf ? suf[1] : '' };
+    }
+    /** One person as ACS writes it: "Last, F. M.". */
+    function person(raw) {
+        const q = personParts(raw);
+        if (!q) return '';
+        if (q.corp !== undefined) return q.corp;
+        return q.init ? `${q.last}, ${q.init}${q.suf ? ', ' + q.suf : ''}` : q.last;
     }
     const people = list => list.map(person).filter(Boolean).map(escMark).join('; ');
 
@@ -133,6 +140,170 @@
         return finish(out);
     }
     const finish = parts => parts.join(' ').replace(/\s+/g, ' ').trim();
+
+    // ------------------------------------------------------------------ publisher styles
+    /**
+     * Reference styles of the publishers organic chemists send papers to. Each gives the list label and
+     * the text of one entry. The entry's fields are plain text from a reference file, or SI Writer markup
+     * already (e.mk, read back from a reference typed in ACS style).
+     */
+    const STYLES = {
+        acs: { label: 'ACS (J. Org. Chem., Org. Lett., JACS)', num: n => `(${n})` },
+        rsc: { label: 'RSC (Chem. Sci., Chem. Commun., Org. Biomol. Chem.)', num: n => `${n}` },
+        wiley: { label: 'Wiley (Angew. Chem., Chem. Eur. J., Adv. Synth. Catal.)', num: n => `[${n}]` },
+        elsevier: { label: 'Elsevier (Tetrahedron, Tetrahedron Lett., Chem)', num: n => `[${n}]` },
+        thieme: { label: 'Thieme (Synthesis, Synlett)', num: n => `(${n})` },
+        nature: { label: 'Nature (Nat. Chem., Nat. Commun., Nat. Catal.)', num: n => `${n}.` },
+        science: { label: 'Science (Science, Sci. Adv.)', num: n => `${n}.` }
+    };
+    const styleOf = id => (STYLES[id] ? id : 'acs');
+    const numLabel = (id, n) => STYLES[styleOf(id)].num(n);
+
+    function format(e, style) {
+        style = styleOf(style);
+        if (!e) return '';
+        if (style === 'acs' && !e.mk) return acs(e);
+        const M = e.mk ? clean : escMark, TM = e.mk ? clean : titleMark;
+        const parts = (e.authors || []).map(personParts).filter(Boolean);
+        const initT = (q, tight) => (tight ? q.init.replace(/\. (?=\p{L})/gu, '.') : q.init);
+        // name forms: "F. M. Last" / "Last, F. M." / "F.M. Last"
+        const fl = (q, tight) => (q.corp !== undefined ? M(q.corp) : M([initT(q, tight), q.last].filter(Boolean).join(' ') + (q.suf ? ', ' + q.suf : '')));
+        const lf = q => (q.corp !== undefined ? M(q.corp) : M(q.init ? `${q.last}, ${q.init}${q.suf ? ', ' + q.suf : ''}` : q.last));
+        const list = (arr, sep, last, max) => {
+            if (!arr.length) return '';
+            if (e.etal) return arr.join(sep) + ' et al.';
+            if (max && arr.length > max) return arr[0] + ' et al.';
+            if (!last || arr.length === 1) return arr.join(sep);
+            return arr.slice(0, -1).join(sep) + last + arr[arr.length - 1];
+        };
+        let au;
+        if (style === 'rsc') au = list(parts.map(q => fl(q)), ', ', ' and ');
+        else if (style === 'wiley' || style === 'science') au = list(parts.map(q => fl(q)), ', ', '', style === 'science' ? 10 : 0);
+        else if (style === 'elsevier') au = list(parts.map(q => fl(q, true)), ', ');
+        else if (style === 'thieme' || style === 'acs') au = list(parts.map(lf), '; ');
+        else au = list(parts.map(lf), ', ', ' & ', 5);                          // nature
+        const title = TM(e.title || ''), year = M(e.year || ''), vol = M(e.volume || ''), pages = M(e.pages || '');
+        const jr = TM(e.journal || e.container || '');
+        const type = e.type || 'journal';
+        const out = [];
+        if (type === 'journal' || (type === 'other' && jr)) {
+            if (style === 'acs') {
+                if (au) out.push(endDot(au));
+                if (title) out.push(endDot(title));
+                out.push(endDot([jr ? `*${jr}*` : '', year ? `**${year}**` : ''].filter(Boolean).join(' ') + (vol ? `, *${vol}*` : '') + (pages ? `, ${pages}` : '')));
+            } else if (style === 'rsc') {
+                out.push(endDot([au, jr ? `*${jr}*` : '', year, vol ? `**${vol}**` : '', pages].filter(Boolean).join(', ')));
+            } else if (style === 'wiley') {
+                out.push(endDot([au, [jr ? `*${jr}*` : '', year ? `**${year}**` : ''].filter(Boolean).join(' '), vol ? `*${vol}*` : '', pages].filter(Boolean).join(', ')));
+            } else if (style === 'elsevier') {
+                const jv = [jr, vol, year ? `(${year})` : '', pages].filter(Boolean).join(' ');
+                out.push(endDot([au, title, jv].filter(Boolean).join(', ')));
+            } else if (style === 'thieme') {
+                if (au) out.push(endDot(au));
+                out.push(endDot([jr ? `*${jr}*` : '', year ? `**${year}**` : ''].filter(Boolean).join(' ') + (vol ? `, *${vol}*` : '') + (pages ? `, ${pages}` : '')));
+            } else if (style === 'nature') {
+                if (au) out.push(endDot(au));
+                if (title) out.push(endDot(title));
+                out.push(endDot([jr ? `*${jr}*` : '', vol ? `**${vol}**,` : '', pages, year ? `(${year})` : ''].filter(Boolean).join(' ').replace(/,\s*(\(|$)/, ' $1').replace(/\s+/g, ' ')));
+            } else {                                                              // science
+                out.push(endDot([au, title].filter(Boolean).join(', ')));
+                out.push(endDot([jr ? `*${jr}*` : '', vol ? `**${vol}**,` : '', pages, year ? `(${year})` : ''].filter(Boolean).join(' ').replace(/,\s*(\(|$)/, ' $1').replace(/\s+/g, ' ')));
+            }
+            return finish(out).replace(/,\s*\./g, '.').replace(/\.\./g, '.');
+        }
+        // books, chapters, theses, patents and the rest: authors, title, where, year
+        const pub = [M(e.publisher || ''), M(e.city || '')].filter(Boolean).join(', ');
+        const where = type === 'thesis' ? ['PhD Thesis', pub].filter(Boolean).join(', ')
+            : type === 'patent' ? M(e.number || e.container || '')
+            : type === 'chapter' ? [e.container ? `in *${TM(e.container)}*` : '', pub].filter(Boolean).join(', ')
+            : pub;
+        const t = type === 'book' ? (title ? `*${title}*` : '') + (e.edition ? `, ${M(e.edition)} edn` : '') : title;
+        out.push(endDot([au, t, where, year, type === 'chapter' && pages ? `pp. ${pages}` : ''].filter(Boolean).join(', ')));
+        return finish(out);
+    }
+
+    /**
+     * Reads back a reference typed in ACS style, with the SI Writer's markup or as plain text from Word
+     * ("Last, F. M.; Last, G. Title. *J. Abbr.* **2020**, *12*, 100–110." or "… J. Abbr. 2020, 12, 100–110."),
+     * so a list made by hand or imported from Word can change style too. Returns null for anything else.
+     */
+    function fromText(text) {
+        const s = clean(text).replace(/\s*DOI:?\s*10\.\S+$/i, '');
+        let m = /^(.*?)\s*\*([^*]+)\*\s*\*\*(\d{4})\*\*\s*,?\s*(?:\*([^*]+)\*\s*,?\s*)?(?:\(([^)]*)\)\s*,?\s*)?([^*]*?)\s*\.?\s*$/.exec(s);
+        let head, journal = '', year, volume, pages, plainJ = false;
+        if (m) { head = m[1].trim(); journal = m[2].trim(); year = m[3]; volume = (m[4] || '').trim(); pages = m[6]; }
+        else {
+            m = /^(.*\S)\s+(\d{4}),\s*([0-9A-Za-z]{1,8})(?:\s*\(\s*[0-9A-Za-z–-]{1,8}\s*\))?\s*,\s*([0-9A-Za-z–-]{1,24})\s*\.?\s*$/.exec(s);
+            if (!m || /[*{}]/.test(m[1])) return null;
+            head = m[1].trim(); year = m[2]; volume = m[3]; pages = m[4]; plainJ = true;
+        }
+        pages = String(pages || '').replace(/[,;]\s*$/, '').trim();
+        if (/\*|\{\{|DOI|https?:/i.test(pages) || pages.length > 40) return null;
+        const chunks = head.split(/;\s+/);
+        const NAME = /^([^,;]{1,60}),\s*((?:\p{Lu}(?:h|r)?\.(?:\s?-?\s?)?)+)(?:,\s*(Jr\.|Sr\.|II|III|IV))?/u;
+        const authors = [];
+        let rest = '', etal = false;
+        for (let i = 0; i < chunks.length; i++) {
+            const c = chunks[i].trim(), n = NAME.exec(c);
+            if (!n || /\d/.test(n[1])) return null;
+            authors.push(`${n[1]}, ${n[2].trim()}${n[3] ? ', ' + n[3] : ''}`);
+            let r = c.slice(n[0].length).trim();
+            if (/^et al\.?/.test(r)) { etal = true; r = r.replace(/^et al\.?\s*/, ''); }
+            if (r) { if (i !== chunks.length - 1) return null; rest = r.replace(/^\.\s*/, ''); }
+        }
+        if (!authors.length) return null;
+        let title = rest.replace(/\.$/, '').trim();
+        if (plainJ) {
+            // the journal is the last part of the text before the year: capitalised words and abbreviations ("J. Org. Chem.", "Organometallics")
+            const isJournal = t => t && t.length <= 70 && t.split(/\s+/).every(w => /^(\p{Lu}[\p{L}'-]*\.?|&|of|and|in|der|für|de|[A-Z]\.?)$/u.test(w));
+            // the title ends at the first full stop after a whole word (not after an abbreviation such as "J." or "Org.") that leaves a journal name
+            const abbr = w => /^\p{Lu}\p{Ll}{0,3}$/u.test(w);
+            const cut = [...rest.matchAll(/\.\s+/g)].map(x => x.index).find(i => !abbr((/(\S+)$/.exec(rest.slice(0, i)) || ['', ''])[1]) && isJournal(rest.slice(i + 1).trim()));
+            if (cut !== undefined) { title = rest.slice(0, cut).trim(); journal = rest.slice(cut + 1).trim(); }
+            else if (isJournal(rest)) { journal = rest; title = ''; }
+            else return null;
+            // "Roe, R. J. Am. Chem. Soc.": the last "J." is the journal's, not an initial
+            const la = authors[authors.length - 1];
+            if (!title && /\p{Lu}\. J\.$/u.test(la) && /^(Am|Org|Med|Chem|Phys|Nat|Catal|Heterocycl|Fluorine|Organomet|Mol|Comput|Polym|Mater|Agric|Biol)\./.test(journal)) {
+                authors[authors.length - 1] = la.replace(/ J\.$/, ''); journal = 'J. ' + journal;
+            }
+            if (!journal) return null;
+        }
+        const e = { type: 'journal', authors, title, journal, year, volume, pages, mk: true };
+        if (etal) e.etal = true;
+        return e;
+    }
+
+    /** A structured reference from a project file is untrusted: keep only short strings in the known fields. */
+    function cleanSrc(e) {
+        if (!e || typeof e !== 'object') return null;
+        const o = {};
+        const str = v => (typeof v === 'string' ? v.slice(0, 2000) : typeof v === 'number' ? String(v) : '');
+        ['type', 'title', 'journal', 'container', 'year', 'volume', 'pages', 'publisher', 'city', 'number', 'edition', 'doi'].forEach(k => { const v = str(e[k]); if (v) o[k] = v; });
+        ['authors', 'editors'].forEach(k => { if (Array.isArray(e[k])) o[k] = e[k].slice(0, 500).map(str).filter(Boolean); });
+        if (!['journal', 'chapter', 'book', 'thesis', 'patent', 'other'].includes(o.type)) o.type = 'journal';
+        if (e.mk === true) o.mk = true;
+        if (e.etal === true) o.etal = true;
+        return o.title || o.journal || (o.authors && o.authors.length) ? o : null;
+    }
+
+    /**
+     * Rewrites a reference list in a style. References with structured data (imported, or read back
+     * from ACS-style text) change; the others are left as typed. Returns { changed, kept }.
+     */
+    function restyle(refs, style) {
+        let changed = 0, kept = 0;
+        (refs || []).forEach(r => {
+            let src = cleanSrc(r.src);
+            if (!src) src = fromText(r.text);
+            if (!src) { kept++; return; }
+            const t = format(src, style);
+            if (!t) { kept++; return; }
+            r.src = src;
+            if (t !== r.text) { r.text = t; changed++; }
+        });
+        return { changed, kept };
+    }
 
     // ------------------------------------------------------------------ format readers
     const TYPE = t => {
@@ -342,17 +513,21 @@
      * Parse an exported reference file.
      * @returns {{format:string, label:string, refs:{text:string, doi:string}[], entries:object[]}}
      */
-    function parse(text, name) {
+    function parse(text, name, style) {
         text = String(text || '').replace(/^\uFEFF/, '');
-        const format = detect(text, name);
-        if (!format) return { format: '', label: '', refs: [], entries: [] };
-        const entries = READ[format](text).filter(e => e && (e.title || (e.authors && e.authors.length) || e.doi));
-        const refs = entries.map(e => ({ text: acs(e), doi: e.doi || '' })).filter(r => r.text || r.doi);
-        return { format, label: LABEL[format], refs, entries };
+        const kind = detect(text, name);
+        if (!kind) return { format: '', label: '', refs: [], entries: [] };
+        const entries = READ[kind](text).filter(e => e && (e.title || (e.authors && e.authors.length) || e.doi));
+        const refs = entries.map(e => {
+            const src = cleanSrc(e);
+            return { text: format(e, style), doi: e.doi || '', src };
+        }).filter(r => r.text || r.doi);
+        refs.forEach(r => { if (!r.src) delete r.src; });
+        return { format: kind, label: LABEL[kind], refs, entries };
     }
 
     /** Key used to skip a reference already in the list: the DOI, else the text without markup and spacing. */
     const sameKey = r => (r.doi ? 'doi:' + String(r.doi).toLowerCase() : 'txt:' + String(r.text || '').replace(/[\\*^_{}\s.,;:]/g, '').toLowerCase());
 
-    SIW.refimport = { parse, acs, person, detect, sameKey, ACCEPT: '.ris,.enw,.bib,.xml,.nbib,.txt' };
+    SIW.refimport = { parse, acs, person, detect, sameKey, format, fromText, cleanSrc, restyle, STYLES, styleOf, numLabel, ACCEPT: '.ris,.enw,.bib,.xml,.nbib,.txt' };
 })(typeof window !== 'undefined' ? window : globalThis);

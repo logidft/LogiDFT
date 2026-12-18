@@ -1082,16 +1082,16 @@
             const n = B.sel.length;
             return `<p class="b3h">Click 2, 3 or 4 atoms for a bond, angle or dihedral, then set its value under <b>Edit geometry</b> (right panel).</p>
 ${chk('b3Smaller', S.smaller, 'Move the smaller side automatically', 'When you pick atoms, the side with fewer atoms is the one that moves')}
-<div class="b3r">${btn('keep-sel', 'Keep as gauge', 'Keep this distance / angle / dihedral on screen', n >= 2 ? '' : 'dis')}</div>`;
+<div class="b3r">${btn('keep-sel', 'Keep as Gauge', 'Keep this distance / angle / dihedral on screen', n >= 2 ? '' : 'dis')}</div>`;
         }
         if (t === 'pick') {
             const els = has ? Array.from(new Set(B.g.atoms.map(a => a.el))) : [];
             return `<p class="b3h">Click atoms, or drag a loop around them (Shift-drag adds). Double-click selects a whole molecule. Alt-drag turns the view.</p>
 <div class="b3n"><b>${S.pick.size}</b> atom${S.pick.size === 1 ? '' : 's'} selected</div>
-<div class="b3r">${btn('pk-all', 'All')}${btn('pk-none', 'None')}${btn('pk-inv', 'Invert')}${btn('pk-mol', 'Whole molecule', 'Add every atom bonded (through any path) to the selection')}${btn('pk-grow', '+1 bond', 'Add the atoms one bond further')}</div>
-<div class="b3r"><select id="b3PkEl" aria-label="Element">${els.map(e => `<option>${esc(e)}</option>`).join('')}</select>${btn('pk-el', 'Select element')}</div>
+<div class="b3r">${btn('pk-all', 'All')}${btn('pk-none', 'None')}${btn('pk-inv', 'Invert')}${btn('pk-mol', 'Whole Molecule', 'Add every atom bonded (through any path) to the selection')}${btn('pk-grow', '+1 Bond', 'Add the atoms one bond further')}</div>
+<div class="b3r"><select id="b3PkEl" aria-label="Element">${els.map(e => `<option>${esc(e)}</option>`).join('')}</select>${btn('pk-el', 'Select Element')}</div>
 <div class="b3r"><input type="text" id="b3PkNum" placeholder="Atom numbers: 1-5, 8" aria-label="Atom numbers" spellcheck="false">${btn('pk-num', 'Select')}</div>
-<div class="b3r">${btn('pk-del', 'Delete', 'Delete the selected atoms (Del)', 'warn' + (S.pick.size ? '' : ' dis'))}${btn('frag-pick', 'Save as fragment…', 'Save the selected atoms to My fragments. Pick one hydrogen too to choose where the fragment attaches', S.pick.size ? '' : 'dis')}</div>`;
+<div class="b3r">${btn('pk-del', 'Delete', 'Delete the selected atoms (Del)', 'warn' + (S.pick.size ? '' : ' dis'))}${btn('frag-pick', 'Save as Fragment…', 'Save the selected atoms to My fragments. Pick one hydrogen too to choose where the fragment attaches', S.pick.size ? '' : 'dis')}</div>`;
         }
         if (t === 'move') {
             const nfx = S.fixed.size;
@@ -1101,7 +1101,7 @@ ${chk('b3Smaller', S.smaller, 'Move the smaller side automatically', 'When you p
 <div class="b3sub">Rotate by</div>
 <div class="b3r b3xyz"><input type="number" id="b3Ra" value="90" step="5" aria-label="Angle"><span class="b3u">°</span><select id="b3Rax" aria-label="Axis"><option value="x">about x</option><option value="y">about y</option><option value="z" selected>about z</option><option value="v">about the view axis</option></select></div>
 <div class="b3r b3xyz"><select id="b3Rc" aria-label="Centre"><option value="sel">through the selection centre</option><option value="o">through the origin</option><option value="atom">through atom</option></select><input type="number" id="b3Ratom" min="1" step="1" value="1" aria-label="Atom number" class="b3num">${btn('mv-r', 'Apply')}</div>
-<div class="b3r">${btn('mv-centre', 'Centre at origin', 'Move the centre of the structure to (0, 0, 0)')}${btn('mv-axes', 'Principal axes → x, y, z', 'Turn the structure so that its principal axes lie along x, y and z')}</div>
+<div class="b3r">${btn('mv-centre', 'Centre at Origin', 'Move the centre of the structure to (0, 0, 0)')}${btn('mv-axes', 'Principal Axes → x, y, z', 'Turn the structure so that its principal axes lie along x, y and z')}</div>
 <div class="b3r"><span class="b3l">View along</span>${btn('va-x', 'x')}${btn('va-y', 'y')}${btn('va-z', 'z')}</div>
 ${nfx ? `<p class="b3h">${nfx} moved atom${nfx === 1 ? ' stays' : 's stay'} in place when the structure is relaxed. ${btn('mv-free', 'Release')}</p>` : ''}`;
         }
@@ -1114,9 +1114,9 @@ ${nfx ? `<p class="b3h">${nfx} moved atom${nfx === 1 ? ' stays' : 's stay'} in p
             return `<div class="b3r b3els">${BUILD_EL.map(e => `<button type="button" class="b3e${S.kind === 'el' && S.el === e ? ' on' : ''}" data-x="el" data-el="${e}">${e}</button>`).join('')}<select id="b3ElMore" aria-label="Other element" title="Other element"><option value="">More…</option>${Object.keys(C.ELEMENTS).filter(e => !BUILD_EL.includes(e)).sort((p, q) => C.Z(p) - C.Z(q)).map(e => `<option${S.kind === 'el' && S.el === e ? ' selected' : ''}>${e}</option>`).join('')}</select></div>
 <div class="b3r"><span class="b3l">Fragment</span><select id="b3Frag" class="${S.kind === 'frag' ? 'on' : ''}" aria-label="Fragment">${fragOptions(S.frag)}</select></div>
 <p class="b3h">${hint}</p>
-<div class="b3r">${btn('add-h', 'Add hydrogens', 'Fill every open valence with hydrogens', has ? '' : 'dis')}${btn('relax', 'Relax', 'Relax the structure with the built-in force field (moved atoms stay put)', has ? '' : 'dis')}</div>
+<div class="b3r">${btn('add-h', 'Add Hydrogens', 'Fill every open valence with hydrogens', has ? '' : 'dis')}${btn('relax', 'Relax', 'Relax the structure with the built-in force field (moved atoms stay put)', has ? '' : 'dis')}</div>
 ${chk('b3Auto', S.auto, 'Auto-optimise while editing', 'Relax the structure after every edit with the built-in force field; Undo takes back the edit and the relaxation together')}
-<button type="button" class="b3sub b3tog" data-x="fr-tog" aria-expanded="${S.frOpen ? 'true' : 'false'}">My fragments${S.frags.length ? ` (${S.frags.length})` : ''}<span>${S.frOpen ? '▾' : '▸'}</span></button>${S.frOpen ? `${mine || '<p class="b3h">None yet. Save one from SMILES, from atoms picked in 3D, or from a selection in the drawing.</p>'}
+<button type="button" class="b3sub b3tog" data-x="fr-tog" aria-expanded="${S.frOpen ? 'true' : 'false'}">My Fragments${S.frags.length ? ` (${S.frags.length})` : ''}<span>${S.frOpen ? '▾' : '▸'}</span></button>${S.frOpen ? `${mine || '<p class="b3h">None yet. Save one from SMILES, from atoms picked in 3D, or from a selection in the drawing.</p>'}
 <div class="b3r b3fadd"><input type="text" id="b3FrName" placeholder="Name" aria-label="Fragment name" spellcheck="false"><input type="text" id="b3FrSmi" placeholder="SMILES, attaching atom first" aria-label="Fragment SMILES" spellcheck="false">${btn('fr-add', 'Add')}</div>` : ''}`;
         }
         if (t === 'link') {
@@ -1131,8 +1131,8 @@ ${chk('b3Auto', S.auto, 'Auto-optimise while editing')}`;
             const rows = S.mon.map((m, k) => `<div class="b3mon"><span title="${esc(monLabel(m))}">${esc(monLabel(m))}</span><input type="number" data-mon="${k}" step="${m.atoms.length === 2 ? 0.01 : 1}" value="${monValue(m).toFixed(m.atoms.length === 2 ? 3 : 1)}" aria-label="Value"><span class="b3u">${m.atoms.length === 2 ? 'Å' : '°'}</span><button type="button" class="b3i" data-x="mon-del" data-k="${k}" title="Remove">✕</button></div>`).join('');
             return `<p class="b3h">Click 2, 3 or 4 atoms, then Keep. Type a new value to move the smaller side.</p>
 <div class="b3n">${n ? S.pend.map(i => B.g.atoms[i].el + (i + 1)).join(' – ') : 'No atoms picked'}</div>
-<div class="b3r">${btn('mon-add', kind ? 'Keep ' + kind : 'Keep', '', kind ? '' : 'dis')}${btn('mon-clr', 'Clear picks', '', n ? '' : 'dis')}</div>
-${rows ? '<div class="b3sub">On screen</div>' + rows + `<div class="b3r">${btn('mon-all', 'Remove all')}</div>` : ''}`;
+<div class="b3r">${btn('mon-add', kind ? 'Keep ' + kind : 'Keep', '', kind ? '' : 'dis')}${btn('mon-clr', 'Clear Picks', '', n ? '' : 'dis')}</div>
+${rows ? '<div class="b3sub">On screen</div>' + rows + `<div class="b3r">${btn('mon-all', 'Remove All')}</div>` : ''}`;
         }
         if (t === 'coords') {
             if (!has) return '<p class="b3h">Draw or open a molecule first, or paste coordinates (element x y z per line) here and Apply.</p><textarea id="b3Co" class="b3co" spellcheck="false"></textarea><div class="b3r">' + btn('co-apply', 'Apply') + '</div>';
@@ -1151,16 +1151,16 @@ ${rows ? '<div class="b3sub">On screen</div>' + rows + `<div class="b3r">${btn('
             const list = sym ? sym.elements.map(e => `<label class="b3chk"><input type="checkbox" data-sym="${esc(elKey(e))}"${S.symShow.has(elKey(e)) ? ' checked' : ''}> ${esc(e.label)}</label>`).join('') : '';
             return `<div class="b3r"><span class="b3l">Tolerance</span><select id="b3Tol"><option value="0.03"${S.tol === 0.03 ? ' selected' : ''}>Tight (0.03 Å)</option><option value="0.1"${S.tol === 0.1 ? ' selected' : ''}>Normal (0.1 Å)</option><option value="0.3"${S.tol === 0.3 ? ' selected' : ''}>Loose (0.3 Å)</option></select></div>
 <div class="b3pg">${sym ? esc(sym.name) : '–'}${sym && sym.order ? `<small>order ${sym.order}</small>` : ''}</div>
-${list ? `<div class="b3sub">Elements <span class="b3lnk">${btn('sym-all', 'Show all')}${btn('sym-none', 'None')}</span></div><div class="b3syl">${list}</div>` : ''}
-<div class="b3r">${btn('sym-snap', 'Symmetrise', 'Snap the coordinates to the exact point group (one undo step)', 'pri')}${btn('sym-re', 'Detect again')}</div>
+${list ? `<div class="b3sub">Elements <span class="b3lnk">${btn('sym-all', 'Show All')}${btn('sym-none', 'None')}</span></div><div class="b3syl">${list}</div>` : ''}
+<div class="b3r">${btn('sym-snap', 'Symmetrise', 'Snap the coordinates to the exact point group (one undo step)', 'pri')}${btn('sym-re', 'Detect Again')}</div>
 <p class="b3h">Symmetrise averages each atom over the group's operations, so a nearly symmetric structure becomes exactly ${sym ? esc(sym.name) : 'symmetric'} (useful before a frequency or TS job).</p>`;
         }
         if (t === 'layers') {
             const rows = S.layers.map((L, k) => `<div class="b3ly"><label class="b3chk"><input type="checkbox" data-lv="${k}"${L.vis ? ' checked' : ''}> <span title="${esc(L.name)}">${esc(L.name)}</span></label>
 <div class="b3r"><input type="range" min="0.1" max="1" step="0.05" value="${L.op}" data-lo="${k}" aria-label="Opacity" title="Opacity"><select data-lt="${k}" aria-label="Colour">${LAYER_TINTS.map(c => `<option value="${c[0]}"${L.tint === c[0] ? ' selected' : ''}>${c[1]}</option>`).join('')}</select></div>
 <div class="b3r"><span class="b3rm">${L.rmsd !== null ? `RMSD <b>${L.rmsd.toFixed(3)} Å</b> <small>${esc(L.note)}</small>` : esc(L.note || '')}</span>${btn('ly-align', 'Align', 'Superpose this layer on the structure and give the RMSD')}<button type="button" class="b3i" data-x="ly-del" data-k="${k}" title="Remove">✕</button></div></div>`.replace('data-x="ly-align"', `data-x="ly-align" data-k="${k}"`)).join('');
-            return `<div class="b3r">${btn('ly-file', 'Add file…', 'Open structures as layers (.xyz with several frames and .sdf give one layer per structure)')}${btn('ly-snap', 'Copy current', 'Keep the structure as it is now as a layer, to compare after editing', has ? '' : 'dis')}${btn('ly-conf', 'Conformers', 'Add the generated conformers as layers', B.confs && B.confs.length > 1 ? '' : 'dis')}</div>
-<div class="b3r"><span class="b3l">Align on</span><select id="b3Al"><option value="h"${S.heavyAlign ? ' selected' : ''}>heavy atoms</option><option value="a"${S.heavyAlign ? '' : ' selected'}>all atoms</option></select>${btn('ly-alignall', 'Align all', '', S.layers.length && has ? '' : 'dis')}</div>
+            return `<div class="b3r">${btn('ly-file', 'Add File…', 'Open structures as layers (.xyz with several frames and .sdf give one layer per structure)')}${btn('ly-snap', 'Copy Current', 'Keep the structure as it is now as a layer, to compare after editing', has ? '' : 'dis')}${btn('ly-conf', 'Conformers', 'Add the generated conformers as layers', B.confs && B.confs.length > 1 ? '' : 'dis')}</div>
+<div class="b3r"><span class="b3l">Align on</span><select id="b3Al"><option value="h"${S.heavyAlign ? ' selected' : ''}>heavy atoms</option><option value="a"${S.heavyAlign ? '' : ' selected'}>all atoms</option></select>${btn('ly-alignall', 'Align All', '', S.layers.length && has ? '' : 'dis')}</div>
 ${rows || '<p class="b3h">Overlay conformers, optimisation frames or structures from other programs, superpose them and compare (RMSD). Atoms listed in another order are matched through the bonds.</p>'}`;
         }
         return '';
@@ -1400,7 +1400,7 @@ ${S.min ? '' : `<div class="b3cb">${cardBody()}</div>`}`;
             const btns = form.querySelector('.dlg-btns');
             const box = doc.createElement('div'); box.className = 'b3pc';
             box.innerHTML = `<label class="df2">…or a name or CAS number, from PubChem<input type="text" id="b3Name" autocomplete="off" spellcheck="false" placeholder="ibuprofen, 50-78-2"></label>
-<div class="b3r"><button type="button" class="btn" data-x="pc-go">Search PubChem</button><button type="button" class="btn" data-x="pc-add" title="Add it beside what is drawn">Add to the drawing</button></div>
+<div class="b3r"><button type="button" class="btn" data-x="pc-go">Search PubChem</button><button type="button" class="btn" data-x="pc-add" title="Add it beside what is drawn">Add to the Drawing</button></div>
 <p class="dlg-p b3pcmsg" id="b3PcMsg" hidden></p><p class="dlg-p b3pcnote">Only the name you type is sent, to PubChem (pubchem.ncbi.nlm.nih.gov). Stereo wedges come with the structure.</p>`;
             form.insertBefore(box, btns);
             box.addEventListener('click', e => { const b = e.target.closest('[data-x]'); if (b && ACT[b.dataset.x]) ACT[b.dataset.x](b); });

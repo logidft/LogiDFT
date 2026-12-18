@@ -50,14 +50,16 @@
             app: 'LogiDFT-SIWriter', version: VERSION,
             meta: { title: '', authors: '', affiliation: '', email: '', paperRef: '' },
             settings: {
-                journal: 'acs', hrmsTolPpm: 5, eaTol: 0.4,
+                journal: 'acs', refStyle: 'acs', hrmsTolPpm: 5, eaTol: 0.4,
                 // spectra pages and the links between them and the compound entries
                 linkMode: 'type', linkLook: 'button', linkColor: '', backColor: '', linkLabel: 'View {type}', backLink: true, backLabel: 'View Procedure', dftFromAnalyse: true, dict: [], spell: true, rxLive: true,
                 captionNMR: '{type} ({freq} MHz, {solvent}) spectra of compound {id}.', captionOther: '{type} of compound {id}.', perPage: 2
             },
             style: SIW.style ? SIW.style.preset('acs') : null,
             sections: SECTION_DEFAULTS.map(([title, kind]) => ({ id: uid('s'), title, kind, blocks: [] })),
-            compounds: [], references: [], generalProcedures: []
+            compounds: [], references: [], generalProcedures: [],
+            // review: comments on parts of the SI (from the checks or typed), exported as Word comments
+            review: { reviewer: '', comments: [] }
         };
     }
 
@@ -120,8 +122,34 @@
             return out;
         });
         P.sections = (P.sections || []).map(s => Object.assign({ id: uid('s'), title: '', kind: '', blocks: [] }, s));
-        P.references = P.references || [];
+        P.references = Array.isArray(P.references) ? P.references : [];
+        P.review = cleanReview(P.review);
+        const RI = SIW.refimport;
+        if (RI) {
+            P.settings.refStyle = RI.styleOf(P.settings.refStyle);
+            // the structured data of a reference comes from a file: keep only the known, short fields
+            P.references.forEach(r => { if (r && r.src !== undefined) { const c = RI.cleanSrc(r.src); if (c) r.src = c; else delete r.src; } });
+        }
         return P;
+    }
+    /** Review comments come from a project file, which is untrusted: keep only short strings of the known shape. */
+    function cleanReview(r) {
+        const str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
+        const out = { reviewer: str(r && r.reviewer, 80), comments: [] };
+        const list = r && Array.isArray(r.comments) ? r.comments.slice(0, 2000) : [];
+        list.forEach((c, i) => {
+            if (!c || typeof c !== 'object') return;
+            const key = str(c.key, 200);
+            if (!/^(meta|toc|[cbs]:[^"<>]{1,190})$/.test(key)) return;
+            const text = str(c.text, 5000).trim();
+            if (!text) return;
+            const o = { id: /^[A-Za-z0-9_-]{1,40}$/.test(c.id) ? c.id : 'k' + i, key, where: str(c.where, 200), text, author: str(c.author, 80),
+                date: !isNaN(Date.parse(c.date)) ? new Date(c.date).toISOString() : new Date().toISOString(),
+                from: c.from === 'check' ? 'check' : 'manual', level: ['error', 'warn', 'info'].includes(c.level) ? c.level : '', done: c.done === true };
+            if (c.fix && typeof c.fix === 'object' && str(c.fix.bad, 200)) o.fix = { bad: str(c.fix.bad, 200), pre: str(c.fix.pre, 60), rep: str(c.fix.rep, 200) };
+            out.comments.push(o);
+        });
+        return out;
     }
     function load() {
         try { const t = root.localStorage && root.localStorage.getItem(KEY); if (t) return upgrade(JSON.parse(t)); } catch (e) { /* unreadable: start fresh */ }
@@ -137,6 +165,6 @@
     }
     const toJSON = P => JSON.stringify(P, null, 1);
 
-    SIW.model = { KEY, VERSION, ROLES, uid, newProject, newCompound, compoundById, sectionOf, sectionNumber, refNumber, orderedCompounds,
+    SIW.model = { KEY, VERSION, ROLES, uid, cleanReview, newProject, newCompound, compoundById, sectionOf, sectionNumber, refNumber, orderedCompounds,
         addCompound, renameCompound, removeCompound, upgrade, load, save, fromJSON, toJSON };
 })(typeof window !== 'undefined' ? window : globalThis);

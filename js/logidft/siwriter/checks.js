@@ -119,7 +119,7 @@
             if (badJ.length) add('info', 'h1', `J values are usually given to 1 decimal (δ ${badJ.slice(0, 3).map(p => p.shift).join(', ')}).`);
             const top = p => Math.max(Number(p.shift), has(p.shift2) ? Number(p.shift2) : -Infinity);
             const unsorted = hp.some((p, k) => k && top(p) > top(hp[k - 1]) + 1e-9);
-            if (unsorted) add('info', 'h1', '¹H peaks are not listed from high to low δ.', { label: 'Sort high → low', apply: () => { d.h1.peaks.sort((a, b) => top(b) - top(a)); } });
+            if (unsorted) add('info', 'h1', '¹H peaks are not listed from high to low δ.', { label: 'Sort High → Low', apply: () => { d.h1.peaks.sort((a, b) => top(b) - top(a)); } });
             hp.forEach(p => { if (has(p.shift2) && Number(p.shift2) > Number(p.shift)) add('info', 'h1', `Range ${p.shift} – ${p.shift2}: journals list ranges from high to low δ.`, { label: 'Swap', apply: () => { const t = p.shift; p.shift = p.shift2; p.shift2 = t; } }); });
         }
         // ¹³C
@@ -130,7 +130,7 @@
             else if (nC !== null && cp.length < nC) add('info', 'c13', `¹³C: ${cp.length} signals for ${nC} C (fine if some carbons are equivalent or overlap; say so if needed).`);
             const badDec = cp.filter(p => decimals(p.shift) !== 1);
             if (badDec.length) add('info', 'c13', `¹³C shifts are usually given to 1 decimal (δ ${badDec.slice(0, 3).map(p => p.shift).join(', ')}).`);
-            if (cp.some((p, k) => k && Number(p.shift) > Number(cp[k - 1].shift))) add('info', 'c13', '¹³C peaks are not listed from high to low δ.', { label: 'Sort high → low', apply: () => { d.c13.peaks.sort((a, b) => Number(b.shift) - Number(a.shift)); } });
+            if (cp.some((p, k) => k && Number(p.shift) > Number(cp[k - 1].shift))) add('info', 'c13', '¹³C peaks are not listed from high to low δ.', { label: 'Sort High → Low', apply: () => { d.c13.peaks.sort((a, b) => Number(b.shift) - Number(a.shift)); } });
             const dup = cp.map(p => p.shift).filter((s, k, a) => a.indexOf(s) !== k);
             if (dup.length) add('info', 'c13', `¹³C: the same shift appears twice (δ ${dup.join(', ')}).`);
         }
@@ -201,7 +201,7 @@
         });
         P.references.forEach(r => { if (!cited.includes(r.id)) out.push({ level: 'info', field: 'refs', msg: `Reference ${M.refNumber(P, r.id)} is never cited.` }); });
         const order = P.references.map(r => r.id).filter(id => cited.includes(id));
-        if (order.join() !== cited.join()) out.push({ level: 'info', field: 'refs', msg: 'References are not numbered in order of first citation (ACS style).', fix: { label: 'Renumber by first citation', apply: () => { P.references.sort((a, b) => (cited.indexOf(a.id) + 1 || 1e9) - (cited.indexOf(b.id) + 1 || 1e9)); } } });
+        if (order.join() !== cited.join()) out.push({ level: 'info', field: 'refs', msg: 'References are not numbered in order of first citation (ACS style).', fix: { label: 'Renumber by First Citation', apply: () => { P.references.sort((a, b) => (cited.indexOf(a.id) + 1 || 1e9) - (cited.indexOf(b.id) + 1 || 1e9)); } } });
         return out;
     }
 
@@ -239,7 +239,7 @@
             SP.check(text, { spell: SP.isReady() }).forEach(iss => {
                 const pre = text.slice(Math.max(0, iss.at - 24), iss.at).replace(/\{\{[^}]*\}\}/g, '…'), post = text.slice(iss.at + iss.len, iss.at + iss.len + 24).replace(/\{\{[^}]*\}\}/g, '…');
                 const fixes = iss.fixes.map(rep => ({ label: rep === '' ? 'Remove' : `→ ${rep}`, apply: () => t.set(SP.apply(t.get(), iss, rep)) }));
-                if (iss.kind === 'spell') fixes.push({ label: 'Add to dictionary', apply: () => { P.settings.dict = (P.settings.dict || []).concat(iss.bad.toLowerCase()); } });
+                if (iss.kind === 'spell') fixes.push({ label: 'Add to Dictionary', apply: () => { P.settings.dict = (P.settings.dict || []).concat(iss.bad.toLowerCase()); } });
                 out.push({ level: iss.kind === 'spell' || iss.level === 'warn' ? 'warn' : 'info', kind: iss.kind, cid: t.cid, bid: t.bid, sid: t.sid, field: t.field,
                     msg: `${t.where}: ${iss.msg}`, ctx: { pre: (iss.at > 24 ? '…' : '') + pre, bad: iss.bad, post: post + (iss.at + iss.len + 24 < text.length ? '…' : '') },
                     fixes, fix: fixes[0], auto: iss.kind === 'style' && iss.fixes.length === 1 ? { t, iss } : null });
@@ -248,7 +248,7 @@
         // the same word spelled two ways (UK / US)
         SP.mixedSpellings(textSources(P).map(t => String(t.get() || ''))).forEach(m => out.push({ level: 'info', kind: 'style', field: 'text',
             msg: `Both "${m.uk}" (${m.a}×) and "${m.us}" (${m.b}×) are used: keep one spelling.`,
-            fixes: [m.to, m.from].map(w => ({ label: `Use "${w}" everywhere`, apply: () => textSources(P).forEach(t => { const v = t.get(); if (typeof v === 'string') t.set(v.replace(new RegExp('\\b' + (w === m.uk ? m.us : m.uk) + '\\b', 'g'), w).replace(new RegExp('\\b' + (w === m.uk ? m.us : m.uk)[0].toUpperCase() + (w === m.uk ? m.us : m.uk).slice(1) + '\\b', 'g'), w[0].toUpperCase() + w.slice(1))); }) })) }));
+            fixes: [m.to, m.from].map(w => ({ label: `Use "${w}" Everywhere`, apply: () => textSources(P).forEach(t => { const v = t.get(); if (typeof v === 'string') t.set(v.replace(new RegExp('\\b' + (w === m.uk ? m.us : m.uk) + '\\b', 'g'), w).replace(new RegExp('\\b' + (w === m.uk ? m.us : m.uk)[0].toUpperCase() + (w === m.uk ? m.us : m.uk).slice(1) + '\\b', 'g'), w[0].toUpperCase() + w.slice(1))); }) })) }));
         out.forEach(i => { i.fix = i.fixes[0]; });
         return out;
     }

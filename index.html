@@ -33,9 +33,9 @@
 <link rel="stylesheet" href="css/logidft-analysis.css?v=1">
 <link rel="stylesheet" href="css/logidft-builder.css?v=25">
 <link rel="stylesheet" href="css/logidft-builder3d.css?v=1">
-<link rel="stylesheet" href="css/logidft-siwriter.css?v=8">
+<link rel="stylesheet" href="css/logidft-siwriter.css?v=9">
 <link rel="stylesheet" href="css/logidft-accent.css?v=1">
-<script src="js/logidft/accent.js?v=1"></script>
+<script src="js/logidft/accent.js?v=2"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/3Dmol/3.0.0/3Dmol-min.js" integrity="sha384-im1q6KeE/I9CzisqKyDaaKEOraUbZkj2RCRtmq8lpMuZJTjPhLB1xXd8ZzMhxX3R" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 </head>
 <body>
@@ -53,7 +53,8 @@
       <span class="swt" id="swTitle">SI Writer</span>
       <button type="button" class="tb" data-sw="new" title="Start a new, empty SI">New</button>
       <button type="button" class="tb" data-sw="open" title="Open a saved SI Writer project (.json) or import an existing SI from Word (.docx)">Open…</button>
-      <button type="button" class="tb" data-sw="save" title="Save the project as a .json file">Save project</button>
+      <button type="button" class="tb" data-sw="save" title="Save the project as a .json file">Save Project</button>
+      <button type="button" class="tb" data-sw="review" title="Review the SI: run the checks, add comments, and save a Word file with comments and tracked changes">Review</button>
     </div>
     <div class="bhdr keep" id="bHdr" role="toolbar" aria-label="Builder actions">
       <button type="button" class="tb bk" data-b="smiles" title="Import a structure from a SMILES string"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h4l2 8 3-12 2 8h5"/></svg><span>SMILES…</span></button>
@@ -112,7 +113,7 @@
               <span class="chip ts" id="vpChipType" hidden></span>
               <span class="chip" id="vpChipComp" hidden></span>
               <span class="chip" id="vpChipLot" hidden></span>
-              <button type="button" class="chip bal-chip" id="vpBalBtn" data-do="role-toggle" aria-pressed="false" title="Mark this structure as a balancing species (reagent / by-product)" hidden>Balancing species</button>
+              <button type="button" class="chip bal-chip" id="vpBalBtn" data-do="role-toggle" aria-pressed="false" title="Mark this structure as a balancing species (reagent / by-product)" hidden>Balancing Species</button>
               <span class="cf" id="vpParents" hidden></span>
               <button type="button" class="chip warn-chip" id="vpWarnBtn" data-do="show-warnings" title="Show warnings" hidden></button>
               <button type="button" class="chip edit-chip" id="vpEditBtn" data-do="edit-struct" title="Rename this structure / edit its stage label" hidden>✎ Edit</button>
@@ -126,7 +127,7 @@
           <svg class="ic big" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>
           <h2>Drop Gaussian or ORCA logs</h2>
           <p>Frequency and single-point logs are paired by name (<code>name.log</code> + <code>name_sp.log</code>).</p>
-          <div class="dz-btns"><button type="button" class="btn pri" data-do="open-logs">Open log files…</button><button type="button" class="btn blue" data-do="sample">Try sample data</button><button type="button" class="btn" data-do="open-project">Open project…</button></div>
+          <div class="dz-btns"><button type="button" class="btn pri" data-do="open-logs">Open Log Files…</button><button type="button" class="btn blue" data-do="sample">Try Sample Data</button><button type="button" class="btn" data-do="open-project">Open Project…</button></div>
           <small>Parsed in your browser. Nothing is uploaded.</small>
         </div>
       </div>
@@ -158,7 +159,7 @@
           <label class="dc"><input type="checkbox" id="rbX" data-set="showXAxis"> X-axis</label>
           <label class="df">Ball size<input id="rbSize" type="range" min="3" max="14" step="0.5" data-set="dotSize"></label>
           <label class="df">Minima / TS<span class="cols"><input id="rbMin" type="color" data-set="minColor" aria-label="Minima colour"><input id="rbTs" type="color" data-set="tsColor" aria-label="Transition state colour"></span></label>
-          <div class="drow"><button type="button" class="mini" data-do="reset-appearance" title="Reset colours, sizes, lines and axes to the defaults">Reset all</button></div>
+          <div class="drow"><button type="button" class="mini" data-do="reset-appearance" title="Reset colours, sizes, lines and axes to the defaults">Reset All</button></div>
         </div></span><span class="ph-save"><button type="button" class="mini" data-do="export-profile-svg" title="Save the energy profile as SVG"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Save SVG</button><button type="button" class="mini" data-do="export-profile-png" title="Save the energy profile as PNG"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Save PNG</button></span></div>
             <div class="prof-body" id="profBody"></div>
           </div>
@@ -173,8 +174,8 @@
         </div>
         <section class="dock" id="bottom" data-dock="si">
           <div class="dtabs" id="dockTabs" hidden><button type="button" data-dock="table"></button><button type="button" data-dock="si"></button><button type="button" data-dock="msg"></button><b id="msgCount"></b><small id="tblNote"></small></div>
-          <div class="dpane tblp"><div class="si-bar"><b>Energy table</b><label class="hsel">Reference<select class="tsel" id="rbRef" data-set="refId" title="Reference structure: ΔG is measured from it" aria-label="Reference structure"></select></label><label class="hsel">Unit<select class="tsel" id="rbUnit" data-set="unit" title="Energy unit" aria-label="Energy unit"></select></label><span class="grow"></span><button type="button" class="mini" data-do="copy-tsv" title="Copy the table (paste into Excel)">Copy table</button><button type="button" class="mini" data-do="export-csv">CSV</button><button type="button" class="ptog" data-do="min-dock" title="Collapse this panel" aria-label="Collapse this panel"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 14.5h18"/></svg></button></div><div class="tbl-body" id="tblBody"></div><div class="si-bar bal-h"><b>Balanced stages</b><small>same atoms &amp; electrons as the reference</small></div><div class="tbl-body bal-body" id="balBody"></div></div>
-          <div class="dpane sip"><div class="si-bar"><b>SI text</b><span id="siName"></span><button type="button" class="mini" data-do="copy-si">Copy</button><button type="button" class="mini" data-do="copy-xyz" title="Copy the coordinates as XYZ">XYZ copy</button><button type="button" class="mini" data-do="export-xyz" title="Download the coordinates as an .xyz file">XYZ ↓</button><button type="button" class="ptog" data-do="min-dock" title="Collapse this panel" aria-label="Collapse this panel"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 14.5h18"/></svg></button></div><pre class="si-body" id="siBody"></pre></div>
+          <div class="dpane tblp"><div class="si-bar"><b>Energy table</b><label class="hsel">Reference<select class="tsel" id="rbRef" data-set="refId" title="Reference structure: ΔG is measured from it" aria-label="Reference structure"></select></label><label class="hsel">Unit<select class="tsel" id="rbUnit" data-set="unit" title="Energy unit" aria-label="Energy unit"></select></label><span class="grow"></span><button type="button" class="mini" data-do="copy-tsv" title="Copy the table (paste into Excel)">Copy Table</button><button type="button" class="mini" data-do="export-csv">CSV</button><button type="button" class="ptog" data-do="min-dock" title="Collapse this panel" aria-label="Collapse this panel"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 14.5h18"/></svg></button></div><div class="tbl-body" id="tblBody"></div><div class="si-bar bal-h"><b>Balanced stages</b><small>same atoms &amp; electrons as the reference</small></div><div class="tbl-body bal-body" id="balBody"></div></div>
+          <div class="dpane sip"><div class="si-bar"><b>SI text</b><span id="siName"></span><button type="button" class="mini" data-do="copy-si">Copy</button><button type="button" class="mini" data-do="copy-xyz" title="Copy the coordinates as XYZ">XYZ Copy</button><button type="button" class="mini" data-do="export-xyz" title="Download the coordinates as an .xyz file">XYZ ↓</button><button type="button" class="ptog" data-do="min-dock" title="Collapse this panel" aria-label="Collapse this panel"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 14.5h18"/></svg></button></div><pre class="si-body" id="siBody"></pre></div>
           <div class="dpane msgp" hidden><div class="msg-body" id="msgBody"></div></div>
         </section>
         <!-- Analysis tab (Analyse workspace) -->
@@ -185,7 +186,7 @@
         <!-- Files workspace -->
     <section class="files area" id="filesView" aria-label="Files">
       <div class="ph"><span>&#128193; Loaded files</span><small id="filesNote"></small>
-        <span class="ph-btns"><button type="button" class="mini blue" data-do="open-logs" title="Add Gaussian / ORCA log files (Ctrl+O)">Add log files…</button><button type="button" class="mini" data-do="open-project" title="Open a saved .logidft project">Open project…</button><button type="button" class="mini" data-do="save-project" title="Save the project as a .logidft file (Ctrl+S)">Save project</button><button type="button" class="mini" data-do="clear">Close all</button></span></div>
+        <span class="ph-btns"><button type="button" class="mini blue" data-do="open-logs" title="Add Gaussian / ORCA log files (Ctrl+O)">Add Log Files…</button><button type="button" class="mini" data-do="open-project" title="Open a saved .logidft project">Open Project…</button><button type="button" class="mini" data-do="save-project" title="Save the project as a .logidft file (Ctrl+S)">Save Project</button><button type="button" class="mini" data-do="clear">Close All</button></span></div>
       <div class="files-body" id="filesBody"></div>
     </section>
     <section class="sidoc area" id="siView" aria-label="Supporting Information document">
@@ -200,7 +201,7 @@
           <label class="chk"><input type="checkbox" id="sidSP" checked>Single-point energies table</label>
           <label class="chk"><input type="checkbox" id="sidStruct" checked>Optimized 3D structure for each block</label>
           <label>First page number<span class="sid-row"><input class="fld" type="text" id="sidPrefix" value="S" maxlength="4" aria-label="Page prefix"><input class="fld" type="number" id="sidFirst" value="1" min="1" max="999" aria-label="First page number"></span></label>
-          <button type="button" class="mini" data-do="si-reset-text">Reset text to defaults</button>
+          <button type="button" class="mini" data-do="si-reset-text">Reset Text to Defaults</button>
           <p class="sid-hint">Coordinates use the label format set under Properties. Energy lines follow the frequency job; the table lists the single-point energies.</p>
         </div>
         <div class="sid-sheetbox"><article class="sid-sheet" id="sidPreview"></article></div>
@@ -255,7 +256,7 @@
   </dialog>
   <dialog id="aboutDlg" class="dlg">
     <h3>About LogiDFT 2.0</h3>
-    <p class="dlg-p">A browser workspace for organic and computational chemists. Files are read on your computer; nothing is uploaded. <button type="button" class="linkbtn" data-do="privacy">How your data is handled</button></p>
+    <p class="dlg-p">A browser workspace for organic and computational chemists. Files are read on your computer; nothing is uploaded. <button type="button" class="linkbtn" data-do="privacy">How Your Data Is Handled</button></p>
     <ul class="about-list">
       <li><b>Analyse</b> Gaussian / ORCA logs: energy table, balanced energy profile, thermochemistry, SI text.</li>
       <li><b>Builder</b> molecules in 2D and 3D, then Gaussian / ORCA input files.</li>
@@ -283,7 +284,7 @@
     <h3>🔒 Your data stays with you</h3>
     <p class="dlg-p"><b>Files are parsed locally in your browser &mdash; nothing is uploaded.</b></p>
     <p class="dlg-p">Your Gaussian/ORCA log files and all results are processed entirely on your own computer. LogiDFT has no upload, no server-side storage and no login, so your unpublished data never leaves your device. Closing or refreshing the page clears everything; only display preferences (theme, units) are remembered in your browser.</p>
-    <form method="dialog"><button class="btn pri">Got it</button></form>
+    <form method="dialog"><button class="btn pri">Got It</button></form>
   </dialog>
 </div>
 
@@ -304,25 +305,25 @@
 <script src="js/logidft/builder-sketch.js?v=6"></script>
 <script src="js/logidft/gif.js?v=3"></script>
 <script src="js/logidft/sidoc.js?v=14"></script>
-<script src="js/logidft/blender.js?v=36"></script>
-<script src="js/logidft/analysis-ui.js?v=2"></script>
+<script src="js/logidft/blender.js?v=37"></script>
+<script src="js/logidft/analysis-ui.js?v=3"></script>
 <script src="js/logidft/molmath.js?v=1"></script>
-<script src="js/logidft/builder3d.js?v=2"></script>
-<script src="js/logidft/builder.js?v=19"></script>
+<script src="js/logidft/builder3d.js?v=3"></script>
+<script src="js/logidft/builder.js?v=20"></script>
 <script src="js/logidft/siwriter/hrms.js?v=1"></script>
 <script src="js/logidft/siwriter/formatters.js?v=3"></script>
 <script src="js/logidft/siwriter/spectra.js?v=1"></script>
-<script src="js/logidft/siwriter/style.js?v=5"></script>
+<script src="js/logidft/siwriter/style.js?v=6"></script>
 <script src="js/logidft/siwriter/store.js?v=3"></script>
-<script src="js/logidft/siwriter/model.js?v=7"></script>
-<script src="js/logidft/siwriter/checks.js?v=6"></script>
+<script src="js/logidft/siwriter/model.js?v=8"></script>
+<script src="js/logidft/siwriter/checks.js?v=7"></script>
 <script src="js/logidft/siwriter/autowrite.js?v=1"></script>
-<script src="js/logidft/siwriter/spell.js?v=3"></script>
+<script src="js/logidft/siwriter/spell.js?v=4"></script>
 <script src="js/logidft/siwriter/metafile.js?v=2"></script>
 <script src="js/logidft/siwriter/importer.js?v=6"></script>
-<script src="js/logidft/siwriter/refimport.js?v=1"></script>
-<script src="js/logidft/siwriter/export.js?v=9"></script>
+<script src="js/logidft/siwriter/refimport.js?v=2"></script>
+<script src="js/logidft/siwriter/export.js?v=10"></script>
 <script src="js/logidft/siwriter/pdfout.js?v=1"></script>
-<script src="js/logidft/siwriter/ui.js?v=16"></script>
+<script src="js/logidft/siwriter/ui.js?v=17"></script>
 </body>
 </html>

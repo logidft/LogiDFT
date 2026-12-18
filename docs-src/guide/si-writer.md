@@ -4,9 +4,9 @@ The **SI Writer** workspace writes the Supporting Information of a synthesis pap
 
 ## The screen
 
-- **Outline** (left): title page, table of contents, sections and compounds. Search it with <kbd>Ctrl</kbd>+<kbd>K</kbd>. Coloured dots show each compound's state: procedure, data complete, spectra, needs attention.
+- **Outline** (left): title page, table of contents, sections and compounds. Search it with <kbd>Ctrl</kbd>+<kbd>K</kbd>. Coloured dots show each compound's state: procedure, data complete, spectra, needs attention. The panel button in the Outline header hides the outline to a slim strip, so the pages get more room; the same button on the strip brings it back.
 - **Pages** (middle): the SI as it will print, page by page. Click a block to edit it.
-- **Inspector** (right): the first tab edits what is selected (the title page, a compound or a paragraph), then **Spectra**, **Links**, **Style**, **Export** and **Checks**.
+- **Inspector** (right): the first tab edits what is selected (the title page, a compound or a paragraph), then **Spectra**, **Links**, **Style**, **Export**, **Checks** and **Review**.
 
 ## Starting
 
@@ -44,7 +44,7 @@ The page preview, the PDF and the Word file use the same layout. Figures importe
 
 Select **References** in the outline to edit the list. **+ Reference** adds one by hand; cite it in any text with the **Cite reference…** menu, which prints a superscript reference number.
 
-**Import references…** adds references from a file your reference manager exports:
+**Import References…** adds references from a file your reference manager exports:
 
 | Format | From |
 | --- | --- |
@@ -53,7 +53,34 @@ Select **References** in the outline to edit the list. **+ Reference** adds one 
 | BibTeX (`.bib`) | Zotero, Mendeley, JabRef, Google Scholar |
 | PubMed (`.nbib`) | PubMed "Cite" / "Send to: Citation manager" |
 
-Each entry is written in ACS style, for example *Becke, A. D. Density-functional thermochemistry. III. The role of exact exchange. J. Chem. Phys.* ***1993****, 98, 5648–5652.*, with the DOI in its own field. Several files can be chosen at once. A reference already in the list (same DOI, or the same text) is skipped, so importing again does not make doubles. Check the journal abbreviations after importing: they are taken from the file.
+Each entry is written in the chosen reference style (ACS by default), with the DOI in its own field. Several files can be chosen at once. A reference already in the list (same DOI, or the same text) is skipped, so importing again does not make doubles. Check the journal abbreviations after importing: they are taken from the file.
+
+### Reference style
+
+**Reference Style**, at the top of the References panel, chooses the publisher's style. The list is rewritten at once and the numbers in the list change to match:
+
+| Style | Journals | Example | List number |
+| --- | --- | --- | --- |
+| ACS | J. Org. Chem., Org. Lett., JACS | Doe, J.; Roe, R. Title. *J. Org. Chem.* **2020**, *85*, 100–110. | (1) |
+| RSC | Chem. Sci., Chem. Commun., Org. Biomol. Chem. | J. Doe and R. Roe, *J. Org. Chem.*, 2020, **85**, 100–110. | 1 |
+| Wiley | Angew. Chem., Chem. Eur. J., Adv. Synth. Catal. | J. Doe, R. Roe, *J. Org. Chem.* **2020**, *85*, 100–110. | [1] |
+| Elsevier | Tetrahedron, Tetrahedron Lett. | J. Doe, R. Roe, Title, J. Org. Chem. 85 (2020) 100–110. | [1] |
+| Thieme | Synthesis, Synlett | Doe, J.; Roe, R. *J. Org. Chem.* **2020**, *85*, 100–110. | (1) |
+| Nature | Nat. Chem., Nat. Commun., Nat. Catal. | Doe, J. & Roe, R. Title. *J. Org. Chem.* **85**, 100–110 (2020). | 1. |
+| Science | Science, Sci. Adv. | J. Doe, R. Roe, Title. *J. Org. Chem.* **85**, 100–110 (2020). | 1. |
+
+Imported references change style, and so do references typed or imported from Word in ACS form (authors; title; journal, year, volume, pages). Text in any other form (a software citation, a note) is left as it is, and a message says how many were left. Editing a reference by hand keeps your text; it is read again the next time the style changes.
+
+## Reviewing the SI
+
+**Review**, next to **Save Project** at the top, opens the **Review** tab:
+
+1. **Run Checks** runs every check (data, spectra, links, spelling and style). Tick results and click **Add Selected**, or **Add All**, to turn them into comments.
+2. **Add a Comment** writes your own comment on the part selected in the outline or the pages (a compound, a paragraph, a section, the title page). The tab stays open while you select other parts.
+3. **Comments** lists them with the part they belong to: click the part to show it, **Resolve** to set a comment aside (resolved comments are not exported), ✕ to delete it. While the tab is open, the parts with open comments are shaded in the pages; the shading is never exported.
+4. **Export Tracked Word File** saves a Word file (`…_reviewed.docx`) with each open comment in Word's margin, on the part it belongs to. Style and spelling results with one suggested fix (such as *25oC* → *25 °C* or *5mL* → *5 mL*) are written as tracked changes, so you can accept or reject each one in Word (**Review → Accept / Reject**). Track Changes is on in the file, so further edits in Word are tracked too.
+
+Write your name under **Reviewer**: it is the author of the comments and the changes. The comments are saved in the project, so a co-author can open the `.json`, add theirs and export again.
 
 ## The DFT section
 
@@ -61,4 +88,4 @@ SI Writer can fill the DFT section from the Analyse workspace: energies, imagina
 
 ## Saving
 
-The open project is saved in the browser as you type (pictures in the browser's own storage), so closing the tab loses nothing. **Save project** writes a `.json` file with everything, for a backup or another computer.
+The open project is saved in the browser as you type (pictures in the browser's own storage), so closing the tab loses nothing. **Save Project** writes a `.json` file with everything, for a backup or another computer.

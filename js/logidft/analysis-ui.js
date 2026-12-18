@@ -14,10 +14,10 @@
     const BL = () => NS.BL;
 
     const SECTIONS = [
-        ['thermo', 'Thermochemistry', 'Energies'], ['conf', 'Conformers', 'Energies'], ['span', 'Energetic span', 'Energies'], ['health', 'Health check', 'Energies'],
-        ['opt', 'Optimisation', 'Jobs'], ['path', 'IRC / scan / NEB', 'Jobs'], ['orb', 'Orbitals & reactivity', 'Jobs'], ['charges', 'Atomic charges', 'Jobs'],
-        ['nmr', 'NMR shifts', 'Jobs'], ['uv', 'UV-Vis (TD-DFT)', 'Jobs'], ['ir', 'IR spectrum', 'Jobs'], ['rmsd', 'Overlay & RMSD', 'Jobs'],
-        ['dist', 'Distortion / interaction', 'Tools'], ['batch', 'Follow-up inputs', 'Tools'], ['export', 'Export', 'Tools']
+        ['thermo', 'Thermochemistry', 'Energies'], ['conf', 'Conformers', 'Energies'], ['span', 'Energetic Span', 'Energies'], ['health', 'Health Check', 'Energies'],
+        ['opt', 'Optimisation', 'Jobs'], ['path', 'IRC / Scan / NEB', 'Jobs'], ['orb', 'Orbitals & Reactivity', 'Jobs'], ['charges', 'Atomic Charges', 'Jobs'],
+        ['nmr', 'NMR Shifts', 'Jobs'], ['uv', 'UV-Vis (TD-DFT)', 'Jobs'], ['ir', 'IR Spectrum', 'Jobs'], ['rmsd', 'Overlay & RMSD', 'Jobs'],
+        ['dist', 'Distortion / Interaction', 'Tools'], ['batch', 'Follow-Up Inputs', 'Tools'], ['export', 'Export', 'Tools']
     ];
 
     const ui = {
@@ -220,7 +220,7 @@
         list.forEach(sp => { const g = (sp.confGroup || '').trim(); if (g) { const k = g.toLowerCase(); if (!groups.has(k)) groups.set(k, { name: g, members: [] }); groups.get(k).members.push(sp); } });
         let h = card('Settings', `<div class="agrid">
             <label class="af">Combine conformers by<select data-set="confMode">${opt('boltzmann', 'Boltzmann-weighted average', s.confMode)}${opt('lowest', 'Lowest conformer only', s.confMode)}${opt('ensemble', 'Ensemble free energy (−RT ln Σ e^(−G/RT))', s.confMode)}</select></label>
-            <div class="af"><span>Groups</span><span class="abtns"><button type="button" class="mini blue" data-a="conf-auto">Group by name</button><button type="button" class="mini" data-a="conf-clear">Clear all groups</button></span></div>
+            <div class="af"><span>Groups</span><span class="abtns"><button type="button" class="mini blue" data-a="conf-auto">Group by Name</button><button type="button" class="mini" data-a="conf-clear">Clear All Groups</button></span></div>
         </div>` + note(`Structures with the same conformer group become one point in the profile. Weights use G (or E when there is no G) at ${fx(T, 2)} K. "Group by name" joins names such as <code>Int1_conf2</code>, <code>Int1-c3</code> or <code>TS2_rot1</code> that have the same atoms and charge.`));
         const gcards = Array.from(groups.values()).map(g => {
             // same rule as the profile: G only when every conformer has it, otherwise E for all
@@ -314,7 +314,7 @@
             + chart({ x: pts.map(q => q.x), y, xLabel: p.xLabel, yLabel: `E − E(${p.kind === 'irc' ? 'TS' : 'first'}) (${u.label})`, dots: true, mark: i, tip: k => `${esc(p.xLabel)}: ${fx(pts[k].x, 4)}<br>${sg(y[k], d)} ${esc(u.label)}` , click: true })
             + `<div class="arow"><label class="af grow">Point ${i + 1} / ${pts.length}<input type="range" min="0" max="${pts.length - 1}" value="${i}" data-a="path-i"></label>
                <span class="ap mono">x = ${fx(pts[i].x, 4)} · ${sg(y[i], d)} ${esc(u.label)}</span></div>`
-            + `<div class="abtns"><button type="button" class="mini" data-a="path-csv">CSV</button>${hasGeom ? '<button type="button" class="mini" data-a="path-xyz">Multi-frame XYZ</button><button type="button" class="mini" data-a="path-builder">Open point in Builder</button>' : ''}<button type="button" class="mini" data-a="path-svg">SVG</button></div>`);
+            + `<div class="abtns"><button type="button" class="mini" data-a="path-csv">CSV</button>${hasGeom ? '<button type="button" class="mini" data-a="path-xyz">Multi-frame XYZ</button><button type="button" class="mini" data-a="path-builder">Open Point in Builder</button>' : ''}<button type="button" class="mini" data-a="path-svg">SVG</button></div>`);
         h += card('Structure at this point', hasGeom ? (pts[i].atoms ? '<div class="amol" id="pathMol"></div>' : empty('No geometry was matched to this point.')) : empty(p.kind === 'irc' && l.program === 'ORCA' ? 'ORCA writes IRC geometries to a separate _IRC_Full_trj.xyz file; open it in the Builder.' : 'This log does not contain the geometries of the path points.'));
         return h;
     }
@@ -358,7 +358,7 @@
         const cur = BL().state.settings.chargeScheme && sets[BL().state.settings.chargeScheme] ? BL().state.settings.chargeScheme : keys.find(k => sets[k] === sp.viewCharges) || keys[0];
         const rows = sp.atoms.map((a, i) => `<tr><td class="n">${i + 1}</td><td>${esc(a.symbol)}</td>${keys.map(k => `<td class="n${k === cur ? ' b' : ''}">${sg(sets[k][i], 4)}</td>`).join('')}</tr>`).join('');
         const sums = keys.map(k => sets[k].reduce((t, v) => t + v, 0));
-        return card(`Atomic charges · ${esc(sp.title)}`, `<div class="arow"><label class="af">Show in 3D viewer<select data-a="charge-scheme">${keys.map(k => opt(k, NAMES[k] || k, cur)).join('')}</select></label><span class="abtns"><button type="button" class="mini blue" data-a="charge-show">Label atoms with these charges</button><button type="button" class="mini" data-a="charge-csv">CSV</button></span></div>`
+        return card(`Atomic charges · ${esc(sp.title)}`, `<div class="arow"><label class="af">Show in 3D viewer<select data-a="charge-scheme">${keys.map(k => opt(k, NAMES[k] || k, cur)).join('')}</select></label><span class="abtns"><button type="button" class="mini blue" data-a="charge-show">Label Atoms with These Charges</button><button type="button" class="mini" data-a="charge-csv">CSV</button></span></div>`
             + `<div class="ascroll tall"><table class="tbl"><thead><tr><th class="n">#</th><th>Atom</th>${keys.map(k => `<th class="n">${esc(NAMES[k] || k)}</th>`).join('')}</tr></thead><tbody>${rows}<tr class="sum"><td></td><td>Σ</td>${sums.map(v => `<td class="n">${sg(v, 4)}</td>`).join('')}</tr></tbody></table></div>`);
     }
 
@@ -442,7 +442,7 @@
         const r = A().superpose(a.atoms, b.atoms, use);
         const worst = r.perAtom.map((d, i) => ({ d, i })).sort((p, q) => q.d - p.d).slice(0, 8);
         h += card('Result', `<div class="akpis"><div class="akpi"><b>${fx(r.rmsd, 3)} Å</b><span>RMSD (${r.nFit} fitted atoms)</span></div><div class="akpi"><b>${fx(r.rmsdAll, 3)} Å</b><span>RMSD, all atoms</span></div><div class="akpi"><b>${fx(r.perAtom[r.maxIdx], 3)} Å</b><span>largest shift: ${esc(a.atoms[r.maxIdx].symbol)}${r.maxIdx + 1}</span></div></div>
-            <div class="abtns"><button type="button" class="mini blue" data-a="rmsd-show" data-id="${esc(b.id)}">Show overlay in the 3D viewer</button><button type="button" class="mini" data-a="rmsd-xyz" data-id="${esc(b.id)}">Download aligned XYZ</button></div>`
+            <div class="abtns"><button type="button" class="mini blue" data-a="rmsd-show" data-id="${esc(b.id)}">Show Overlay in the 3D Viewer</button><button type="button" class="mini" data-a="rmsd-xyz" data-id="${esc(b.id)}">Download Aligned XYZ</button></div>`
             + `<table class="tbl"><thead><tr><th>Atom</th><th class="n">Shift after fit (Å)</th></tr></thead><tbody>${worst.map(w => `<tr><td>${esc(a.atoms[w.i].symbol)}${w.i + 1}</td><td class="n">${fx(w.d, 3)}</td></tr>`).join('')}</tbody></table>`
             + note('Best-fit superposition (quaternion / Kabsch method). The overlaid structure is drawn as thin magenta sticks.'));
         return h;
@@ -466,13 +466,13 @@
         let h = card('1 · Fragments at the TS geometry', `<div class="agrid">
             <label class="af">Structure (TS or complex)${speciesSelect('dist-sp', sp.id, s => s.atoms.length > 1)}</label>
             <label class="af">Fragment A atoms (e.g. 1-12, 20)<input class="fld" data-a="dist" data-k="fragA" value="${esc(d.fragA)}" placeholder="1-12"></label>
-            <div class="af"><span>&nbsp;</span><button type="button" class="mini" data-a="dist-auto">Split by bonding</button></div>
+            <div class="af"><span>&nbsp;</span><button type="button" class="mini" data-a="dist-auto">Split by Bonding</button></div>
             <label class="af">Charge / mult. A<span class="cols"><input type="number" data-a="dist" data-k="qa" value="${esc(d.qa)}"><input type="number" min="1" data-a="dist" data-k="ma" value="${esc(d.ma)}"></span></label>
             <label class="af">Charge / mult. B<span class="cols"><input type="number" data-a="dist" data-k="qb" value="${esc(d.qb)}"><input type="number" min="1" data-a="dist" data-k="mb" value="${esc(d.mb)}"></span></label>
             <label class="af">Program<select data-a="dist" data-k="program">${opt('Gaussian', 'Gaussian', prog)}${opt('ORCA', 'ORCA', prog)}</select></label>
             <label class="af wide">Method line (no job keywords)<input class="fld" data-a="dist" data-k="level" value="${esc(lev)}"></label></div>
             <p class="ap">A: ${fa.length} atoms (${esc(form(fa) || '—')}) · B: ${fb.length} atoms (${esc(form(fb) || '—')}) · total charge ${sp.charge === null ? '?' : sp.charge}${(Number(d.qa) + Number(d.qb)) !== sp.charge && sp.charge !== null ? ' <span class="wtx">(A + B charges do not add up)</span>' : ''}</p>
-            <div class="abtns"><button type="button" class="mini blue" data-a="dist-inputs"${fa.length && fb.length ? '' : ' disabled'}>Download fragment single-point inputs (.zip)</button></div>`
+            <div class="abtns"><button type="button" class="mini blue" data-a="dist-inputs"${fa.length && fb.length ? '' : ' disabled'}>Download Fragment Single-Point Inputs (.zip)</button></div>`
             + note('Run these single points at the same level as the TS energy. Logs named <code>*_fragA_dist</code> / <code>*_fragB_dist</code> are kept out of the profile automatically when loaded.'));
         const pool = logsWithEnergy();
         const pick = (k, guess) => {
@@ -545,7 +545,7 @@
             ${prog === 'Gaussian' ? `<label class="af">IRC step size (0.01 amu½ bohr)<input type="number" min="1" data-a="batch" data-k="step" value="${esc(b.step)}"></label>` : ''}
             </div><div class="agrid">${chk('irc-f', 'IRC forward')}${chk('irc-r', 'IRC reverse')}${chk('freq', 'Frequencies')}${chk('optfreq', sp.imaginaryFreqCount ? 'TS re-optimisation + freq' : 'Opt + freq')}${chk('sp', 'Single point')}</div>`
             + note(`Charge ${sp.charge === null ? '0 (not found)' : sp.charge}, multiplicity ${sp.multiplicity || 1}, geometry of ${esc(sp.title)}. The method lines come from the routes in the logs with job keywords removed; check them, and add ORCA blocks such as %cpcm by hand.`)
-            + `<div class="abtns"><button type="button" class="mini blue" data-a="batch-zip"${files.length ? '' : ' disabled'}>Download ${files.length} input file${files.length === 1 ? '' : 's'} (.zip)</button></div>`);
+            + `<div class="abtns"><button type="button" class="mini blue" data-a="batch-zip"${files.length ? '' : ' disabled'}>Download ${files.length} Input File${files.length === 1 ? '' : 's'} (.zip)</button></div>`);
         h += card('Preview', files.length ? files.map(f => `<h4>${esc(f.name)}</h4><pre class="apre">${esc(f.text)}</pre>`).join('') : empty('Tick at least one job.'));
         return h;
     }
@@ -579,12 +579,12 @@
         let h = card('Energy table', `<div class="abtns"><button type="button" class="mini blue" data-a="exp-latex-copy">Copy LaTeX (booktabs)</button><button type="button" class="mini" data-a="exp-latex">Download .tex</button>
             <button type="button" class="mini blue" data-a="exp-word-copy">Copy for Word</button><button type="button" class="mini" data-a="exp-word">Download Word-ready .html</button><button type="button" class="mini" data-do="export-csv">CSV</button></div>`
             + note('“Copy for Word” puts a formatted table on the clipboard: paste it straight into Word or Google Docs. The .html file opens in Word too.'));
-        h += card('Structures', `<div class="abtns"><button type="button" class="mini" data-a="exp-mol">Active as .mol</button><button type="button" class="mini" data-a="exp-cif">Active as .cif</button><button type="button" class="mini blue" data-a="exp-sdf-all">All as one .sdf</button><button type="button" class="mini" data-a="exp-xyz-all">All as .xyz (.zip)</button><button type="button" class="mini" data-a="exp-cif-all">All as .cif (.zip)</button></div>`
+        h += card('Structures', `<div class="abtns"><button type="button" class="mini" data-a="exp-mol">Active as .mol</button><button type="button" class="mini" data-a="exp-cif">Active as .cif</button><button type="button" class="mini blue" data-a="exp-sdf-all">All as One .sdf</button><button type="button" class="mini" data-a="exp-xyz-all">All as .xyz (.zip)</button><button type="button" class="mini" data-a="exp-cif-all">All as .cif (.zip)</button></div>`
             + note('Bonds in .mol / .sdf come from interatomic distances (all single bonds). The SDF records carry the energies as data fields. CIF files place each molecule in a P1 box with 10 Å of space around it.'));
         h += card('Energy profile for a journal', `<div class="agrid"><label class="af">Width<select data-a="exp" data-k="width">${Object.keys(WIDTHS).map(k => opt(k, WIDTHS[k][0], e.width)).join('')}</select></label>
             <label class="af">Text size (pt)<select data-a="exp" data-k="font">${[6, 7, 8, 9, 10, 12].map(v => opt(v, v + ' pt', e.font)).join('')}</select></label>
             <label class="af">Format<select data-a="exp" data-k="fmt">${opt('svg', 'SVG (vector)', e.fmt)}${opt('png600', 'PNG, 600 dpi', e.fmt)}${opt('png300', 'PNG, 300 dpi', e.fmt)}</select></label>
-            <div class="af"><span>&nbsp;</span><button type="button" class="mini blue" data-a="exp-fig">Save figure</button></div></div>`
+            <div class="af"><span>&nbsp;</span><button type="button" class="mini blue" data-a="exp-fig">Save Figure</button></div></div>`
             + `<p class="ap" id="figInfo">${esc(figureInfo())}</p>` + note('The figure uses the light palette and the colours, lines and pathway set in the Profile menu. Physical size is written into the SVG, so it imports at the right width.'));
         return h;
     }

@@ -46,7 +46,7 @@
     // ------------------------------------------------------------------ saving
     function changed(structural) {
         clearTimeout(S.saveT);
-        S.saveT = setTimeout(() => { if (!M.save(P()) && !S.saveWarned) { S.saveWarned = true; toast('This browser did not let the SI Writer save its data (storage full or blocked). Use Save project to keep a copy.', 'error'); } }, 400);
+        S.saveT = setTimeout(() => { if (!M.save(P()) && !S.saveWarned) { S.saveWarned = true; toast('This browser did not let the SI Writer save its data (storage full or blocked). Use Save Project to keep a copy.', 'error'); } }, 400);
         if (structural) renderAll(); else soft();
     }
     function soft() {
@@ -66,7 +66,8 @@
         const main = $('#siwMain');
         main.innerHTML = `
   <aside class="sw-col sw-left" aria-label="Outline">
-    <div class="sw-ph">Outline<span class="r"><button type="button" class="sw-bt sm" data-sw="add-compound" title="Add a compound to the selected section">+ Compound</button></span></div>
+    <div class="sw-rail"><button type="button" class="bptog" data-sw="tog-outline" title="Show the outline" aria-label="Show the outline" aria-expanded="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9.5 4v16"/></svg></button><span>Outline</span></div>
+    <div class="sw-ph">Outline<span class="r"><button type="button" class="sw-bt sm" data-sw="add-compound" title="Add a compound to the selected section">+ Compound</button><button type="button" class="bptog" data-sw="tog-outline" title="Hide the outline" aria-label="Hide the outline" aria-expanded="true"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9.5 4v16"/></svg></button></span></div>
     <div class="sw-search"><input type="search" id="swSearch" placeholder="Search compounds, data, text…  (Ctrl+K)" aria-label="Search the outline" title="Every word must appear: try “3a CDCl3”, “Pd(OAc)2”, “doublet 7.26”. Enter opens the next match, Esc clears."><span id="swSearchN" class="sw-mini" aria-live="polite"></span></div>
     <div class="sw-tree" id="swTree" role="tree" aria-label="Sections and compounds"></div>
     <div class="sw-legend"><span><i style="background:#22c55e"></i>procedure</span><span><i style="background:#38bdf8"></i>data complete</span><span><i style="background:#c084fc"></i>spectra</span><span><i style="background:#f59e0b"></i>needs attention</span></div>
@@ -89,11 +90,23 @@
     <h3 style="margin:0 0 6px">Paste a peak list</h3>
     <p class="sw-mini" style="margin:0 0 8px">From MestReNova (multiplet report), ChemDraw or a paper, for example<br><code>1H NMR (400 MHz, Chloroform-d) δ 7.26 (d, J = 8.4 Hz, 2H), 2.43 – 2.10 (m, 3H)</code></p>
     <textarea id="swPasteText" aria-label="Peak list text"></textarea>
-    <div class="sw-row" style="justify-content:flex-end;margin-top:8px"><button type="button" class="sw-bt" data-sw="paste-cancel">Cancel</button><button type="button" class="sw-bt pri" data-sw="paste-apply">Read peaks</button></div>
+    <div class="sw-row" style="justify-content:flex-end;margin-top:8px"><button type="button" class="sw-bt" data-sw="paste-cancel">Cancel</button><button type="button" class="sw-bt pri" data-sw="paste-apply">Read Peaks</button></div>
   </dialog>
   <input type="file" id="swOpen" accept=".json,.docx,application/json,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden>
   <input type="file" id="swRefFile" accept=".ris,.enw,.bib,.xml,.nbib,.txt" multiple hidden>`;
         bind();
+        let off = false; try { off = root.localStorage.getItem('logidft-siw-outline') === 'off'; } catch (e) { /* private mode */ }
+        if (off) setOutline(true);
+    }
+
+    /** Hides the outline to a slim rail (the page preview gets the room) or shows it again; remembered in this browser. */
+    function setOutline(hide) {
+        const m = $('#siwMain'); if (!m) return;
+        m.classList.toggle('sw-noout', !!hide);
+        $$('#siwMain [data-sw="tog-outline"]').forEach(b => b.setAttribute('aria-expanded', hide ? 'false' : 'true'));
+        try { root.localStorage.setItem('logidft-siw-outline', hide ? 'off' : 'on'); } catch (e) { /* private mode */ }
+        const r = m.querySelector(hide ? '.sw-rail .bptog' : '.sw-ph .bptog');
+        if (r && doc.activeElement && doc.activeElement.closest && doc.activeElement.closest('[data-sw="tog-outline"]')) r.focus();
     }
 
     function renderHeader() {
@@ -169,7 +182,7 @@
                     kids.push({ key: 'b:' + b.id, bid: b.id, sid: s.id, d: 1, drag: true, hit: q && !secHit, cls: 'dim', html: `<span class="num">¶</span><span class="nm">${mark(esc(((i ? '…' : '') + t.slice(i, i + 80)) || 'Empty paragraph'), words)}</span>` });
                 }
             });
-            if (s.kind === 'refs' && q && !secHit) p.references.forEach((r, i) => { if (match(r.text, r.doi)) kids.push({ key: 's:' + s.id, sid: s.id, d: 1, hit: true, cls: 'dim', html: `<span class="num">(${i + 1})</span><span class="nm">${mark(esc(r.text.slice(0, 90)), words)}</span>` }); });
+            if (s.kind === 'refs' && q && !secHit) p.references.forEach((r, i) => { if (match(r.text, r.doi)) kids.push({ key: 's:' + s.id, sid: s.id, d: 1, hit: true, cls: 'dim', html: `<span class="num">${esc(refLabel(i + 1))}</span><span class="nm">${mark(esc(r.text.slice(0, 90)), words)}</span>` }); });
             const tag = s.kind === 'refs' ? `<span class="swtag">${p.references.length}</span>` : s.kind === 'spectra' ? '<span class="swtag">auto</span>' : s.kind === 'dft' ? '<span class="swtag">from Analyse</span>' : '';
             if (!q || kids.length || secHit) {
                 rows.push({ key: 's:' + s.id, sid: s.id, d: 0, cls: 'sec', sec: true, open, hit: secHit, html: `<span class="car">${s.blocks.length ? (open ? '▼' : '▶') : ''}</span><span class="num">${si + 1}</span><span class="nm">${mark(esc(s.title), words)}</span>${tag}` });
@@ -197,7 +210,7 @@
     function select(sel, opts) {
         S.sel = sel;
         // the Spectra and Style tabs stay open while you move through the outline
-        if (!['edit', 'spectra', 'style'].includes(S.tab) && !(opts && opts.keepTab)) S.tab = 'edit';
+        if (!['edit', 'spectra', 'style', 'review'].includes(S.tab) && !(opts && opts.keepTab)) S.tab = 'edit';
         renderOutline(); renderTabs(); renderInspector(); markPreviewSelection(!(opts && opts.scroll === false));
     }
     function selFromKey(key, row) {
@@ -404,7 +417,7 @@
             items.push({ k: sk, kind: 'h1', breakBefore: si === 0 || style().sectionBreak, keepNext: true, anchor: 'section:' + s.id, html: `${n}. ${esc(s.title)}` });
             if (s.kind === 'refs') {
                 if (!p.references.length) items.push({ k: sk, kind: 'ph', html: '<span class="swph">No references yet. Select this section to add them.</span>' });
-                p.references.forEach((r, i) => items.push({ k: sk, kind: 'ref', anchor: 'ref:' + r.id, html: `(${i + 1})&nbsp;&nbsp;${F.toHTML(F.richText(r.text))}${r.doi ? ` DOI: ${esc(r.doi)}` : ''}` }));
+                p.references.forEach((r, i) => items.push({ k: sk, kind: 'ref', anchor: 'ref:' + r.id, html: `${esc(refLabel(i + 1))}&nbsp;&nbsp;${F.toHTML(F.richText(r.text))}${r.doi ? ` DOI: ${esc(r.doi)}` : ''}` }));
                 return;
             }
             if (s.kind === 'spectra') { items.push(...spectraItems(p, s)); return; }
@@ -519,6 +532,7 @@
         const key = selKey();
         $$('.is-sel', host).forEach(e => e.classList.remove('is-sel'));
         if (S.tab === 'style') return;
+        markComments(host);
         const els = $$(`[data-k="${CSS.escape(key)}"]`, host).filter(e => !e.classList.contains('toc') || key === 'toc');
         els.forEach(e => e.classList.add('is-sel'));
         if (scroll && els.length) {
@@ -543,7 +557,7 @@
     }
 
     // ------------------------------------------------------------------ inspector
-    const TABS = [['edit', ''], ['spectra', 'Spectra'], ['links', 'Links'], ['style', 'Style'], ['export', 'Export'], ['checks', 'Checks']];
+    const TABS = [['edit', ''], ['spectra', 'Spectra'], ['links', 'Links'], ['style', 'Style'], ['export', 'Export'], ['checks', 'Checks'], ['review', 'Review']];
     function editLabel() {
         const k = S.sel.kind;
         return k === 'compound' ? 'Compound' : k === 'meta' ? 'Title' : k === 'toc' ? 'Contents' : k === 'refs' ? 'References' : k === 'section' ? 'Section' : 'Text';
@@ -556,6 +570,7 @@
             let label = k === 'edit' ? editLabel() : l;
             if (k === 'checks' && n) label += `<span class="cnt${errs ? ' err' : ''}">${n}</span>`;
             if (k === 'links' && broken) label += `<span class="cnt err">${broken}</span>`;
+            if (k === 'review') { const nc = openComments().length; if (nc) label += `<span class="cnt">${nc}</span>`; }
             return `<button type="button" role="tab" aria-selected="${S.tab === k}" class="${S.tab === k ? 'on' : ''}" data-tab="${k}">${label}</button>`;
         }).join('');
     }
@@ -567,6 +582,7 @@
         const ae = doc.activeElement, fkey = ae && box.contains(ae) && ae.dataset ? (ae.dataset.b || (ae.id ? '#' + ae.id : '')) : '';
         let fsel = null; try { fsel = fkey && ae.selectionStart !== undefined ? [ae.selectionStart, ae.selectionEnd] : null; } catch (e) { fsel = null; }
         if (S.tab === 'checks') box.innerHTML = checksHTML();
+        else if (S.tab === 'review') box.innerHTML = reviewHTML();
         else if (S.tab === 'spectra') box.innerHTML = spectraHTML();
         else if (S.tab === 'links') box.innerHTML = linksHTML();
         else if (S.tab === 'style') box.innerHTML = styleHTML();
@@ -589,16 +605,16 @@
     const tokenBar = (target, withProduct) => {
         const p = P();
         return `<div class="sw-row" style="margin-top:5px">
-          ${withProduct ? `<button type="button" class="sw-bt sm" data-sw="tok" data-t="${target}" data-v="{{product}}" title="Inserts: 3c as a colourless oil (24 mg, 0.15 mmol, 72%)">Product clause</button>` : ''}
+          ${withProduct ? `<button type="button" class="sw-bt sm" data-sw="tok" data-t="${target}" data-v="{{product}}" title="Inserts: 3c as a colourless oil (24 mg, 0.15 mmol, 72%)">Product Clause</button>` : ''}
           <select data-sw-tok="${target}" data-kind="compound" aria-label="Insert a link to a compound"><option value="">Link compound…</option>${p.compounds.map(c => `<option value="${esc(c.id)}">${esc(c.id)} ${esc((c.name || '').slice(0, 30))}</option>`).join('')}</select>
-          <select data-sw-tok="${target}" data-kind="ref" aria-label="Insert a citation"><option value="">Cite reference…</option>${p.references.map((r, i) => `<option value="${esc(r.id)}">(${i + 1}) ${esc(r.text.slice(0, 40))}</option>`).join('')}</select>
+          <select data-sw-tok="${target}" data-kind="ref" aria-label="Insert a citation"><option value="">Cite reference…</option>${p.references.map((r, i) => `<option value="${esc(r.id)}">${esc(refLabel(i + 1))} ${esc(r.text.slice(0, 40))}</option>`).join('')}</select>
         </div><p class="sw-help"><code>**bold**</code> <code>*italic*</code> <code>^{sup}</code> <code>_{sub}</code> · formulas such as CH2Cl2 or KMnO4 get subscripts automatically</p>`;
     };
     const nmrList = peaks => peaks.filter(p => has(p.shift)).map(p => F.plainText(F.xPeakRuns(p))).join(', ');
 
     function editHTML() {
         const p = P(), s = S.sel;
-        if (s.kind === 'meta') return `${!p.compounds.length ? `<div class="sw-start" style="margin:6px auto 16px"><h3>Start your Supporting Information</h3>Fill in the title page here, then add sections and compounds from the outline.<br>Then drop the spectra files in the Spectra tab, check the Checks tab, and export from Export.<div class="sw-row"><button type="button" class="sw-bt pri" data-sw="add-compound">+ First compound</button><button type="button" class="sw-bt" data-sw="open">Open project…</button></div></div>` : ''}
+        if (s.kind === 'meta') return `${!p.compounds.length ? `<div class="sw-start" style="margin:6px auto 16px"><h3>Start your Supporting Information</h3>Fill in the title page here, then add sections and compounds from the outline.<br>Then drop the spectra files in the Spectra tab, check the Checks tab, and export from Export.<div class="sw-row"><button type="button" class="sw-bt pri" data-sw="add-compound">+ First Compound</button><button type="button" class="sw-bt" data-sw="open">Open Project…</button></div></div>` : ''}
           <div class="sw-ph" style="padding:0;border:0;height:24px">Title page</div>
           <div class="sw-fl" style="--c:1">${fld('Title of the paper', 'meta|title', p.meta.title)}${fld('Authors (mark the corresponding author with *)', 'meta|authors', p.meta.authors)}${fld('Affiliation', 'meta|affiliation', p.meta.affiliation)}${fld('Email of the corresponding author', 'meta|email', p.meta.email)}</div>
           <p class="sw-help">Pages are numbered S1, S2 … The Table of Contents is made from the sections.</p>`;
@@ -623,11 +639,11 @@
                 if (!sec.kind && /general|method|information|material/i.test(sec.title)) {
                     const n = sec.blocks.filter(b => b.auto === 'gm').length;
                     body += grp('Write from the data', 'gm', `<p class="sw-help" style="margin:0 0 6px">Writes the general information, chromatography, NMR (frequencies, solvents with their residual peaks, the multiplicities you used), HRMS (ionization sources used), IR, melting point, optical rotation, HPLC and elemental-analysis paragraphs from what the compounds and reaction tables contain. Instrument names are left as ‹…› to fill in.</p>
-                      <button type="button" class="sw-bt sm pri" data-sw="write-gm">${n ? 'Rewrite' : 'Write'} General Methods from my data</button>`);
+                      <button type="button" class="sw-bt sm pri" data-sw="write-gm">${n ? 'Rewrite' : 'Write'} General Methods from My Data</button>`);
                 }
-                body += `<div class="sw-row" style="margin:4px 0 10px"><button type="button" class="sw-bt sm" data-sw="add-block" data-t="p">+ Paragraph</button><button type="button" class="sw-bt sm" data-sw="add-block" data-t="h2">+ Sub-heading</button><button type="button" class="sw-bt sm" data-sw="add-block" data-t="table">+ Table</button><button type="button" class="sw-bt sm" data-sw="add-block" data-t="fig">+ Figure</button><button type="button" class="sw-bt sm" data-sw="add-block" data-t="gp">+ General procedure</button><button type="button" class="sw-bt sm" data-sw="add-compound">+ Compound</button></div>`;
+                body += `<div class="sw-row" style="margin:4px 0 10px"><button type="button" class="sw-bt sm" data-sw="add-block" data-t="p">+ Paragraph</button><button type="button" class="sw-bt sm" data-sw="add-block" data-t="h2">+ Sub-heading</button><button type="button" class="sw-bt sm" data-sw="add-block" data-t="table">+ Table</button><button type="button" class="sw-bt sm" data-sw="add-block" data-t="fig">+ Figure</button><button type="button" class="sw-bt sm" data-sw="add-block" data-t="gp">+ General Procedure</button><button type="button" class="sw-bt sm" data-sw="add-compound">+ Compound</button></div>`;
             }
-            body += `<div class="sw-row" style="margin-top:6px"><button type="button" class="sw-bt sm" data-sw="sec-up">Move up</button><button type="button" class="sw-bt sm" data-sw="sec-down">Move down</button><button type="button" class="sw-bt sm" data-sw="sec-add">+ New section after</button>${sec.kind ? '' : '<button type="button" class="sw-bt sm danger" data-sw="sec-del">Delete section</button>'}</div>`;
+            body += `<div class="sw-row" style="margin-top:6px"><button type="button" class="sw-bt sm" data-sw="sec-up">Move Up</button><button type="button" class="sw-bt sm" data-sw="sec-down">Move Down</button><button type="button" class="sw-bt sm" data-sw="sec-add">+ New Section After</button>${sec.kind ? '' : '<button type="button" class="sw-bt sm danger" data-sw="sec-del">Delete Section</button>'}</div>`;
             return body;
         }
         if (s.kind === 'block') {
@@ -645,7 +661,7 @@
                 body += `<textarea rows="9" data-b="blk|text" id="swBlkText" aria-label="Text" data-phr="1" spellcheck="true" lang="en">${esc(b.text)}</textarea><div class="sw-phr" data-for="swBlkText"></div>${tokenBar('swBlkText', false)}`;
             }
             body += '<div class="sw-gi" data-f="text"></div>';
-            body += `<div class="sw-row" style="margin-top:10px"><button type="button" class="sw-bt sm" data-sw="blk-up">Move up</button><button type="button" class="sw-bt sm" data-sw="blk-down">Move down</button><button type="button" class="sw-bt sm danger" data-sw="blk-del">Delete</button></div>`;
+            body += `<div class="sw-row" style="margin-top:10px"><button type="button" class="sw-bt sm" data-sw="blk-up">Move Up</button><button type="button" class="sw-bt sm" data-sw="blk-down">Move Down</button><button type="button" class="sw-bt sm danger" data-sw="blk-del">Delete</button></div>`;
             return body;
         }
         return '';
@@ -669,8 +685,8 @@
         let h = `<label class="sw-mini" for="swTabCap">Title above the table (optional)</label><input id="swTabCap" data-b="blk|cap" value="${esc(b.cap || '')}" aria-label="Table title">`;
         h += `<div class="sw-tedit" style="--n:${n}" role="grid" aria-label="Table cells">${rows.map((r, ri) => `<div class="sw-terow${r.h ? ' h' : ''}" role="row"><button type="button" class="sw-bt sm sw-trh" data-sw="tr-menu" data-r="${ri}" title="Row ${ri + 1}: header / shade / delete" aria-label="Row ${ri + 1} options">${ri + 1}</button>${r.cells.map((c, ci) => `<span class="sw-tecell" role="gridcell" style="${c.span > 1 ? `grid-column:span ${c.span};` : ''}${c.fill ? `background:${esc(c.fill)};` : ''}">${(c.imgs || []).length ? `<span class="sw-mini">▣ ${(c.imgs || []).length}</span>` : ''}<input data-b="tc|${ri}.${ci}" value="${esc(c.t || '')}" aria-label="Row ${ri + 1}, cell ${ci + 1}"${c.vm ? ' placeholder="(merged)"' : ''}></span>`).join('')}</div>`).join('')}</div>`;
         const tr = S.tabRow;
-        if (tr !== undefined && rows[tr]) h += `<div class="sw-row" style="margin:4px 0"><span class="sw-mini">Row ${tr + 1}:</span><button type="button" class="sw-bt sm" data-sw="tr-op" data-op="head">${rows[tr].h ? 'Not a header' : 'Header row'}</button><button type="button" class="sw-bt sm" data-sw="tr-op" data-op="shade">${rows[tr].cells.some(c => c.fill) ? 'No shading' : 'Shade'}</button><button type="button" class="sw-bt sm" data-sw="tr-op" data-op="up">Move up</button><button type="button" class="sw-bt sm" data-sw="tr-op" data-op="ins">Insert row below</button><button type="button" class="sw-bt sm danger" data-sw="tr-op" data-op="del">Delete row</button></div>`;
-        h += `<div class="sw-row" style="margin:6px 0"><button type="button" class="sw-bt sm" data-sw="tb-op" data-op="row">+ Row</button><button type="button" class="sw-bt sm" data-sw="tb-op" data-op="col">+ Column</button><button type="button" class="sw-bt sm" data-sw="tb-op" data-op="delcol">− Last column</button></div>`;
+        if (tr !== undefined && rows[tr]) h += `<div class="sw-row" style="margin:4px 0"><span class="sw-mini">Row ${tr + 1}:</span><button type="button" class="sw-bt sm" data-sw="tr-op" data-op="head">${rows[tr].h ? 'Not a header' : 'Header row'}</button><button type="button" class="sw-bt sm" data-sw="tr-op" data-op="shade">${rows[tr].cells.some(c => c.fill) ? 'No shading' : 'Shade'}</button><button type="button" class="sw-bt sm" data-sw="tr-op" data-op="up">Move Up</button><button type="button" class="sw-bt sm" data-sw="tr-op" data-op="ins">Insert Row Below</button><button type="button" class="sw-bt sm danger" data-sw="tr-op" data-op="del">Delete Row</button></div>`;
+        h += `<div class="sw-row" style="margin:6px 0"><button type="button" class="sw-bt sm" data-sw="tb-op" data-op="row">+ Row</button><button type="button" class="sw-bt sm" data-sw="tb-op" data-op="col">+ Column</button><button type="button" class="sw-bt sm" data-sw="tb-op" data-op="delcol">− Last Column</button></div>`;
         h += '<p class="sw-help">Cells take the same markup as the text: **bold**, *italic*, ^{sup}, _{sub}. Click a row number for header, shading and delete.</p>';
         return h;
     }
@@ -736,16 +752,21 @@
         return ids;
     }
 
+    /** The label of reference n in the list, as the chosen publisher style writes it: (1), 1, [1], 1. */
+    const refLabel = n => (SIW.refimport ? SIW.refimport.numLabel(P().settings.refStyle, n) : `(${n})`);
+
     function refsHTML() {
-        const p = P();
+        const p = P(), RI = SIW.refimport, cur = RI ? RI.styleOf(p.settings.refStyle) : 'acs';
         return `<div class="sw-grp"><div class="gh">References<span class="r">${p.references.length}</span></div><div class="gb">
+          ${RI ? `<label class="sw-f" style="margin-bottom:6px">Reference Style<select data-sw-refstyle aria-label="Reference style">${Object.keys(RI.STYLES).map(k => `<option value="${k}"${k === cur ? ' selected' : ''}>${esc(RI.STYLES[k].label)}</option>`).join('')}</select></label>
+          <p class="sw-help" style="margin:0 0 6px">Imported references, and references typed in ACS style (authors, title, *journal* **year**, *volume*, pages), are rewritten in the chosen style. Other text is left as typed.</p>` : ''}
           ${p.references.map((r, i) => `<div style="border-top:1px solid var(--sw-line);padding:6px 0">
-            <div class="sw-row" style="margin-bottom:4px"><b>(${i + 1})</b><span class="sw-mini">cite as <code>{{ref:${esc(r.id)}}}</code></span><span style="margin-left:auto"></span>
+            <div class="sw-row" style="margin-bottom:4px"><b>${esc(refLabel(i + 1))}</b><span class="sw-mini">cite as <code>{{ref:${esc(r.id)}}}</code></span><span style="margin-left:auto"></span>
               <button type="button" class="sw-bt sm" data-sw="ref-up" data-i="${i}" aria-label="Move up">↑</button><button type="button" class="sw-bt sm" data-sw="ref-down" data-i="${i}" aria-label="Move down">↓</button><button type="button" class="sw-bt sm danger" data-sw="ref-del" data-i="${i}" aria-label="Delete reference">✕</button></div>
             <textarea rows="2" data-b="ref:${esc(r.id)}|text" aria-label="Reference ${i + 1}">${esc(r.text)}</textarea>
             <input data-b="ref:${esc(r.id)}|doi" value="${esc(r.doi || '')}" placeholder="DOI, e.g. 10.1021/jo00408a041" style="width:100%;margin-top:4px" aria-label="DOI of reference ${i + 1}"></div>`).join('')}
-          <div class="sw-row" style="margin-top:6px;gap:6px;flex-wrap:wrap"><button type="button" class="sw-bt sm" data-sw="ref-add">+ Reference</button><button type="button" class="sw-bt sm" data-sw="ref-import" title="Add references from a file exported by EndNote, Zotero, Mendeley, PubMed or a journal page">Import references…</button></div>
-          <p class="sw-help" style="margin:6px 0 0">Import reads RIS (.ris), EndNote (.enw or XML), BibTeX (.bib) and PubMed (.nbib) files and writes each entry in ACS style. References already in the list (same DOI) are skipped.</p>
+          <div class="sw-row" style="margin-top:6px;gap:6px;flex-wrap:wrap"><button type="button" class="sw-bt sm" data-sw="ref-add">+ Reference</button><button type="button" class="sw-bt sm" data-sw="ref-import" title="Add references from a file exported by EndNote, Zotero, Mendeley, PubMed or a journal page">Import References…</button></div>
+          <p class="sw-help" style="margin:6px 0 0">Import reads RIS (.ris), EndNote (.enw or XML), BibTeX (.bib) and PubMed (.nbib) files and writes each entry in the chosen reference style. References already in the list (same DOI) are skipped.</p>
           <div class="sw-gi" data-f="refs"></div></div></div>`;
     }
 
@@ -757,7 +778,7 @@
         for (const f of files) {
             if (f.size > 20 * 1024 * 1024) { none.push(f.name + ' (larger than 20 MB)'); continue; }
             let res;
-            try { res = RI.parse(await f.text(), f.name); } catch (err) { none.push(f.name); continue; }
+            try { res = RI.parse(await f.text(), f.name, p.settings.refStyle); } catch (err) { none.push(f.name); continue; }
             if (!res.refs.length) { none.push(f.name); continue; }
             kinds.add(res.label);
             res.refs.forEach(r => {
@@ -765,7 +786,7 @@
                 if (have.has(k)) { dup++; return; }
                 have.add(k);
                 let n = p.references.length + 1; while (p.references.some(x => x.id === 'r' + n)) n++;
-                p.references.push({ id: 'r' + n, text: r.text, doi: r.doi });
+                p.references.push(Object.assign({ id: 'r' + n, text: r.text, doi: r.doi }, r.src ? { src: r.src } : {}));
                 added++;
             });
         }
@@ -818,7 +839,7 @@
               ${fld('Eluent', 'c|rx.eluent', rx.eluent, `placeholder="${esc(c.data.tlc.eluent ? `${c.data.tlc.eluent.replace(/\s*:\s*/g, '/')}${c.data.tlc.ratio ? ', ' + c.data.tlc.ratio : ''} (from TLC)` : 'hexane/EtOAc, 10:1')}"`, 'all')}
             </div>
             <div class="sw-chk" style="margin-top:6px">${chk('Dry solvent', 'c|rx.dry', rx.dry)}${chk('Keep the procedure in step with this table', 'set|rxLive', live)}</div>
-            <div class="sw-row" style="margin-top:6px"><button type="button" class="sw-bt sm pri" data-sw="rx-write">Write the procedure</button><span class="sw-mini">The yield (mmol and %) is worked out from the isolated mass and the scale.</span></div>`);
+            <div class="sw-row" style="margin-top:6px"><button type="button" class="sw-bt sm pri" data-sw="rx-write">Write the Procedure</button><span class="sw-mini">The yield (mmol and %) is worked out from the isolated mass and the scale.</span></div>`);
     }
     function refreshRx(c) {
         if (!c || !c.rx) return;
@@ -888,7 +909,7 @@
           <div class="sw-gi" data-f="id,name,formula,section" style="margin:-4px 0 8px"></div>`;
         // structure / scheme pictures printed under the name (ChemDraw from a Word file, or added here)
         const nf = (c.figs || []).reduce((a, f) => a + (f.imgs || []).length, 0);
-        h += `<details class="sw-grp sw-det"${nf ? ' open' : ''}><summary class="gh">Structure / scheme<span class="r">${nf ? nf + ' picture' + (nf === 1 ? '' : 's') : 'none'}</span></summary><div class="gb">${figEditor((c.figs && c.figs[0]) || { imgs: [] }, 'cfig')}<p class="sw-help">Printed between the compound name and the procedure, at its own size (scaled down to the text width).</p></div></details>`;
+        h += `<details class="sw-grp sw-det"${nf ? ' open' : ''}><summary class="gh">Structure / Scheme<span class="r">${nf ? nf + ' picture' + (nf === 1 ? '' : 's') : 'none'}</span></summary><div class="gb">${figEditor((c.figs && c.figs[0]) || { imgs: [] }, 'cfig')}<p class="sw-help">Printed between the compound name and the procedure, at its own size (scaled down to the text width).</p></div></details>`;
         // reaction table: writes the procedure and the yield
         h += reactionHTML(c);
         // procedure and yield
@@ -902,7 +923,7 @@
             </div>`);
         if (c.known) {
             h += grp('Known compound', 'refs', `<p class="sw-help" style="margin:0 0 6px">Prints "The characterization data matched the reported values." with these references:</p>
-              <div class="sw-chk">${p.references.length ? p.references.map((r, i) => chk(`(${i + 1}) ${esc(r.text.slice(0, 38))}…`, 'cref|' + r.id, (c.refs || []).includes(r.id))).join('') : '<span class="sw-mini">No references yet: add them in the References section.</span>'}</div>`);
+              <div class="sw-chk">${p.references.length ? p.references.map((r, i) => chk(`${esc(refLabel(i + 1))} ${esc(r.text.slice(0, 38))}…`, 'cref|' + r.id, (c.refs || []).includes(r.id))).join('') : '<span class="sw-mini">No references yet: add them in the References section.</span>'}</div>`);
         }
         h += grp('Melting point', 'mp', `<div class="sw-fl" style="--c:3;margin:0">${fld('From °C', 'c|data.mp.lo', d.mp.lo)}${fld('To °C', 'c|data.mp.hi', d.mp.hi)}${fld('Solvent (optional)', 'c|data.mp.solvent', d.mp.solvent)}</div>`);
         h += grp('TLC', 'tlc', `<div class="sw-fl" style="--c:4;margin:0">${fld('Eluent', 'c|data.tlc.eluent', d.tlc.eluent, 'placeholder="EtOAc:Hexane"', 'span2')}${fld('Ratio', 'c|data.tlc.ratio', d.tlc.ratio, 'placeholder="1:9"')}${fld('R<sub>f</sub>', 'c|data.tlc.rf', d.tlc.rf)}${fld('Stain / visualization', 'c|data.tlc.stain', d.tlc.stain, 'placeholder="KMnO4, UV"', 'all')}</div>`);
@@ -910,10 +931,10 @@
         const rows = d.h1.peaks.map((pk, i) => `<tr><td>${inp(`c|data.h1.peaks.${i}.shift`, pk.shift, 'aria-label="δ"')}</td><td>${inp(`c|data.h1.peaks.${i}.shift2`, pk.shift2, 'aria-label="to δ (range)"')}</td><td>${inp(`c|data.h1.peaks.${i}.mult`, pk.mult, 'aria-label="multiplicity"')}</td><td>${inp(`c|data.h1.peaks.${i}.J`, (pk.J || []).join(', '), 'aria-label="J in Hz"')}</td><td>${inp(`c|data.h1.peaks.${i}.n`, pk.n, 'aria-label="number of H"')}</td><td class="x"><button type="button" data-sw="h1-del" data-i="${i}" aria-label="Delete peak">×</button></td></tr>`).join('');
         h += grp('<span><sup>1</sup>H NMR</span>', 'h1', `<div class="sw-fl" style="--c:2">${fld('MHz', 'c|data.h1.freq', d.h1.freq)}${fld('Solvent', 'c|data.h1.solvent', d.h1.solvent, 'list="swSolv"')}${fld('Note after the list', 'c|data.h1.tail', d.h1.tail || '', 'placeholder="e.g. Two carbons were not resolved at 101 MHz."', 'span2')}</div>
             <table class="sw-pk"><colgroup><col style="width:20%"><col style="width:20%"><col style="width:15%"><col><col style="width:12%"><col style="width:20px"></colgroup><tr><th>δ</th><th>to δ</th><th>mult</th><th>J (Hz)</th><th>nH</th><th></th></tr>${rows}</table>
-            <div class="sw-row" style="margin-top:6px"><button type="button" class="sw-bt sm" data-sw="h1-add">+ Peak</button><button type="button" class="sw-bt sm" data-sw="paste" data-n="h1">Paste peak list…</button><button type="button" class="sw-bt sm" data-sw="sort" data-n="h1">Sort high → low</button></div>`);
+            <div class="sw-row" style="margin-top:6px"><button type="button" class="sw-bt sm" data-sw="h1-add">+ Peak</button><button type="button" class="sw-bt sm" data-sw="paste" data-n="h1">Paste Peak List…</button><button type="button" class="sw-bt sm" data-sw="sort" data-n="h1">Sort High → Low</button></div>`);
         h += grp('<span><sup>13</sup>C NMR</span>', 'c13', `<div class="sw-fl" style="--c:2">${fld('MHz', 'c|data.c13.freq', d.c13.freq)}${fld('Solvent', 'c|data.c13.solvent', d.c13.solvent, 'list="swSolv"')}${fld('Note after the list', 'c|data.c13.tail', d.c13.tail || '', 'placeholder="e.g. Two carbons were not resolved at 101 MHz."', 'span2')}</div>
             <textarea rows="3" data-b="clist|c13" aria-label="13C peaks" placeholder="219.7, 52.7, 161.2 (d, J = 245.1 Hz)">${esc(nmrList(d.c13.peaks))}</textarea>
-            <div class="sw-row" style="margin-top:6px"><button type="button" class="sw-bt sm" data-sw="paste" data-n="c13">Paste peak list…</button><button type="button" class="sw-bt sm" data-sw="sort" data-n="c13">Sort high → low</button></div>`);
+            <div class="sw-row" style="margin-top:6px"><button type="button" class="sw-bt sm" data-sw="paste" data-n="c13">Paste Peak List…</button><button type="button" class="sw-bt sm" data-sw="sort" data-n="c13">Sort High → Low</button></div>`);
         // other nuclei: shown when the formula has the element or there is data
         const counts = fp && !fp.error ? fp.counts : {};
         [['f19', 'F', '19', 'F'], ['p31', 'P', '31', 'P'], ['b11', 'B', '11', 'B'], ['si29', 'Si', '29', 'Si']].forEach(([key, el, mass, sym]) => {
@@ -942,7 +963,7 @@
         h += `<datalist id="swRxSolv">${['toluene', 'THF', 'CH2Cl2', 'MeCN', 'DMF', 'DMSO', '1,4-dioxane', 'DCE', 'MeOH', 'EtOH', 'EtOAc', 'Et2O', 'DMA', 'acetone', 'HFIP', 'TFE', 'PhCF3', 'DMC', 'water'].map(x => `<option value="${x}">`).join('')}</datalist>`;
         h += `<datalist id="swVessel">${RX_VESSEL.map(x => `<option value="${esc(x)}">`).join('')}</datalist>`;
         h += `<datalist id="swSolv">${['CDCl3', 'DMSO-d6', 'CD3OD', 'C6D6', 'acetone-d6', 'CD3CN', 'CD2Cl2', 'D2O', 'toluene-d8', 'THF-d8'].map(x => `<option value="${x}">`).join('')}</datalist>
-          <div class="sw-row" style="margin-top:12px"><button type="button" class="sw-bt sm" data-sw="cmp-dup">Duplicate</button><button type="button" class="sw-bt sm danger" data-sw="cmp-del">Delete compound</button></div>`;
+          <div class="sw-row" style="margin-top:12px"><button type="button" class="sw-bt sm" data-sw="cmp-dup">Duplicate</button><button type="button" class="sw-bt sm danger" data-sw="cmp-del">Delete Compound</button></div>`;
         return h;
     }
 
@@ -951,7 +972,7 @@
         const idx = S.issues.indexOf(i);
         const ctx = i.ctx ? `<span class="sw-ctx">${esc(i.ctx.pre)}<mark>${esc(i.ctx.bad)}</mark>${esc(i.ctx.post)}</span>` : '';
         const fixes = i.fixes || (i.fix ? [i.fix] : []);
-        const btns = fixes.map((f, j) => `<button type="button" class="sw-bt sm${j === fixes.length - 1 && /dictionary/.test(f.label) ? ' ghost' : ''}" data-sw="fix" data-i="${idx}" data-j="${j}">${esc(f.label)}</button>`).join('');
+        const btns = fixes.map((f, j) => `<button type="button" class="sw-bt sm${j === fixes.length - 1 && /dictionary/i.test(f.label) ? ' ghost' : ''}" data-sw="fix" data-i="${idx}" data-j="${j}">${esc(f.label)}</button>`).join('');
         return `<div class="sw-iss ${i.level}${i.kind ? ' k-' + i.kind : ''}" data-iss="${idx}"><span class="ic2" aria-label="${i.level}">${sym}</span><span class="tx">${withCompound && i.cid ? `<b>${esc(i.cid)}</b> · ` : ''}${esc(i.msg)}${ctx}</span>${btns ? `<span class="sw-fixes">${btns}</span>` : ''}</div>`;
     }
     function renderInlineIssues() {
@@ -985,7 +1006,7 @@
         const counts = lv => list.filter(i => i.level === lv).length;
         const nAuto = list.filter(i => i.auto).length, nSpell = list.filter(i => i.kind === 'spell').length;
         const pl = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
-        let h = rep + `<div class="sw-row" style="margin-bottom:8px"><span class="sw-errc">${pl(counts('error'), 'error')}</span>·<span class="sw-warnc">${pl(counts('warn'), 'warning')}</span>·<span class="sw-mini">${pl(counts('info'), 'note')}</span>${nSpell ? `·<span class="sw-warnc">${nSpell} spelling</span>` : ''}${nAuto ? `<button type="button" class="sw-bt sm pri" data-sw="fix-style" style="margin-left:auto" title="Units, °C, mL, J = … Hz, en dashes, CDCl3 and other fixes with a single answer">Fix ${nAuto} style issue${nAuto === 1 ? '' : 's'}</button>` : ''}</div><div class="sw-check-list">`;
+        let h = rep + `<div class="sw-row" style="margin-bottom:8px"><span class="sw-errc">${pl(counts('error'), 'error')}</span>·<span class="sw-warnc">${pl(counts('warn'), 'warning')}</span>·<span class="sw-mini">${pl(counts('info'), 'note')}</span>${nSpell ? `·<span class="sw-warnc">${nSpell} spelling</span>` : ''}${nAuto ? `<button type="button" class="sw-bt sm pri" data-sw="fix-style" style="margin-left:auto" title="Units, °C, mL, J = … Hz, en dashes, CDCl3 and other fixes with a single answer">Fix ${nAuto} Style Issue${nAuto === 1 ? '' : 's'}</button>` : ''}</div><div class="sw-check-list">`;
         const doc0 = list.filter(i => !i.cid);
         if (doc0.length) h += `<div class="sw-cgrp"><div class="h">Document</div>${doc0.map(i => issueRow(i)).join('')}</div>`;
         M.orderedCompounds(p).forEach(c => {
@@ -996,6 +1017,85 @@
         return h + '</div>' + settings;
     }
 
+    // ------------------------------------------------------------------ Review tab: comments for a reviewed (tracked) Word file
+    const openComments = () => ((P().review || {}).comments || []).filter(c => !c.done);
+    /** Where a preview key is, in words: "Compound 3a", "Paragraph in 2. General Information". */
+    function whereOf(key) {
+        const p = P();
+        if (key === 'meta') return 'Title page';
+        if (key === 'toc') return 'Table of Contents';
+        if (key.startsWith('c:')) { const c = M.compoundById(p, key.slice(2)); return `Compound ${key.slice(2)}${c && c.name ? ' (' + String(c.name).slice(0, 50) + ')' : ''}`; }
+        if (key.startsWith('s:')) { const i = p.sections.findIndex(x => x.id === key.slice(2)); return i < 0 ? 'Removed section' : `Section ${i + 1}. ${p.sections[i].title}`; }
+        if (key.startsWith('b:')) {
+            const f = findBlock(key.slice(2)); if (!f) return 'Removed text';
+            const i = p.sections.indexOf(f.s), b = f.b;
+            const kind = b.type === 'h2' ? 'Sub-heading' : b.type === 'gp' ? (b.title || 'General procedure') : b.type === 'fig' ? 'Figure' : b.type === 'table' ? 'Table' : b.type === 'coords' ? 'Coordinates' : 'Paragraph';
+            return `${kind} in ${i + 1}. ${f.s.title}`;
+        }
+        return key;
+    }
+    /** The preview key a check result belongs to. */
+    function issueKey(i) {
+        const p = P();
+        if (i.cid && M.compoundById(p, i.cid)) return 'c:' + i.cid;
+        if (i.bid && findBlock(i.bid)) return 'b:' + i.bid;
+        if (i.sid && p.sections.some(s => s.id === i.sid)) return 's:' + i.sid;
+        if (i.field === 'refs') { const r = p.sections.find(s => s.kind === 'refs'); if (r) return 's:' + r.id; }
+        return 'meta';
+    }
+    /** A check result as a comment; a text fix with one answer also becomes a tracked change in Word. */
+    function issueComment(i) {
+        const lvl = i.level === 'error' ? 'Error' : i.level === 'warn' ? 'Warning' : 'Note';
+        const f = (i.fixes || [])[0] || i.fix;
+        let fix = null;
+        if (i.ctx && i.ctx.bad && f && (f.label === 'Remove' || /^→ /.test(f.label)) && ['style', 'spell'].includes(i.kind)) fix = { bad: i.ctx.bad, pre: String(i.ctx.pre || '').replace(/^…/, '').slice(-60), rep: f.label === 'Remove' ? '' : f.label.slice(2) };
+        const hint = fix ? ` Suggested: “${fix.bad}” → “${fix.rep}”.` : f && f.label && !/dictionary/i.test(f.label) ? ` Suggested fix: ${f.label}.` : '';
+        return { key: issueKey(i), text: `[Check · ${lvl}] ${i.msg}${hint}`, from: 'check', level: i.level, fix };
+    }
+    function addComments(list) {
+        const p = P(), R = p.review, have = new Set(R.comments.map(c => c.key + '|' + c.text));
+        let n = 0;
+        list.forEach(c => {
+            if (!c || !c.text || have.has(c.key + '|' + c.text)) return;
+            have.add(c.key + '|' + c.text);
+            let id; do { id = 'k' + Math.random().toString(36).slice(2, 9); } while (R.comments.some(x => x.id === id));
+            R.comments.push(Object.assign({ id, where: whereOf(c.key), author: R.reviewer || 'Reviewer', date: new Date().toISOString(), done: false }, c));
+            n++;
+        });
+        return n;
+    }
+    /** Open comments are shaded in the page while the Review tab is open (never in an export). */
+    function markComments(host) {
+        $$('.sw-cmt', host).forEach(e => e.classList.remove('sw-cmt'));
+        if (S.tab !== 'review') return;
+        const keys = new Set(openComments().map(c => c.key));
+        keys.forEach(k => $$(`[data-k="${CSS.escape(k)}"]`, host).forEach(e => { if (!e.classList.contains('toc')) e.classList.add('sw-cmt'); }));
+    }
+    function reviewHTML() {
+        const p = P(), R = p.review, list = S.issues, done = new Set(R.comments.map(c => c.key + '|' + c.text));
+        const key = selKey(), where = S.sel.kind === 'meta' ? 'Title page' : whereOf(key);
+        let h = `<p class="sw-help" style="margin:0 0 8px">Review the SI: turn check results into comments, add your own, then save a Word file with the comments and the suggested fixes as tracked changes (Review → Track Changes in Word).</p>`;
+        h += grp('Reviewer', 'rev', `<label class="sw-f"><span class="lt">Name on the comments</span><input id="swReviewer" value="${esc(R.reviewer || '')}" placeholder="Reviewer" maxlength="80" aria-label="Reviewer name"></label>`);
+        const rows = list.map((i, idx) => {
+            const c = issueComment(i), isIn = done.has(c.key + '|' + c.text), sym = i.level === 'error' ? '✕' : i.level === 'warn' ? '!' : 'i';
+            return `<label class="sw-iss ${i.level} sw-rvi"><input type="checkbox" data-revi="${idx}"${isIn ? ' disabled checked' : ''} aria-label="Add as a comment"><span class="ic2" aria-hidden="true">${sym}</span><span class="tx">${i.cid ? `<b>${esc(i.cid)}</b> · ` : ''}${esc(i.msg)}${c.fix ? `<span class="sw-ctx"><del>${esc(c.fix.bad)}</del> → <ins>${esc(c.fix.rep)}</ins></span>` : ''}${isIn ? '<span class="sw-mini"> · added</span>' : ''}</span></label>`;
+        }).join('');
+        h += grp('Check Results', 'revchk', `<div class="sw-row" style="margin-bottom:6px;gap:6px;flex-wrap:wrap"><button type="button" class="sw-bt sm" data-sw="rev-run">Run Checks</button>${list.length ? `<button type="button" class="sw-bt sm" data-sw="rev-sel">Add Selected</button><button type="button" class="sw-bt sm" data-sw="rev-all">Add All</button>` : ''}</div>
+            ${list.length ? `<div class="sw-rvlist">${rows}</div>` : '<div class="sw-mini">No problems found by the checks.</div>'}`, `<span class="sw-mini">${list.length}</span>`);
+        h += grp('Add a Comment', 'revadd', `<div class="sw-mini" style="margin-bottom:4px">On: <b>${esc(where)}</b> · select another part in the outline or the page to comment on it.</div>
+            <textarea id="swRevText" rows="3" maxlength="5000" placeholder="Your comment" aria-label="Comment text"></textarea>
+            <div class="sw-row" style="margin-top:6px"><button type="button" class="sw-bt sm pri" data-sw="rev-add">Add Comment</button></div>`);
+        const cs = R.comments.map((c, i) => `<div class="sw-cm${c.done ? ' done' : ''}">
+            <div class="sw-row" style="gap:6px;flex-wrap:nowrap"><a href="#" class="sw-chip" data-sw="rev-go" data-i="${i}" title="Show it in the page">${esc(c.where || whereOf(c.key))}</a><span class="sw-mini" style="margin-left:auto;white-space:nowrap">${esc(c.author || '')} · ${esc(String(c.date).slice(0, 10))}</span></div>
+            <div class="tx">${esc(c.text)}</div>
+            <div class="sw-row" style="gap:4px;margin-top:4px"><button type="button" class="sw-bt sm" data-sw="rev-done" data-i="${i}">${c.done ? 'Reopen' : 'Resolve'}</button><button type="button" class="sw-bt sm danger" data-sw="rev-del" data-i="${i}" aria-label="Delete comment">✕</button></div></div>`).join('');
+        h += grp(`Comments`, 'revlist', R.comments.length ? cs + `<div class="sw-row" style="margin-top:6px"><button type="button" class="sw-bt sm" data-sw="rev-clear">Delete Resolved</button></div>` : '<div class="sw-mini">No comments yet.</div>', `<span class="sw-mini">${openComments().length} open</span>`);
+        h += grp('Reviewed Word File', 'revexp', `<div class="sw-chk"><label><input type="checkbox" id="swRevFix"${S.revFix === false ? '' : ' checked'}> Show the suggested fixes as tracked changes</label></div>
+            <div class="sw-row" style="margin-top:6px"><button type="button" class="sw-bt sm pri" data-sw="rev-docx">Export Tracked Word File</button></div>
+            <p class="sw-help" style="margin:6px 0 0">The open comments appear in Word's margin. Accept or reject each suggested change in Word (Review → Accept / Reject); Track Changes is on, so further edits are tracked too.</p>`);
+        return h;
+    }
+
     // ------------------------------------------------------------------ Spectra tab
     const typeOpts = () => X.ORDER.map(t => [t, X.TYPES[t].label]);
     const pageRef = anchor => `<span data-pgof="${esc(anchor)}">${S.pageOf[anchor] ? S.pageLabel(S.pageOf[anchor]) : ''}</span>`;
@@ -1004,7 +1104,7 @@
         const p = P(), c = selCompound(), st = p.settings;
         let h = `<div class="sw-drop" id="swDrop">Drop NMR / HPLC files here (PNG, JPG or PDF): they are matched to compounds by file name
             <span class="sw-mini">1c_1H.png · 1c_13C.pdf · 3k_19F.png · 5a_HPLC.pdf · 5a_rac_HPLC.pdf</span>
-            <span class="sw-row" style="justify-content:center;margin-top:6px"><button type="button" class="sw-bt sm" data-sw="sp-pick">Choose files…</button></span>
+            <span class="sw-row" style="justify-content:center;margin-top:6px"><button type="button" class="sw-bt sm" data-sw="sp-pick">Choose Files…</button></span>
             <span class="sw-mini">MestReNova / ChemDraw: copy the spectrum and press Ctrl+V (⌘V) with a compound selected.</span></div>`;
         if (S.busy) h += `<div class="sw-iss info"><span class="ic2">…</span><span class="tx">${esc(S.busy)}</span></div>`;
         if (S.unmatched.length) {
@@ -1025,7 +1125,7 @@
                     <button type="button" class="sw-bt sm danger" data-sw="sp-del" data-id="${esc(s.id)}" aria-label="Remove spectrum" style="margin-left:auto">✕</button></div>
                   ${s.w < 1000 ? `<span class="sw-warnc sw-mini">Low resolution (${s.w} px wide): it may look blurred in print.</span>` : ''}</div>`).join('')}</div>
                 <div class="sw-row" style="margin-top:8px"><span class="sw-mini">Add as</span><select id="swAddType" aria-label="Type of the next spectrum">${typeOpts().map(([v, l]) => `<option value="${v}"${v === (miss[0] || 'other') ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>
-                  <button type="button" class="sw-bt sm" data-sw="sp-pick-c">Add file…</button><span class="sw-mini">or paste (Ctrl+V)</span></div>`, right);
+                  <button type="button" class="sw-bt sm" data-sw="sp-pick-c">Add File…</button><span class="sw-mini">or paste (Ctrl+V)</span></div>`, right);
         } else {
             const withSp = p.compounds.filter(x => (x.spectra || []).length);
             h += `<div class="sw-help" style="margin:6px 0 10px">Select a compound in the outline to see, add or edit its spectra.</div>`;
@@ -1125,9 +1225,9 @@
               <span class="sw-mini">Bookmarks, links and S page numbers work in Word. When Word asks to update fields, say Yes: that fills in the contents page numbers.</span>
               <button type="button" class="sw-bt" data-sw="exp-pdf">${ic('M6 2h9l5 5v15H6zM15 2v5h5M8 17v-5h2a1.5 1.5 0 010 3H8')} PDF</button>
               <span class="sw-mini">Saves a PDF file with selectable text, bookmarks and working links (View buttons, references, contents, DOIs) in any PDF reader.</span></div>`)}
-          ${grp('Data', 'data', `<div class="sw-row"><button type="button" class="sw-bt" data-sw="save">Save project (.json)</button><button type="button" class="sw-bt" data-sw="open">Open project…</button><button type="button" class="sw-bt" data-sw="exp-csv">Spectra list (.csv)</button></div>
+          ${grp('Data', 'data', `<div class="sw-row"><button type="button" class="sw-bt" data-sw="save">Save Project (.json)</button><button type="button" class="sw-bt" data-sw="open">Open Project…</button><button type="button" class="sw-bt" data-sw="exp-csv">Spectra List (.csv)</button></div>
             <p class="sw-help">The project file holds the text, data, style and the spectra pictures, so it opens complete on another computer.</p>`)}
-          ${grp('Start again', 'new', `<button type="button" class="sw-bt danger" data-sw="new">New empty SI</button><p class="sw-help">Replaces the current project: save it first if you need it.</p>`)}`;
+          ${grp('Start again', 'new', `<button type="button" class="sw-bt danger" data-sw="new">New Empty SI</button><p class="sw-help">Replaces the current project: save it first if you need it.</p>`)}`;
     }
 
     // ------------------------------------------------------------------ editing
@@ -1156,7 +1256,7 @@
         else if (scope === 'sec') { const s = p.sections.find(x => x.id === S.sel.sid); if (s) s[path] = val; }
         else if (scope === 'blk') { const f = findBlock(S.sel.bid); if (f) f.b[path] = path === 'scale' ? Number(val) || 1 : path === 'perRow' ? (Number(val) || 0) : path === 'gap' ? (Number(val) >= 0 ? Number(val) : 12) : val; }
         else if (scope === 'tc') { const f = findBlock(S.sel.bid), [ri, ci] = path.split('.').map(Number); const c = f && f.b.rows && f.b.rows[ri] && f.b.rows[ri].cells[ci]; if (c) c.t = val; }
-        else if (scope.startsWith('ref:')) { const r = p.references.find(x => x.id === scope.slice(4)); if (r) r[path] = val; }
+        else if (scope.startsWith('ref:')) { const r = p.references.find(x => x.id === scope.slice(4)); if (r) { r[path] = val; if (path === 'text') delete r.src; } }
         else {
             const c = selCompound(); if (!c) return false;
             if (scope === 'c') {
@@ -1299,7 +1399,7 @@
         'paste-cancel': () => { const d = $('#swPasteDlg'); if (d.close) d.close(); else d.removeAttribute('open'); },
         'hrms-formula': () => { const c = selCompound(); c.data.hrms.formula = c.formula; S.keepScroll = true; changed(true); },
         'tok': t => insertToken(t.dataset.t, t.dataset.v),
-        'fix': t => { const i = S.issues[Number(t.dataset.i)], f = i && (i.fixes || [i.fix])[Number(t.dataset.j || 0)]; if (f) { f.apply(P()); S.keepScroll = true; changed(true); toast(/dictionary/.test(f.label) ? 'Added to the project dictionary.' : 'Fixed.', 'ok'); } },
+        'fix': t => { const i = S.issues[Number(t.dataset.i)], f = i && (i.fixes || [i.fix])[Number(t.dataset.j || 0)]; if (f) { f.apply(P()); S.keepScroll = true; changed(true); toast(/dictionary/i.test(f.label) ? 'Added to the project dictionary.' : 'Fixed.', 'ok'); } },
         'rx-add': () => { const c = selCompound(); if (!c) return; c.rx.rows.push({ name: '', equiv: '', mw: '', conc: '', amount: '' }); S.keepScroll = true; changed(true); const n = $(`#swIns [data-b="c|rx.rows.${c.rx.rows.length - 1}.name"]`); if (n) n.focus(); },
         'rx-del': t => { const c = selCompound(); if (!c) return; c.rx.rows.splice(Number(t.dataset.i), 1); autoCompound(c, 'rx.rows'); S.keepScroll = true; changed(true); },
         'rx-write': () => {
@@ -1324,6 +1424,27 @@
         'rep-close': () => { S.importReport = null; S.keepScroll = true; renderInspector(); },
         'dict-del': t => { const p = P(); p.settings.dict = (p.settings.dict || []).filter(w => w !== t.dataset.w); S.keepScroll = true; changed(true); },
         'fix-style': () => { const n = K.fixAllStyle(P()); S.keepScroll = true; changed(true); toast(n ? `${n} style fix${n === 1 ? '' : 'es'} applied.` : 'Nothing to fix.', 'ok'); },
+        'review': () => { S.tab = 'review'; renderInspector(); markPreviewSelection(false); const b = $('#swIns'); if (b) b.scrollTop = 0; },
+        'rev-run': () => { S.issues = K.all(P()); renderTabs(); renderInspector(); toast(`Checks done: ${S.issues.length} result${S.issues.length === 1 ? '' : 's'}.`, 'ok'); },
+        'rev-sel': () => {
+            const picked = $$('#swIns input[data-revi]:checked:not(:disabled)').map(x => S.issues[Number(x.dataset.revi)]).filter(Boolean);
+            if (!picked.length) { toast('Tick the check results to add as comments.', 'error'); return; }
+            const n = addComments(picked.map(issueComment)); S.keepScroll = true; changed(true); toast(`${n} comment${n === 1 ? '' : 's'} added.`, 'ok');
+        },
+        'rev-all': () => { const n = addComments(S.issues.map(issueComment)); S.keepScroll = true; changed(true); toast(n ? `${n} comment${n === 1 ? '' : 's'} added.` : 'All check results are already comments.', 'ok'); },
+        'rev-add': () => {
+            const ta = $('#swRevText'), text = ta ? ta.value.trim() : '';
+            if (!text) { toast('Write the comment first.', 'error'); if (ta) ta.focus(); return; }
+            const key = S.sel.kind === 'meta' ? 'meta' : selKey();
+            addComments([{ key: /^(meta|toc|[cbs]:.+)$/.test(key) ? key : 'meta', text, from: 'manual', level: '' }]);
+            S.keepScroll = true; changed(true); toast('Comment added.', 'ok');
+        },
+        'rev-go': t => { const c = P().review.comments[Number(t.dataset.i)]; if (c) select(selFromKey(c.key), { keepTab: true }); },
+        'rev-done': t => { const c = P().review.comments[Number(t.dataset.i)]; if (c) { c.done = !c.done; S.keepScroll = true; changed(true); } },
+        'rev-del': t => { const R = P().review, i = Number(t.dataset.i); if (R.comments[i] && root.confirm('Delete this comment?')) { R.comments.splice(i, 1); S.keepScroll = true; changed(true); } },
+        'rev-clear': () => { const R = P().review, n = R.comments.filter(c => c.done).length; if (!n) { toast('No resolved comments.', 'error'); return; } if (root.confirm(`Delete ${n} resolved comment${n === 1 ? '' : 's'}?`)) { R.comments = R.comments.filter(c => !c.done); S.keepScroll = true; changed(true); } },
+        'rev-docx': () => { const f = $('#swRevFix'); S.revFix = f ? f.checked : true; exportDocx({ review: true, fixes: S.revFix }); },
+        'tog-outline': () => setOutline(!$('#siwMain').classList.contains('sw-noout')),
         'ref-import': () => $('#swRefFile').click(),
         'ref-add': () => { const p = P(); let n = p.references.length + 1; while (p.references.some(r => r.id === 'r' + n)) n++; p.references.push({ id: 'r' + n, text: '', doi: '' }); S.keepScroll = true; changed(true); const t = $$('#swIns textarea[data-b^="ref:"]').pop(); if (t) t.focus(); },
         'ref-del': t => { const p = P(), r = p.references[Number(t.dataset.i)]; if (!r || !root.confirm(`Delete reference ${Number(t.dataset.i) + 1}? Citations of it will show as errors.`)) return; p.references.splice(Number(t.dataset.i), 1); S.keepScroll = true; changed(true); },
@@ -1465,7 +1586,7 @@
     // ------------------------------------------------------------------ import from Word
     async function importWord(file) {
         const cur = P();
-        if ((cur.compounds.length || cur.sections.some(x => x.blocks.length)) && !confirm(`Import "${file.name}" as a new project?\n\nThe current project is replaced: use Save project first if you want to keep it.`)) return;
+        if ((cur.compounds.length || cur.sections.some(x => x.blocks.length)) && !confirm(`Import "${file.name}" as a new project?\n\nThe current project is replaced: use Save Project first if you want to keep it.`)) return;
         toast(`Reading ${file.name}…`);
         try {
             const res = await SIW.importer.importDocx(await file.arrayBuffer());
@@ -1512,8 +1633,9 @@
     }
 
     // ------------------------------------------------------------------ export
-    async function exportDocx() {
-        toast('Making the Word file…');
+    async function exportDocx(opts) {
+        const o = opts || {};
+        toast(o.review ? 'Making the reviewed Word file…' : 'Making the Word file…');
         try {
             const D = await SIW.store.lib('docx');
             const items = documentItems();
@@ -1526,13 +1648,20 @@
                 }
                 const b = await SIW.store.get(id); return b ? new Uint8Array(await b.arrayBuffer()) : null;
             };
-            const docx = await SIW.exporter.buildDocx(items, style(), D, images, aid, Object.assign({}, P().meta, { linkColor: P().settings.linkColor, backColor: P().settings.backColor }));
+            let review = null;
+            if (o.review) {
+                const R = P().review, open = openComments();
+                if (!open.length) { toast('No open comments: add some in the Review tab first.', 'error'); return; }
+                const ini = n => String(n || 'R').split(/\s+/).filter(Boolean).map(w => w[0]).join('').slice(0, 4).toUpperCase() || 'R';
+                review = { fixes: o.fixes !== false, comments: open.map(c => ({ key: c.key, where: c.where || whereOf(c.key), text: c.text, author: (c.author && c.author !== 'Reviewer' ? c.author : R.reviewer) || 'Reviewer', initials: ini((c.author && c.author !== 'Reviewer' ? c.author : R.reviewer) || 'Reviewer'), date: c.date, fix: c.fix || null })) };
+            }
+            const docx = await SIW.exporter.buildDocx(items, style(), D, images, aid, Object.assign({}, P().meta, { linkColor: P().settings.linkColor, backColor: P().settings.backColor }), review);
             let blob = await D.Packer.toBlob(docx);
             if (docx.siwOle && docx.siwOle.length) blob = await SIW.exporter.embedOle(blob, docx.siwOle);   // ChemDraw / MestReNova objects stay editable
             const url = URL.createObjectURL(blob), a = doc.createElement('a');
-            a.href = url; a.download = (P().meta.title ? P().meta.title.replace(/[^\w-]+/g, '_').slice(0, 40) : 'Supporting_Information') + '.docx';
+            a.href = url; a.download = (P().meta.title ? P().meta.title.replace(/[^\w-]+/g, '_').slice(0, 40) : 'Supporting_Information') + (review ? '_reviewed' : '') + '.docx';
             doc.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
-            toast('Word file saved.', 'ok');
+            toast(review ? `Reviewed Word file saved: ${review.comments.length} comment${review.comments.length === 1 ? '' : 's'}${docx.siwRev ? `, ${docx.siwRev} tracked change${docx.siwRev === 1 ? '' : 's'}` : ''}.` : 'Word file saved.', 'ok');
         } catch (e) { toast('Word export failed: ' + (e.message || e), 'error'); }
     }
     /** Puts the pages, without the app around them, into #swPrint for the browser's print / Save as PDF. */
@@ -1541,7 +1670,7 @@
         let box = $('#swPrint');
         if (!box) { box = doc.createElement('div'); box.id = 'swPrint'; doc.body.appendChild(box); }
         box.innerHTML = $('#swPages').innerHTML;
-        ['is-sel', 'sw-stysel', 'flash'].forEach(c => $$('.' + c, box).forEach(e => e.classList.toggle(c, false)));
+        ['is-sel', 'sw-stysel', 'flash', 'sw-cmt'].forEach(c => $$('.' + c, box).forEach(e => e.classList.toggle(c, false)));
         $$('.sw-page', box).forEach(pg => { pg.style.zoom = ''; });
         // the copy's SVG gradients would point at the ids of the hidden preview, so give them their own
         $$('svg', box).forEach((svg, n) => {
@@ -1573,7 +1702,7 @@
             toast('Making the PDF…', 'ok');
             S.zoom = 1; renderPreview();
             const host = $('#swPages');
-            ['is-sel', 'sw-stysel', 'flash'].forEach(c => $$('.' + c, host).forEach(e => e.classList.toggle(c, false)));
+            ['is-sel', 'sw-stysel', 'flash', 'sw-cmt'].forEach(c => $$('.' + c, host).forEach(e => e.classList.toggle(c, false)));
             const G = geom(), p = P();
             const blob = await SIW.pdf.make({
                 pages: $$('.sw-page', host), W: G.W, H: G.H,
@@ -1682,6 +1811,8 @@
         main.addEventListener('input', e => {
             const t = e.target;
             if (t.id === 'swSearch') { S.search = t.value; renderOutline(); return; }
+            if (t.id === 'swReviewer') { P().review.reviewer = t.value.slice(0, 80); changed(false); return; }
+            if (t.id === 'swRevText' || t.dataset.revi !== undefined || t.id === 'swRevFix') return;
             if (t.dataset && t.dataset.phr) setTimeout(() => updatePhrases(t), 0);
             if (t.dataset.b === 'cid') return;   // renamed on change
             if (t.dataset.swTok !== undefined) return;
@@ -1700,6 +1831,13 @@
                 S.sel = { kind: 'compound', cid: v }; changed(true); return;
             }
             if (t.dataset.unm !== undefined) { const u = S.unmatched[Number(t.dataset.unm)]; if (u) u[t.dataset.f] = t.value; return; }
+            if (t.dataset.swRefstyle !== undefined) {
+                const p = P(), RI = SIW.refimport; p.settings.refStyle = RI.styleOf(t.value);
+                const r = RI.restyle(p.references, p.settings.refStyle);
+                S.keepScroll = true; changed(true);
+                toast(`${RI.STYLES[p.settings.refStyle].label.replace(/ \(.*/, '')} style: ${r.changed} reference${r.changed === 1 ? '' : 's'} rewritten${r.kept ? `, ${r.kept} left as typed (not in a form that can be read back)` : ''}.`, 'ok');
+                return;
+            }
             if (t.dataset.swPreset !== undefined) { if (!t.value) return; P().style = SIW.style.preset(t.value); S.keepScroll = true; changed(true); return; }
             if (t.dataset.rr) rerenderSoon();
         });

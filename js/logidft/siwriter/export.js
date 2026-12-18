@@ -14,8 +14,10 @@
     /**
      * items: the preview blocks ({kind, html, anchor, breakBefore, keepNext, ...}); style: SIW.style object;
      * D: the docx library; images: async (spectrumId) => Uint8Array | null; aid: anchor -> bookmark id.
+     * review (optional): { comments: [{key, where, text, author, initials, date, fix: {bad, pre, rep} | null}], fixes: bool }:
+     * the comments become Word comments on the blocks with that preview key, and each fix a tracked change (deleted + inserted text).
      */
-    async function buildDocx(items, style, D, images, aid, meta) {
+    async function buildDocx(items, style, D, images, aid, meta, review) {
         const G = SIW.style.geom(style), E = style.el;
         const lineRule = Math.round(240 * (Number(style.line) || 1.5));
         const after = Math.round((Number(style.after) || 0) * TWIP_PER_PT);
@@ -32,6 +34,7 @@
                     if (n.nodeType === 3) {
                         let t = n.nodeValue.replace(/\u00a0/g, ' ');
                         if (!t) return;
+                        if (curFixes && !f.btn && curFixes.some(x => !x.done && t.includes(x.bad))) { sink.push(...trackedRuns(t, f)); return; }
                         if (f.btn) t = '\u00a0' + t.trim() + '\u00a0\u2060';   // padded inside its border, like the app's buttons
                         sink.push(new D.TextRun({
                             text: t, font: f.font, size: Math.round(f.size * 2) * (f.sup || f.sub ? 1 : 1),
@@ -70,6 +73,52 @@
         }
 
         const kids = [], oles = [];
+
+        // ---- review: Word comments on blocks, suggested fixes as tracked changes
+        const notes = (review && review.comments) || [];
+        const NORUN = new Set(['ph', 'trow', 'fig', 'space', 'dftfig', 'table', 'dftname', 'dftrows', 'dftco']);
+        const plain = h => String(h || '').replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&').replace(/\u00a0/g, ' ');
+        const usable = i => !NORUN.has(items[i].kind) && !items[i].rep;
+        const startsAt = {}, endsAt = {}, fixesAt = {};
+        let revId = 10001, revCount = 0, curFixes = null;   // revision ids kept apart from the comment and bookmark ids
+        const revDate = new Date().toISOString();
+        notes.forEach((c, id) => {
+            let s0 = -1, e0 = -1;
+            const mine = items.map((it, i) => (it.k === c.key && usable(i) ? i : -1)).filter(i => i >= 0);
+            if (c.fix && review.fixes !== false) {
+                const hit = mine.find(i => plain(items[i].html).includes(c.fix.bad));
+                if (hit !== undefined) { s0 = e0 = hit; (fixesAt[hit] = fixesAt[hit] || []).push({ bad: c.fix.bad, pre: c.fix.pre || '', rep: c.fix.rep || '', author: c.author, date: c.date || revDate }); }
+            }
+            if (s0 < 0 && mine.length) { s0 = mine[0]; e0 = s0; while (e0 + 1 < items.length && items[e0 + 1].k === c.key) e0++; while (e0 > s0 && !usable(e0)) e0--; }
+            if (s0 < 0) {   // the part has no text paragraph in Word (a table, a picture row): comment on the next paragraph, saying where
+                const first = items.findIndex(it => it.k === c.key);
+                s0 = e0 = first >= 0 ? items.findIndex((it, i) => i >= first && usable(i)) : -1;
+                if (s0 < 0) s0 = e0 = items.findIndex((it, i) => usable(i));
+                c = Object.assign({}, c, { text: `On ${c.where}: ${c.text}` }); notes[id] = c;
+            }
+            if (s0 < 0) return;
+            (startsAt[s0] = startsAt[s0] || []).push(id);
+            (endsAt[e0] = endsAt[e0] || []).push(id);
+        });
+        const runOpts = (f, text) => ({ text, font: f.font, size: Math.round(f.size * 2), bold: f.b, italics: f.i, superScript: f.sup, subScript: f.sub, color: f.color });
+        /** The text with the first pending fix of this block shown as deleted + inserted text (after the words before it, when they are known). */
+        function trackedRuns(t, f) {
+            const fx = curFixes.find(x => !x.done && t.includes(x.bad));
+            if (!fx) return [new D.TextRun(runOpts(f, t))];
+            const tail = String(fx.pre || '').replace(/[*^_{}\\]/g, '').slice(-6);
+            let at = -1;
+            if (tail) for (let i = t.indexOf(fx.bad); i >= 0; i = t.indexOf(fx.bad, i + 1)) if (t.slice(0, i).endsWith(tail)) { at = i; break; }
+            if (at < 0) at = t.indexOf(fx.bad);
+            fx.done = true; revCount++;
+            const rev = { author: fx.author || 'Reviewer', date: fx.date || revDate };
+            const out = [];
+            if (at > 0) out.push(...trackedRuns(t.slice(0, at), f));
+            out.push(new D.DeletedTextRun(Object.assign(runOpts(f, fx.bad), rev, { id: revId++ })));
+            if (fx.rep) out.push(new D.InsertedTextRun(Object.assign(runOpts(f, fx.rep), rev, { id: revId++ })));
+            const rest = t.slice(at + fx.bad.length);
+            if (rest) out.push(...trackedRuns(rest, f));
+            return out;
+        }
         /**
          * The embedded objects of a picture imported from Word (ChemDraw, MestReNova, and ChemDraw structures that floated on it),
          * at w × h points, the picture's left edge `left` points into the text column; null when they cannot all be written.
@@ -128,6 +177,7 @@
         }
         for (let ii = 0; ii < items.length; ii++) {
             const it = items[ii];
+            curFixes = fixesAt[ii] || null;
             if (it.kind === 'ph' || it.rep) continue;
             if (it.kind === 'trow') {
                 const rows = [it]; while (ii + 1 < items.length && items[ii + 1].kind === 'trow' && items[ii + 1].tid === it.tid) rows.push(items[++ii]);
@@ -224,6 +274,8 @@
                 if (it.kind === 'h2') pOpts.heading = D.HeadingLevel.HEADING_2;
             }
             if (it.anchor) runs = [new D.Bookmark({ id: aid(it.anchor), children: runs })];
+            if (startsAt[ii]) runs = startsAt[ii].map(id => new D.CommentRangeStart(id)).concat(runs);
+            if (endsAt[ii]) endsAt[ii].forEach(id => runs.push(new D.CommentRangeEnd(id), new D.TextRun({ children: [new D.CommentReference(id)] })));
             kids.push(new D.Paragraph(Object.assign({ children: runs }, pOpts)));
         }
 
@@ -233,7 +285,9 @@
         const hStyle = (id, name, e) => ({ id, name, basedOn: 'Normal', next: 'Normal', run: { font: e.font, size: Math.round(e.size * 2), bold: e.b, italics: e.i, color: hex(e.color) }, paragraph: { spacing: { before: after, after } } });
         const document = new D.Document({
             creator: 'LogiDFT SI Writer', title: (meta && meta.title) || 'Supporting Information',
-            features: { updateFields: true },
+            features: review ? { updateFields: true, trackRevisions: true } : { updateFields: true },
+            comments: { children: notes.map((c, id) => ({ id, author: c.author || 'Reviewer', initials: c.initials || 'R', date: new Date(c.date || revDate),
+                children: [new D.Paragraph({ children: [new D.TextRun({ text: c.text })] })] })) },
             styles: {
                 default: { document: { run: { font: E.body.font, size: Math.round(E.body.size * 2) } } },
                 paragraphStyles: [hStyle('Heading1', 'Heading 1', E.h1), hStyle('Heading2', 'Heading 2', E.h2)]
@@ -245,6 +299,7 @@
             }]
         });
         Object.defineProperty(document, 'siwOle', { value: oles });   // for embedOle, after D.Packer
+        Object.defineProperty(document, 'siwRev', { value: revCount });
         return document;
     }
 

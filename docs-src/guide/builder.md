@@ -30,7 +30,7 @@ A tool bar over the 3D view edits the structure directly. Every edit is one undo
 
 **Auto-optimise while editing** relaxes the structure with the built-in force field after every edit; the atoms you moved stay put. In Pick and Move, Alt-drag rotates the view.
 
-**My fragments** saves your own groups — from SMILES, from atoms picked in 3D, or from a selection in the 2D drawing — and lists them in the Build tool and the 2D **Group** list.
+**My Fragments** saves your own groups — from SMILES, from atoms picked in 3D, or from a selection in the 2D drawing — and lists them in the Build tool and the 2D **Group** list.
 
 Below the 3D view:
 

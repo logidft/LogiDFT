@@ -9,6 +9,11 @@
 
 ### SI Writer
 
+- **Review**: turn check results into comments, add your own, and export a Word file with the comments and the suggested fixes as tracked changes.
+- **Reference styles**: ACS, RSC, Wiley, Elsevier, Thieme, Nature and Science; the list and its numbers are rewritten when the style changes.
+- The **Outline** can be hidden to a slim strip from its header.
+- *mol%* and *mol %* are both accepted by the style checker.
+- Buttons and tabs are labelled in title case (**Save Project**, **Add Log Files**) across the app.
 - **PDF export** saves the file directly (no print dialog), with selectable text, embedded fonts, bookmarks, and links that work in every PDF reader.
 - **Import references** from RIS, EndNote (.enw, XML), BibTeX and PubMed files, written in ACS style; references already in the list are skipped.
 - **Pictures in rows**: a figure can hold up to 3 pictures in a row, with a gap you choose, in the preview, the PDF and Word.

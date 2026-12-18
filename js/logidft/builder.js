@@ -140,7 +140,7 @@
   <section class="bp" aria-label="3D structure">
     <div class="bph"><b>3D structure</b><span class="bmock" id="bTag">force-field start geometry</span><small id="b3dInfo"></small></div>
     <div class="b3wrap bglight"><div id="b3d" class="b3d"></div>
-      <div class="bstale" id="bStale" hidden><span>The sketch changed after you edited the 3D geometry.</span><button type="button" class="bt2 wide blue" data-b="regen">Rebuild 3D from sketch</button></div>
+      <div class="bstale" id="bStale" hidden><span>The sketch changed after you edited the 3D geometry.</span><button type="button" class="bt2 wide blue" data-b="regen">Rebuild 3D from Sketch</button></div>
       <div class="bmsg" id="b3dMsg" hidden></div></div>
     <div class="b3bar">
       <span class="b3g">
@@ -150,7 +150,7 @@
       <select id="bBg" title="Viewer background" aria-label="Viewer background"><option value="light">Light bg</option><option value="dark">Dark bg</option></select>
       </span>
       <span class="b3g">
-      <button type="button" class="vf-b blue" data-b="clean3d" title="Optimise the 3D structure with the built-in force field: relaxes the geometry and searches for a lower-energy conformer (keeps stereochemistry)">Clean up</button>
+      <button type="button" class="vf-b blue" data-b="clean3d" title="Optimise the 3D structure with the built-in force field: relaxes the geometry and searches for a lower-energy conformer (keeps stereochemistry)">Clean Up</button>
       <button type="button" class="vf-b" data-b="reset3d" title="Back to the geometry that was generated from the sketch">Reset</button>
       <select id="bConfN" title="Generate conformers" aria-label="Number of conformers"><option value="1">Conformers: 1</option><option value="5">Generate 5</option><option value="10">Generate 10</option><option value="20">Generate 20</option></select>
       <select id="bConfSel" title="Browse conformers" aria-label="Conformer" hidden></select>
@@ -520,12 +520,12 @@
 <input type="number" id="bVal" step="${step}" value="${cur.toFixed(type === 'bond' ? 3 : 1)}" aria-label="New value"><span class="bu">${val.unit}</span>
 <button type="button" class="bt2" data-b="step" data-d="${step}" title="+${step}">›</button><button type="button" class="bt2" data-b="step" data-d="${big}" title="+${big}">»</button></div>
 <input type="range" id="bRange" min="${min}" max="${max}" step="${type === 'bond' ? 0.005 : 0.5}" value="${Math.max(min, Math.min(max, cur))}" aria-label="Adjust value">
-<div class="brow"><button type="button" class="bt2 wide" data-b="swap" title="Move the other side instead">⇄ Move the ${esc(sideName)} side (${plan && plan.ring ? 'relaxed' : nMove + ' atoms'})</button></div>
+<div class="brow"><button type="button" class="bt2 wide" data-b="swap" title="Move the other side instead">⇄ Move the ${esc(sideName)} Side (${plan && plan.ring ? 'relaxed' : nMove + ' atoms'})</button></div>
 ${plan && plan.ring ? '<div class="bhint">The rest of the molecule is relaxed automatically to hold this value (ring, or atoms of one molecule that are not bonded).</div>' : ''}
 <div class="bhint" id="bEditMsg">${plan && plan.ring ? 'Release the slider or press Enter to apply.' : ''}</div>`;
         }
         if (false) { /* keeps the structure of the old bonded-only branch out of the way */ }
-        const undo = B.hist.length ? `<button type="button" class="mini" data-b="undo3d">Undo edit</button>` : '';
+        const undo = B.hist.length ? `<button type="button" class="mini" data-b="undo3d">Undo Edit</button>` : '';
         box.innerHTML = `<div class="bchips">${chips}${undo}</div>${body}`;
         updateScanSection();
     }

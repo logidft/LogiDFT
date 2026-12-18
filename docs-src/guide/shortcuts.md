@@ -6,7 +6,7 @@ On a Mac, use <kbd>⌘</kbd> for <kbd>Ctrl</kbd>.
 
 | Keys | Action |
 | --- | --- |
-| <kbd>Ctrl</kbd>+<kbd>O</kbd> | Add log files |
+| <kbd>Ctrl</kbd>+<kbd>O</kbd> | Add Log Files |
 | <kbd>Ctrl</kbd>+<kbd>S</kbd> | Save the project (`.logidft`) |
 | <kbd>Esc</kbd> | Leave full screen |
 
