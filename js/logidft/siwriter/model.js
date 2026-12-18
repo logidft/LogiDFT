@@ -16,7 +16,7 @@
 
     function newCompound(id, name) {
         return {
-            id: id || '', name: name || '', role: 'product', formula: '', known: false, chiral: false, solid: false,
+            id: id || '', name: name || '', role: 'product', formula: '', cas: '', known: false, chiral: false, solid: false,
             procedure: '', appearance: '', yield: { mass: '', massUnit: 'mg', mmol: '', pct: '', note: '' }, limitingMmol: '',
             dr: '', drMethod: '', ee: '', refs: [], note: '',
             data: {
@@ -119,6 +119,12 @@
             out.data.ea.found = Object.assign({}, d.data.ea.found, ((c.data || {}).ea || {}).found);
             if (!out.data.hrms.formula && out.formula) out.data.hrms.formula = out.formula;
             if (SIW.auto) { const r = SIW.auto.newReaction(); out.rx = Object.assign(r, c.rx || {}); out.rx.rows = (out.rx.rows || []).map(x => Object.assign({ name: '', equiv: '', mw: '', conc: '', amount: '' }, x)); }
+            // from a project file: a CAS No. is a short string, a drawing only known elements and valid bonds
+            const cas = v => (typeof v === 'string' ? v.trim().slice(0, 20) : '');
+            out.cas = cas(c.cas);
+            if (out.rx) out.rx.rows.forEach(x => { if (x.cas !== undefined) x.cas = cas(x.cas); });
+            const mol = c.mol && SIW.draw ? SIW.draw.cleanMol(c.mol) : null;
+            if (mol) out.mol = mol; else delete out.mol;
             return out;
         });
         P.sections = (P.sections || []).map(s => Object.assign({ id: uid('s'), title: '', kind: '', blocks: [] }, s));

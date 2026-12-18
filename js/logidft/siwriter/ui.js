@@ -821,7 +821,7 @@
         const A = SIW.auto; if (!A) return '';
         const p = P(); if (!c.rx) c.rx = A.newReaction();
         const rx = c.rx, gps = [].concat(...p.sections.map(s => s.blocks.filter(b => b.type === 'gp')));
-        const rowsH = rx.rows.map((r, i) => { const x = rowInfo(c, r); return `<tr><td>${inp(`c|rx.rows.${i}.name`, r.name, `list="swReag" aria-label="Reagent ${i + 1}" placeholder="${i === 0 ? '1a' : 'Pd(OAc)2, Et3N …'}"`)}</td>
+        const rowsH = rx.rows.map((r, i) => { const x = rowInfo(c, r); return `<tr><td><span class="sw-rxn">${inp(`c|rx.rows.${i}.name`, r.name, `list="swReag" aria-label="Reagent ${i + 1}" placeholder="${i === 0 ? '1a' : 'Pd(OAc)2, Et3N …'}"`)}<button type="button" class="sw-bt sm" data-sw="draw-rx" data-i="${i}" title="Draw this reagent, or find it in PubChem: name, MW and CAS No." aria-label="Draw or find reagent ${i + 1}">✎</button></span></td>
             <td>${inp(`c|rx.rows.${i}.equiv`, r.equiv, 'aria-label="equiv" placeholder="1.0"')}</td><td>${inp(`c|rx.rows.${i}.conc`, r.conc, 'aria-label="Solution concentration (M)" placeholder="—" title="For a solution, e.g. 2.5 for n-BuLi (2.5 M)"')}</td>
             <td>${inp(`c|rx.rows.${i}.mw`, r.mw, `aria-label="MW" data-rxmw="${i}" placeholder="${x.mw ? x.mw.toFixed(2) : 'MW'}" title="${x.how === 'list' ? 'From the reagent list' : x.how === 'formula' ? 'From the formula' : x.how === 'compound' ? 'From the compound\'s formula' : 'Type the molar mass'}"`)}</td>
             <td class="amt" data-rxamt="${i}">${rxCell(c, i)}</td><td><button type="button" class="sw-bt sm" data-sw="rx-del" data-i="${i}" aria-label="Remove reagent ${i + 1}">✕</button></td></tr>`; }).join('');
@@ -853,6 +853,38 @@
         });
     }
     const rxHasRows = c => c.rx && c.rx.rows.some(r => String(r.name || '').trim());
+    /** Asks before a value already filled in is replaced; false when the person says no. */
+    function okToReplace(list) {
+        const clash = list.filter(([, old, nu]) => has(old) && has(nu) && String(old).trim() !== String(nu).trim());
+        return !clash.length || confirm('Replace what is filled in?\n\n' + clash.map(([l, o, n]) => `${l}: "${String(o).slice(0, 80)}" → "${String(n).slice(0, 80)}"`).join('\n'));
+    }
+    /** The result of "Draw or Find a Structure" for compound c: name, formula, CAS No. and the drawing. */
+    function useStructure(c, r) {
+        if (!okToReplace([['Name', c.name, r.name], ['Formula', c.formula, r.formula], ['CAS No.', c.cas, r.cas]])) return false;
+        if (has(r.name)) c.name = r.name;
+        if (has(r.formula)) {
+            if (!has(c.data.hrms.formula) || c.data.hrms.formula === c.formula) c.data.hrms.formula = r.formula;   // as when the formula is typed
+            c.formula = r.formula; autoCompound(c, 'formula');
+        }
+        if (has(r.cas)) c.cas = r.cas;
+        if (r.mol) c.mol = r.mol;
+        changed(true);
+        toast(`Compound ${c.id}: ${[has(r.name) && 'name', has(r.formula) && 'formula', has(r.cas) && 'CAS No.', r.mol && 'structure'].filter(Boolean).join(', ') || 'nothing'} updated.`, 'success');
+        return true;
+    }
+    /** ... or for row i of its reaction table (i < 0: the first empty row, or a new one): name, MW and CAS No. */
+    function useReagent(c, i, r) {
+        const rows = c.rx.rows;
+        if (i < 0) { i = rows.findIndex(x => !String(x.name || '').trim()); if (i < 0) { rows.push({ name: '', equiv: '', mw: '', conc: '', amount: '' }); i = rows.length - 1; } }
+        const row = rows[i], name = has(r.name) ? r.name : r.formula;
+        if (!okToReplace([['Reagent', row.name, name], ['MW', row.mw, r.mw]])) return false;
+        if (has(name)) row.name = name;
+        if (has(r.mw)) row.mw = r.mw;
+        if (has(r.cas)) row.cas = r.cas;
+        S.keepScroll = true; autoCompound(c, 'rx.rows'); changed(true);
+        toast(`Reagent row ${i + 1}: ${row.name}${has(row.mw) ? ` (MW ${row.mw})` : ''}.`, 'success');
+        return true;
+    }
     const filled = new WeakMap();   // compound -> { placeholder: text put in its place }
     /** Keep the procedure and the yield in step with the data, unless they were written by hand. */
     function autoCompound(c, path) {
@@ -918,11 +950,12 @@
         const fp = has(c.formula) ? C.parseFormula(c.formula) : null;
         const mw = fp && !fp.error ? C.molarMass(fp.counts) : null;
         const sec = M.sectionOf(p, c.id);
-        let h = `<div class="sw-idrow"><span class="sw-badge" title="Compound number"><input data-b="cid" value="${esc(c.id)}" aria-label="Compound number"></span><input data-b="c|name" value="${esc(c.name)}" placeholder="IUPAC name" style="flex:1" aria-label="Compound name"></div>${has(c.head) ? `<div class="sw-fl" style="--c:1;margin-top:6px">${fld('Printed heading (while the name is empty)', 'c|head', c.head)}</div>` : ''}
-          <div class="sw-fl" style="--c:3">
+        let h = `<div class="sw-idrow"><span class="sw-badge" title="Compound number"><input data-b="cid" value="${esc(c.id)}" aria-label="Compound number"></span><input data-b="c|name" value="${esc(c.name)}" placeholder="IUPAC name" style="flex:1" aria-label="Compound name"><button type="button" class="sw-bt sm" data-sw="draw" title="Draw the structure, or find it in PubChem by name, CAS No. or SMILES: formula, MW, IUPAC name and CAS No.">${c.mol ? 'Edit Structure' : 'Draw / Find Structure'}</button></div>${has(c.head) ? `<div class="sw-fl" style="--c:1;margin-top:6px">${fld('Printed heading (while the name is empty)', 'c|head', c.head)}</div>` : ''}
+          <div class="sw-fl" style="--c:4">
             <label>Role${sel('c|role', c.role, M.ROLES)}</label>
             <label>Section${sel('csec', sec ? sec.id : '', p.sections.filter(s => !s.kind).map(s => [s.id, `${M.sectionNumber(p, s.id)}. ${s.title}`]))}</label>
             <label>Formula${inp('c|formula', c.formula, 'placeholder="C10H17BrO" data-rr="1"')}</label>
+            <label>CAS No.${inp('c|cas', c.cas, 'placeholder="100-06-1" data-rr="1"')}</label>
           </div>
           <div class="sw-chk">${chk('Known compound', 'c|known', c.known, 'data-rr="1"')}${chk('Solid', 'c|solid', c.solid)}${chk('Enantioenriched', 'c|chiral', c.chiral, 'data-rr="1"')}${mw ? `<span class="sw-mini" style="margin-left:auto">MW ${mw.toFixed(2)}</span>` : ''}</div>
           <div class="sw-gi" data-f="id,name,formula,section" style="margin:-4px 0 8px"></div>`;
@@ -1425,6 +1458,15 @@
         'hrms-formula': () => { const c = selCompound(); c.data.hrms.formula = c.formula; S.keepScroll = true; changed(true); },
         'tok': t => insertToken(t.dataset.t, t.dataset.v),
         'fix': t => { const i = S.issues[Number(t.dataset.i)], f = i && (i.fixes || [i.fix])[Number(t.dataset.j || 0)]; if (f) { f.apply(P()); S.keepScroll = true; changed(true); toast(/dictionary/i.test(f.label) ? 'Added to the project dictionary.' : 'Fixed.', 'ok'); } },
+        'draw': () => {
+            const c = selCompound(); if (!c || !SIW.draw) return;
+            SIW.draw.open({ mode: 'compound', id: c.id, label: `for compound ${c.id}`, query: has(c.cas) ? c.cas : '', mol: c.mol, adduct: c.data.hrms.adduct, reagentToo: true, onUse: (r, as) => as === 'reagent' ? useReagent(c, -1, r) : useStructure(c, r) });
+        },
+        'draw-rx': t => {
+            const c = selCompound(), i = Number(t.dataset.i); if (!c || !SIW.draw || !c.rx.rows[i]) return;
+            const row = c.rx.rows[i];
+            SIW.draw.open({ mode: 'reagent', label: `for reagent row ${i + 1} of ${c.id}`, query: has(row.cas) ? row.cas : String(row.name || '').trim(), onUse: r => useReagent(c, i, r) });
+        },
         'rx-add': () => { const c = selCompound(); if (!c) return; c.rx.rows.push({ name: '', equiv: '', mw: '', conc: '', amount: '' }); S.keepScroll = true; changed(true); const n = $(`#swIns [data-b="c|rx.rows.${c.rx.rows.length - 1}.name"]`); if (n) n.focus(); },
         'rx-del': t => { const c = selCompound(); if (!c) return; c.rx.rows.splice(Number(t.dataset.i), 1); autoCompound(c, 'rx.rows'); S.keepScroll = true; changed(true); },
         'rx-write': () => {

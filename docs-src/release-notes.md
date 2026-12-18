@@ -9,6 +9,7 @@
 
 ### SI Writer
 
+- **Draw or Find a Structure**: draw a compound or reagent (Builder drawing tools) for its formula, MW, HRMS mass and elemental analysis offline, or find it in PubChem by name, CAS No. or SMILES for the IUPAC name and CAS No.; fills the compound or a reagent row. New **CAS No.** field with a check-digit test.
 - **Review**: turn check results into comments, add your own, and export a Word file with the comments and the suggested fixes as tracked changes.
 - **Reference styles**: ACS, RSC, Wiley, Elsevier, Thieme, Nature and Science; the list and its numbers are rewritten when the style changes.
 - The **Outline** can be hidden to a slim strip from its header.

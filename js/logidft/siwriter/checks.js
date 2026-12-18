@@ -72,6 +72,7 @@
             if (!has(c.ee)) add('warn', 'ee', 'Enantioenriched: give the ee (with the HPLC/SFC traces and the racemic sample).');
         }
         if (has(c.dr) && !has(c.drMethod)) add('info', 'dr', 'Say how the dr was determined (e.g. by ¹H NMR of the crude mixture).');
+        if (has(c.cas) && SIW.draw && !SIW.draw.isCAS(c.cas)) add('warn', 'cas', `CAS No. ${String(c.cas).trim()} is not valid (form 100-06-1; the last digit is a check digit).`);
         if (!has(d.tlc.rf)) add('info', 'tlc', 'No TLC Rf value.');
 
         // ---- 2) consistency
