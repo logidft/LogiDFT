@@ -263,5 +263,5 @@
         return out;
     }
 
-    SIW.auto = { reagent, expand, rows, procedure, yieldFrom, generalMethods, newReaction, fmtMass, fmtVol, fmtMmol, fmtEquiv, NAMED, RESID };
+    SIW.auto = { eluentText, reagent, expand, rows, procedure, yieldFrom, generalMethods, newReaction, fmtMass, fmtVol, fmtMmol, fmtEquiv, NAMED, RESID };
 })(typeof window !== 'undefined' ? window : globalThis);

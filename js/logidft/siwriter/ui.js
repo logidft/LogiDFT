@@ -842,7 +842,8 @@
               ${fld('Eluent', 'c|rx.eluent', rx.eluent, `placeholder="${esc(c.data.tlc.eluent ? `${c.data.tlc.eluent.replace(/\s*:\s*/g, '/')}${c.data.tlc.ratio ? ', ' + c.data.tlc.ratio : ''} (from TLC)` : 'hexane/EtOAc, 10:1')}"`, 'all')}
             </div>
             <div class="sw-chk" style="margin-top:6px">${chk('Dry solvent', 'c|rx.dry', rx.dry)}${chk('Keep the procedure in step with this table', 'set|rxLive', live)}</div>
-            <div class="sw-row" style="margin-top:6px"><button type="button" class="sw-bt sm pri" data-sw="rx-write">Write the Procedure</button><span class="sw-mini">The yield (mmol and %) is worked out from the isolated mass and the scale.</span></div>`);
+            <div class="sw-row" style="margin-top:6px"><button type="button" class="sw-bt sm pri" data-sw="rx-write">Write the Procedure</button><span class="sw-mini">The yield (mmol and %) is worked out from the isolated mass and the scale.</span></div>
+            ${live && has(c.procedure) && c.procedure !== c.procAuto ? '<p class="sw-help" data-rxhand="1" style="margin:6px 0 0">The procedure was changed by hand, so it no longer follows this table; blanks such as ‹eluent› are still filled in. <b>Write the Procedure</b> rewrites it from the table.</p>' : ''}`);
     }
     function refreshRx(c) {
         if (!c || !c.rx) return;
@@ -852,6 +853,7 @@
         });
     }
     const rxHasRows = c => c.rx && c.rx.rows.some(r => String(r.name || '').trim());
+    const filled = new WeakMap();   // compound -> { placeholder: text put in its place }
     /** Keep the procedure and the yield in step with the data, unless they were written by hand. */
     function autoCompound(c, path) {
         const A = SIW.auto; if (!A || !c) return;
@@ -860,6 +862,20 @@
         if ((/^rx\.|^data\.tlc|^formula$|^yield\./.test(path)) && p.settings.rxLive !== false && rxHasRows(c) && (!has(c.procedure) || c.procedure === c.procAuto)) {
             const t = A.procedure(c, p);
             if (t !== c.procedure) { c.procedure = c.procAuto = t; const ta = $('#swProc'); if (ta && ta !== doc.activeElement) ta.value = t; }
+        } else if (has(c.procedure) && /^rx\.(eluent|purif)$|^data\.tlc/.test(path)) {
+            // a procedure changed by hand no longer follows the table, but its blanks are still filled in
+            // what was filled in last is remembered, so typing the eluent letter by letter keeps updating the same words
+            const was = c.procedure, auto = c.procedure === c.procAuto, el = A.eluentText(c.rx || {}, c), mem = filled.get(c) || {};
+            const fill = (ph, v, pre, post) => {
+                const old = mem[ph];
+                if (old && old !== v && c.procedure.includes(pre + old + post)) c.procedure = c.procedure.replace(pre + old + post, pre + v + post);
+                else if (c.procedure.includes(ph)) c.procedure = c.procedure.split(ph).join(v);
+                else return;
+                mem[ph] = v; filled.set(c, mem);
+            };
+            if (el !== '‹eluent›') fill('‹eluent›', el, '(', ')');
+            if (c.rx && c.rx.purif === 'recryst' && has(c.rx.eluent)) fill('‹solvent›', c.rx.eluent.trim(), 'recrystallized from ', '');
+            if (c.procedure !== was) { if (auto) c.procAuto = c.procedure; const ta = $('#swProc'); if (ta && ta !== doc.activeElement) ta.value = c.procedure; }
         }
         if (/^yield\.|^formula$|^rx\.(scale|rows)|^procedure$/.test(path)) {
             const y = A.yieldFrom(c, p); if (!y) return;

@@ -20,6 +20,7 @@ For each compound you enter the name, label, procedure, appearance, yield and da
 - NMR peak lists are written in order with *J* values and integrals; a note after a list (such as *"Two carbons were not resolved"*) is kept.
 - The HRMS calculated mass follows the formula you enter.
 - **Auto-writing** drafts the procedure from the scale, reagents and isolated mass, with mmol and % yield worked out.
+- While **Keep the procedure in step with this table** is ticked, the procedure is rewritten whenever the table changes. Once you edit the procedure yourself it stops following the table, apart from filling blanks such as ‹eluent›; **Write the Procedure** rewrites it from the table.
 
 ## Spectra
 

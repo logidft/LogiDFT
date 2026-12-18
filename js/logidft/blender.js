@@ -386,16 +386,17 @@
     };
 
     function initSIDoc() {
-        const si = state.si, g = id => $(id);
+        // state.si is replaced when a project is opened, so read it at each event, not once here
+        const g = id => $(id);
         const on = (id, ev, fn) => { const el = g(id); if (el) el.addEventListener(ev, fn); };
-        on('#sidHeading', 'input', e => { si.heading = e.target.value; renderSIDoc(); });
-        on('#sidMethods', 'input', e => { si.methods = e.target.value; si.methodsEdited = true; renderSIDoc(); });
-        on('#sidCaption', 'input', e => { si.caption = e.target.value; si.captionEdited = true; renderSIDoc(); });
-        on('#sidFig', 'change', e => { si.fig = e.target.checked; renderSIDoc(); });
-        on('#sidSP', 'change', e => { si.sp = e.target.checked; renderSIDoc(); });
-        on('#sidStruct', 'change', e => { si.struct = e.target.checked; renderSIDoc(); });
-        on('#sidFirst', 'input', e => { si.first = Math.max(1, parseInt(e.target.value, 10) || 1); renderSIDoc(); });
-        on('#sidPrefix', 'input', e => { si.prefix = e.target.value; renderSIDoc(); });
+        on('#sidHeading', 'input', e => { const si = state.si; si.heading = e.target.value; renderSIDoc(); });
+        on('#sidMethods', 'input', e => { const si = state.si; si.methods = e.target.value; si.methodsEdited = true; renderSIDoc(); });
+        on('#sidCaption', 'input', e => { const si = state.si; si.caption = e.target.value; si.captionEdited = true; renderSIDoc(); });
+        on('#sidFig', 'change', e => { const si = state.si; si.fig = e.target.checked; renderSIDoc(); });
+        on('#sidSP', 'change', e => { const si = state.si; si.sp = e.target.checked; renderSIDoc(); });
+        on('#sidStruct', 'change', e => { const si = state.si; si.struct = e.target.checked; renderSIDoc(); });
+        on('#sidFirst', 'input', e => { const si = state.si; si.first = Math.max(1, parseInt(e.target.value, 10) || 1); renderSIDoc(); });
+        on('#sidPrefix', 'input', e => { const si = state.si; si.prefix = e.target.value; renderSIDoc(); });
     }
 
     // ------------------------------------------------------------------ rendering

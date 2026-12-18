@@ -14,6 +14,7 @@
 - The **Outline** can be hidden to a slim strip from its header.
 - *mol%* and *mol %* are both accepted by the style checker.
 - Fixes: the **Page Size** choice (A4 / Letter) now applies; a figure still waiting for its picture keeps its caption; **Move Up / Move Down** are greyed out at the start and end; ticking **electron mass** updates a calculated HRMS value that was not typed by hand.
+- Fix: a procedure changed by hand still gets its blanks filled in (‹eluent› from the Eluent field or the TLC, ‹solvent› for a recrystallization), and the reaction table says when the procedure no longer follows it.
 - Buttons and tabs are labelled in title case (**Save Project**, **Add Log Files**) across the app.
 - **PDF export** saves the file directly (no print dialog), with selectable text, embedded fonts, bookmarks, and links that work in every PDF reader.
 - **Import references** from RIS, EndNote (.enw, XML), BibTeX and PubMed files, written in ACS style; references already in the list are skipped.
@@ -45,6 +46,7 @@
 - Tabs in the order Files, Analysis, Structures, Energy Table, Energy Profile, SI.
 - The **Reference** structure and the energy **Unit** are chosen in the Energy Table header; the profile's **Style** menu is in the Energy Profile header.
 - **About** (ⓘ) holds the guide and source-code links, with a shorter description.
+- Fix: after opening a saved project, the SI tab's settings (heading, methods, caption, figure, tables, structures, page numbers) reach the preview, Word, PDF and the SI Writer again.
 - **Analysis** tab: thermochemistry, conformers, properties, spectra, reaction paths and exports.
 - **SI** tab: SI-format preview with Word and PDF download, with a picture of each optimized structure.
 - Energy profile points can be dragged; Save SVG / PNG moved to the panel header.
