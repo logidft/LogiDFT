@@ -9,6 +9,7 @@
 
 ### SI Writer
 
+- **PDF export** saves the file directly (no print dialog), with selectable text, embedded fonts, bookmarks, and links that work in every PDF reader.
 - **Import references** from RIS, EndNote (.enw, XML), BibTeX and PubMed files, written in ACS style; references already in the list are skipped.
 - **Pictures in rows**: a figure can hold up to 3 pictures in a row, with a gap you choose, in the preview, the PDF and Word.
 - **Link buttons** in the pages, the PDF and Word take the shape of the app's buttons, in the colour you choose.

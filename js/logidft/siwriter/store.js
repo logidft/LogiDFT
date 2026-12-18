@@ -10,6 +10,7 @@
     const DB = 'logidft-siw', STORE = 'img';
     let dbP = null;
     const urls = {};   // id -> object URL for the page preview
+    const blobOf = {}; // object URL -> the stored picture (the PDF export embeds the original file)
 
     function db() {
         if (dbP) return dbP;
@@ -31,9 +32,9 @@
             t.onabort = () => reject(t.error || new Error('storage full?'));
         }));
     }
-    const put = (id, blob) => tx('readwrite', st => st.put(blob, id)).then(() => { if (urls[id]) URL.revokeObjectURL(urls[id]); urls[id] = URL.createObjectURL(blob); return urls[id]; });
+    const put = (id, blob) => tx('readwrite', st => st.put(blob, id)).then(() => { if (urls[id]) URL.revokeObjectURL(urls[id]); urls[id] = URL.createObjectURL(blob); blobOf[urls[id]] = blob; return urls[id]; });
     const get = id => tx('readonly', st => st.get(id));
-    const del = id => tx('readwrite', st => st.delete(id)).then(() => { if (urls[id]) { URL.revokeObjectURL(urls[id]); delete urls[id]; } });
+    const del = id => tx('readwrite', st => st.delete(id)).then(() => { if (urls[id]) { URL.revokeObjectURL(urls[id]); delete blobOf[urls[id]]; delete urls[id]; } });
     const keys = () => tx('readonly', st => st.getAllKeys());
     const url = id => urls[id] || '';
     /** Makes object URLs for every id (after a reload). Returns the ids that are missing. */
@@ -41,7 +42,7 @@
         const missing = [];
         for (const id of ids) {
             if (urls[id]) continue;
-            try { const b = await get(id); if (b) urls[id] = URL.createObjectURL(b); else missing.push(id); } catch (e) { missing.push(id); }
+            try { const b = await get(id); if (b) { urls[id] = URL.createObjectURL(b); blobOf[urls[id]] = b; } else missing.push(id); } catch (e) { missing.push(id); }
         }
         return missing;
     }
@@ -51,10 +52,12 @@
     const SRI = {
         'https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js': 'sha384-4xaIisuLEy2lo2HkB2C4rEf7v8jbTb2kuogX6TkuEt9feTWKBSFSOzsqNNbV+sKh',
         'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js': 'sha384-SnzOobpRMLXZ52iJvZm/C0fYw0OQemTXzTjIsdsfMcrCtCEe9qgzxTd3RSklO5x2',
-        'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js': 'sha384-/1qUCSGwTur9vjf/z9lmu/eCUYbpOTgSjmpbMQZ1/CtX2v/WcAIKqRv+U1DUCG6e'
+        'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js': 'sha384-/1qUCSGwTur9vjf/z9lmu/eCUYbpOTgSjmpbMQZ1/CtX2v/WcAIKqRv+U1DUCG6e',
+        'https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js': 'sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk'
     };
     const LIBS = {
         docx: { src: ['https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js'], get: () => root.docx },
+        jspdf: { src: ['https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js'], get: () => root.jspdf && root.jspdf.jsPDF ? root.jspdf : null },
         pdfjs: {
             // the worker script runs on the page (the CSP does not allow a cross-origin worker); pdf.js picks it up from window.pdfjsWorker
             src: ['https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js', 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js'],
@@ -148,5 +151,6 @@
         return Promise.resolve(new Blob([a], { type: (/data:([^;]+)/.exec(h) || [])[1] || 'image/png' }));
     }
 
-    SIW.store = { put, get, del, keys, url, warm, lib, imageSize, pdfPages, rotate, trim, blobToDataURL, dataURLToBlob };
+    const blobForUrl = u => blobOf[u] || null;
+    SIW.store = { put, get, del, keys, url, warm, lib, blobForUrl, imageSize, pdfPages, rotate, trim, blobToDataURL, dataURLToBlob };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1124,7 +1124,7 @@
               <button type="button" class="sw-bt pri" data-sw="exp-docx">${ic('M6 2h9l5 5v15H6zM15 2v5h5M8.5 12l1.5 6 2-4.5 2 4.5 1.5-6')} Word (.docx)</button>
               <span class="sw-mini">Bookmarks, links and S page numbers work in Word. When Word asks to update fields, say Yes: that fills in the contents page numbers.</span>
               <button type="button" class="sw-bt" data-sw="exp-pdf">${ic('M6 2h9l5 5v15H6zM15 2v5h5M8 17v-5h2a1.5 1.5 0 010 3H8')} PDF</button>
-              <span class="sw-mini">Opens the print window: choose "Save as PDF". Links work in the PDF (Chrome, Edge).</span></div>`)}
+              <span class="sw-mini">Saves a PDF file with selectable text, bookmarks and working links (View buttons, references, contents, DOIs) in any PDF reader.</span></div>`)}
           ${grp('Data', 'data', `<div class="sw-row"><button type="button" class="sw-bt" data-sw="save">Save project (.json)</button><button type="button" class="sw-bt" data-sw="open">Open project…</button><button type="button" class="sw-bt" data-sw="exp-csv">Spectra list (.csv)</button></div>
             <p class="sw-help">The project file holds the text, data, style and the spectra pictures, so it opens complete on another computer.</p>`)}
           ${grp('Start again', 'new', `<button type="button" class="sw-bt danger" data-sw="new">New empty SI</button><p class="sw-help">Replaces the current project: save it first if you need it.</p>`)}`;
@@ -1360,7 +1360,7 @@
         'sty-load': () => { S.openKind = 'style'; $('#swOpen').click(); },
         // export
         'exp-docx': () => exportDocx(),
-        'exp-pdf': () => printPDF(),
+        'exp-pdf': () => exportPDF(),
         'exp-csv': () => {
             const rows = [['compound', 'name', 'type', 'file', 'page', 'caption']];
             M.orderedCompounds(P()).forEach(c => (c.spectra || []).forEach(sp => rows.push([c.id, c.name, (X.TYPES[sp.type] || X.TYPES.other).label, sp.file || '', S.pageOf['spectrum:' + sp.id] ? S.pageLabel(S.pageOf['spectrum:' + sp.id]) : '', sp.caption || 'automatic'])));
@@ -1561,6 +1561,34 @@
         preparePrint();
         root.addEventListener('afterprint', endPrint, { once: true });
         setTimeout(() => root.print(), 50);
+    }
+
+    /** Export > PDF: the pages as a PDF file, made in the browser (text, pictures, links and bookmarks). */
+    async function exportPDF() {
+        if (S.pdfBusy) return;
+        S.pdfBusy = true;
+        const btn = $('[data-sw="exp-pdf"]'); if (btn) btn.disabled = true;
+        const zoom = S.zoom;
+        try {
+            toast('Making the PDF…', 'ok');
+            S.zoom = 1; renderPreview();
+            const host = $('#swPages');
+            ['is-sel', 'sw-stysel', 'flash'].forEach(c => $$('.' + c, host).forEach(e => e.classList.toggle(c, false)));
+            const G = geom(), p = P();
+            const blob = await SIW.pdf.make({
+                pages: $$('.sw-page', host), W: G.W, H: G.H,
+                info: { title: (p.meta && p.meta.title) || 'Supporting Information', subject: 'Supporting Information', author: (p.meta && p.meta.authors) || '' },
+                progress: (i, n) => { if (i % 5 === 0 || i === n) toast(`Making the PDF… page ${i} of ${n}`, 'ok'); }
+            });
+            const url = URL.createObjectURL(blob), a = doc.createElement('a');
+            a.href = url; a.download = (p.meta && p.meta.title ? p.meta.title.replace(/[^\w-]+/g, '_').slice(0, 40) : 'Supporting_Information') + '.pdf';
+            doc.body.appendChild(a); a.click(); a.parentNode.removeChild(a); setTimeout(() => URL.revokeObjectURL(url), 4000);
+            toast(`PDF saved (${S.pageCount} pages).`, 'ok');
+        } catch (e) { toast('PDF export failed: ' + (e.message || e), 'error'); }
+        finally {
+            S.zoom = zoom; renderPreview(); markPreviewSelection(false);
+            S.pdfBusy = false; if (btn) btn.disabled = false;
+        }
     }
 
     function moveSection(dir) {
