@@ -13,10 +13,10 @@ The **Analyse** workspace reads Gaussian and ORCA output files and turns them in
 | Tab | Contents |
 | --- | --- |
 | **Files** | The files read, their job types and anything wrong with them. Reorder or remove files here. |
-| **Structures** | Each optimized structure in 3D, in the white *Publication* style used for SI pictures. |
-| **Energy Table** | Electronic and free energies, corrections and relative energies. |
-| **Energy Profile** | The reaction energy profile. See [The energy profile](./profile). |
 | **Analysis** | Thermochemistry options, jobs, properties, tools and exports. See [Thermochemistry and conformers](./thermochemistry) and [Properties, paths and tools](./analysis-tools). |
+| **Structures** | Each optimized structure in 3D, in the white *Publication* style used for SI pictures. |
+| **Energy Table** | Electronic and free energies, corrections and relative energies. The **Reference** structure (ΔG = 0) and the energy **Unit** (kcal/mol, kJ/mol, eV) are chosen in the table's header. |
+| **Energy Profile** | The reaction energy profile. Its look is set from **Style** in the panel header. See [The energy profile](./profile). |
 | **SI** | The DFT part of an SI: energies, imaginary frequencies, Cartesian coordinates and a picture of each structure, with Word and PDF download. |
 
 ## Saving

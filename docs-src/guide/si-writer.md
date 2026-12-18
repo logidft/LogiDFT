@@ -40,6 +40,21 @@ Select a section and click **+ Figure**, then **+ Picture…** to add one or mor
 
 The page preview, the PDF and the Word file use the same layout. Figures imported from a Word SI keep all their pictures in one row; choose a number of pictures per row to rearrange them.
 
+## References
+
+Select **References** in the outline to edit the list. **+ Reference** adds one by hand; cite it in any text with the **Cite reference…** menu, which prints a superscript reference number.
+
+**Import references…** adds references from a file your reference manager exports:
+
+| Format | From |
+| --- | --- |
+| RIS (`.ris`) | EndNote, Zotero, Mendeley, journal "Download citation" links |
+| EndNote (`.enw`, or EndNote XML `.xml`) | EndNote |
+| BibTeX (`.bib`) | Zotero, Mendeley, JabRef, Google Scholar |
+| PubMed (`.nbib`) | PubMed "Cite" / "Send to: Citation manager" |
+
+Each entry is written in ACS style, for example *Becke, A. D. Density-functional thermochemistry. III. The role of exact exchange. J. Chem. Phys.* ***1993****, 98, 5648–5652.*, with the DOI in its own field. Several files can be chosen at once. A reference already in the list (same DOI, or the same text) is skipped, so importing again does not make doubles. Check the journal abbreviations after importing: they are taken from the file.
+
 ## The DFT section
 
 SI Writer can fill the DFT section from the Analyse workspace: energies, imaginary frequencies, coordinates and structure pictures.

@@ -1395,13 +1395,12 @@
     }
 
     function bind() {
-        // menus
-        const menus = $('#menus');
-        menus.addEventListener('click', e => {
-            const btn = e.target.closest('button.m');
+        // menus (toolbar Options, and the Style menu in the Energy Profile header)
+        doc.addEventListener('click', e => {
+            const btn = e.target.closest('.menu > button.m');
             if (btn) { const menu = btn.parentElement; const was = menu.classList.contains('open'); closeMenus(); if (!was) menu.classList.add('open'); return; }
         });
-        menus.addEventListener('mouseover', e => {
+        $('#menus').addEventListener('mouseover', e => {
             const menu = e.target.closest('.menu');
             if (menu && $('.menu.open') && !menu.classList.contains('open')) { closeMenus(); menu.classList.add('open'); }
         });
@@ -1460,10 +1459,13 @@
             const el = e.target;
             if (el.dataset.prAdd !== undefined && el.value) { const k = el.dataset.prAdd, g = stageGraph(currentProfile()); state.parents[k] = (g.parents[k] || []).concat(el.value); renderProps(); renderBottom(); }
         });
-        const tbar = $('#topbar');
+        // settings controls: the toolbar, the Energy Table header (reference, unit) and the Energy Profile header (style menu)
         const onCtl = e => { const el = e.target; if (el.dataset && el.dataset.set) onSetting(el); };
-        tbar.addEventListener('change', onCtl);
-        tbar.addEventListener('input', e => { const t = e.target.type; if (t === 'range' || t === 'color') onCtl(e); });
+        ['#topbar', '.tblp > .si-bar', '#profPanel > .ph'].forEach(sel => {
+            const bar = $(sel); if (!bar) return;
+            bar.addEventListener('change', onCtl);
+            bar.addEventListener('input', e => { const t = e.target.type; if (t === 'range' || t === 'color') onCtl(e); });
+        });
         $('#styleSel').addEventListener('change', e => setView('style', e.target.value));
         $('#bgSel').addEventListener('change', e => { state.settings.vpBg = e.target.value; state.settings.vpBgSet = true; save(); applyVpBg(); });
         $('#labelsSel').addEventListener('change', e => setView('labels', e.target.value));

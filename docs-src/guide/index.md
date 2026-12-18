@@ -31,7 +31,7 @@ LogiDFT turns Gaussian and ORCA output files into Supporting-Information text, 3
 2. Pick a workspace at the top left.
 3. Drop your files on the page, or use the workspace's open button.
 
-The [Basic Usage](./analyse) pages walk through each workspace. In the app, the book icon at the top right opens this guide.
+The [Basic Usage](./analyse) pages walk through each workspace. In the app, the **About** button (ⓘ, top right) has a link to this guide and to the source code on GitHub.
 
 ## Your data and privacy
 

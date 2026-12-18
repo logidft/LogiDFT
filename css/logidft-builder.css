@@ -265,3 +265,16 @@ input[type=range]{width:100%;accent-color:var(--blue)}
 #app .seg2 > button { box-sizing:border-box; height:28px; min-height:28px; font-size:12px; line-height:1; display:inline-flex; align-items:center; justify-content:center; padding-top:0; padding-bottom:0 }
 #app .vf select, #app .b3bar select, #app .vf .seg button { box-sizing:border-box; height:28px }
 .b3wrap.bglight .bmsg{color:#475569}
+/* About: short feature list and the guide / source links */
+.about-list{margin:0 0 12px;padding-left:18px;font-size:13px;line-height:1.55;color:var(--tx2)}
+.about-list b{color:var(--tx);margin-right:4px}
+.about-go{margin-bottom:8px}
+/* Energy table header: reference structure and unit */
+.si-bar .hsel{display:inline-flex;align-items:center;gap:6px;margin-left:10px;text-transform:none;letter-spacing:0;font-weight:400;color:var(--tx2);font-size:12px}
+.si-bar .hsel .tsel{height:24px;max-width:150px}
+/* Energy profile header: the style menu opens to the left, in normal letter case */
+.ph .menu{flex:none}
+.ph .menu>.m{display:inline-flex;align-items:center;gap:5px}
+.ph .menu>.m .ic{width:14px;height:14px}
+.ph .drop{text-transform:none;letter-spacing:0;font-weight:400;white-space:normal;z-index:30}
+.drop.dright{left:auto;right:0}

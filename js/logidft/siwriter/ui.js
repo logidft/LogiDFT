@@ -91,7 +91,8 @@
     <textarea id="swPasteText" aria-label="Peak list text"></textarea>
     <div class="sw-row" style="justify-content:flex-end;margin-top:8px"><button type="button" class="sw-bt" data-sw="paste-cancel">Cancel</button><button type="button" class="sw-bt pri" data-sw="paste-apply">Read peaks</button></div>
   </dialog>
-  <input type="file" id="swOpen" accept=".json,.docx,application/json,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden>`;
+  <input type="file" id="swOpen" accept=".json,.docx,application/json,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden>
+  <input type="file" id="swRefFile" accept=".ris,.enw,.bib,.xml,.nbib,.txt" multiple hidden>`;
         bind();
     }
 
@@ -743,8 +744,43 @@
               <button type="button" class="sw-bt sm" data-sw="ref-up" data-i="${i}" aria-label="Move up">↑</button><button type="button" class="sw-bt sm" data-sw="ref-down" data-i="${i}" aria-label="Move down">↓</button><button type="button" class="sw-bt sm danger" data-sw="ref-del" data-i="${i}" aria-label="Delete reference">✕</button></div>
             <textarea rows="2" data-b="ref:${esc(r.id)}|text" aria-label="Reference ${i + 1}">${esc(r.text)}</textarea>
             <input data-b="ref:${esc(r.id)}|doi" value="${esc(r.doi || '')}" placeholder="DOI, e.g. 10.1021/jo00408a041" style="width:100%;margin-top:4px" aria-label="DOI of reference ${i + 1}"></div>`).join('')}
-          <button type="button" class="sw-bt sm" data-sw="ref-add" style="margin-top:6px">+ Reference</button>
+          <div class="sw-row" style="margin-top:6px;gap:6px;flex-wrap:wrap"><button type="button" class="sw-bt sm" data-sw="ref-add">+ Reference</button><button type="button" class="sw-bt sm" data-sw="ref-import" title="Add references from a file exported by EndNote, Zotero, Mendeley, PubMed or a journal page">Import references…</button></div>
+          <p class="sw-help" style="margin:6px 0 0">Import reads RIS (.ris), EndNote (.enw or XML), BibTeX (.bib) and PubMed (.nbib) files and writes each entry in ACS style. References already in the list (same DOI) are skipped.</p>
           <div class="sw-gi" data-f="refs"></div></div></div>`;
+    }
+
+    /** Reference files from EndNote, Zotero, Mendeley, PubMed or a journal (RIS, .enw, EndNote XML, BibTeX, .nbib) → the reference list. */
+    async function importReferences(files) {
+        const RI = SIW.refimport, p = P();
+        let added = 0, dup = 0, none = [], kinds = new Set();
+        const have = new Set(p.references.map(RI.sameKey));
+        for (const f of files) {
+            if (f.size > 20 * 1024 * 1024) { none.push(f.name + ' (larger than 20 MB)'); continue; }
+            let res;
+            try { res = RI.parse(await f.text(), f.name); } catch (err) { none.push(f.name); continue; }
+            if (!res.refs.length) { none.push(f.name); continue; }
+            kinds.add(res.label);
+            res.refs.forEach(r => {
+                const k = RI.sameKey(r);
+                if (have.has(k)) { dup++; return; }
+                have.add(k);
+                let n = p.references.length + 1; while (p.references.some(x => x.id === 'r' + n)) n++;
+                p.references.push({ id: 'r' + n, text: r.text, doi: r.doi });
+                added++;
+            });
+        }
+        if (added) {
+            // show the References section so the new entries are in view
+            const sec = p.sections.find(s => s.kind === 'refs');
+            if (sec && S.sel && S.sel.kind !== 'refs') { try { select({ kind: 'refs', sid: sec.id }); } catch (err) { /* keep the current view */ } }
+            S.keepScroll = true; changed(true);
+        }
+        const bits = [];
+        if (added) bits.push(`${added} reference${added === 1 ? '' : 's'} added from ${[...kinds].join(' / ')}`);
+        if (dup) bits.push(`${dup} already in the list, skipped`);
+        if (none.length) bits.push(`nothing read from ${none.join(', ')}`);
+        toast(bits.length ? bits.join('. ') + '.' : 'No references found.', added || (dup && !none.length) ? 'ok' : 'error');
+        if (!added && none.length) toast('Export the references as RIS, EndNote (.enw or XML), BibTeX or PubMed (.nbib) and try again.', 'error');
     }
 
     // ------------------------------------------------------------------ reaction table (auto-written procedure)
@@ -1288,6 +1324,7 @@
         'rep-close': () => { S.importReport = null; S.keepScroll = true; renderInspector(); },
         'dict-del': t => { const p = P(); p.settings.dict = (p.settings.dict || []).filter(w => w !== t.dataset.w); S.keepScroll = true; changed(true); },
         'fix-style': () => { const n = K.fixAllStyle(P()); S.keepScroll = true; changed(true); toast(n ? `${n} style fix${n === 1 ? '' : 'es'} applied.` : 'Nothing to fix.', 'ok'); },
+        'ref-import': () => $('#swRefFile').click(),
         'ref-add': () => { const p = P(); let n = p.references.length + 1; while (p.references.some(r => r.id === 'r' + n)) n++; p.references.push({ id: 'r' + n, text: '', doi: '' }); S.keepScroll = true; changed(true); const t = $$('#swIns textarea[data-b^="ref:"]').pop(); if (t) t.focus(); },
         'ref-del': t => { const p = P(), r = p.references[Number(t.dataset.i)]; if (!r || !root.confirm(`Delete reference ${Number(t.dataset.i) + 1}? Citations of it will show as errors.`)) return; p.references.splice(Number(t.dataset.i), 1); S.keepScroll = true; changed(true); },
         'ref-up': t => { const a = P().references, i = Number(t.dataset.i); if (i > 0) { [a[i - 1], a[i]] = [a[i], a[i - 1]]; S.keepScroll = true; changed(true); } },
@@ -1645,6 +1682,10 @@
             if (/\.docx$/i.test(f.name)) { importWord(f); return; }
             if (/\.doc$/i.test(f.name)) { toast('Old .doc files cannot be read: open it in Word and save as .docx.', 'error'); return; }
             f.text().then(txt => openProject(txt, f.name)).catch(err => toast(err.message || 'Could not open that file.', 'error'));
+        });
+        $('#swRefFile').addEventListener('change', e => {
+            const files = [...(e.target.files || [])]; e.target.value = '';
+            if (files.length) importReferences(files);
         });
         // outline keyboard: ↑/↓ move, ←/→ fold sections, Alt+↑/↓ reorder, Enter edit, Delete remove
         $('#swSearch').addEventListener('keydown', e => {

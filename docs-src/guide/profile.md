@@ -10,7 +10,11 @@ The **Energy Profile** tab draws a balanced, branched reaction energy profile fr
 
 ## Energies shown
 
-The profile uses the energies chosen in the Analysis tab: electronic or free energies, quasi-harmonic corrections, temperature and standard state. See [Thermochemistry and conformers](./thermochemistry).
+The profile uses the energies chosen in the Analysis tab: electronic or free energies, quasi-harmonic corrections, temperature and standard state. See [Thermochemistry and conformers](./thermochemistry). The reference structure (ΔG = 0) and the unit are set in the **Energy Table** header and shown as chips above the profile.
+
+## Style
+
+**Style** in the Energy Profile header sets the line style, grid lines, values and names at the points, the reference line, the axes, the ball size and the colours of minima and transition states. **Reset all** returns to the defaults.
 
 ## Energetic span
 

@@ -857,3 +857,11 @@ svg.ic.gh{fill:currentColor;stroke:none;width:17px;height:17px}
 .vp .tag{bottom:50px;pointer-events:none}
 .vp.bglight .pchip{color:#1f2937;border-color:#8a94a6}
 .vp.bglight .pchip button{color:#64748b}
+/* keep the toolbar on one row down to the tablet layout (a second row used to cover the panel headers) */
+@media (max-width:1120px) and (min-width:981px){
+  .top .lt-ver{display:none}
+  .top .logo{padding-right:6px;margin-right:4px}
+  .top .ws button{padding:0 8px}
+  .top .sep{margin:0 2px}
+  .top .tb{min-width:28px;padding-left:5px;padding-right:5px}
+}

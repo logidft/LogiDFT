@@ -2,13 +2,14 @@
 
 ## Site
 
-- The app's **Guide** button (book icon, top right) opens this guide.
+- The app's **About** button (ⓘ, top right) links to this guide and to the source code on GitHub.
 - A **Developer** page (person icon, next to GitHub).
 
 ## December 2026
 
 ### SI Writer
 
+- **Import references** from RIS, EndNote (.enw, XML), BibTeX and PubMed files, written in ACS style; references already in the list are skipped.
 - **Pictures in rows**: a figure can hold up to 3 pictures in a row, with a gap you choose, in the preview, the PDF and Word.
 - **Link buttons** in the pages, the PDF and Word take the shape of the app's buttons, in the colour you choose.
 - **Editable objects in Word**: ChemDraw schemes, MestReNova spectra and the structures floating on them stay editable in the exported Word file.
@@ -33,6 +34,9 @@
 
 ### Analyse
 
+- Tabs in the order Files, Analysis, Structures, Energy Table, Energy Profile, SI.
+- The **Reference** structure and the energy **Unit** are chosen in the Energy Table header; the profile's **Style** menu is in the Energy Profile header.
+- **About** (ⓘ) holds the guide and source-code links, with a shorter description.
 - **Analysis** tab: thermochemistry, conformers, properties, spectra, reaction paths and exports.
 - **SI** tab: SI-format preview with Word and PDF download, with a picture of each optimized structure.
 - Energy profile points can be dragged; Save SVG / PNG moved to the panel header.
