@@ -10,9 +10,14 @@
  * systems, with oxa / thia / aza replacement; principal groups carboxylic acid > ester (incl. carbamates) > amide > nitrile > aldehyde > ketone >
  * alcohol > thiol > amine; prefixes for halogens, ethers, sulfides, nitro, amino, acylamino, alkoxycarbonyl, acyl,
  * carbamoyl, cyano, formyl and ring or chain substituents.
- * Not covered (the result says so instead of guessing): ring systems of three or more rings (carbazole,
- * anthracene, steroids), other fused bicycles (azulene, indolizine, purine), charges other than nitro, elements other than C H N O S F Cl Br I, sulfonyl / sulfinyl, imines, N-N and
- * N-O bonds, ureas, carbonates, anhydrides, acid halides. Stereodescriptors (R/S, E/Z) are not given.
+ * Three-ring systems from a table: carbazole, fluorene, anthracene, phenanthrene, acridine, phenanthridine,
+ * dibenzofuran, dibenzothiophene, xanthene, thioxanthene, phenothiazine, phenoxazine, phenazine, adamantane.
+ * Stereochemistry: CIP R/S (rules 1a/1b) for stereocentres drawn with wedged or hashed bonds, E/Z of C=C double bonds
+ * from the drawing; stereo that is not R/S or E/Z (ring cis/trans without CIP centres, axial chirality, adamantane
+ * positions) is reported in a note.
+ * Not covered (the result says so instead of guessing): ring systems of four or more rings (steroids, pyrene),
+ * other fused systems (azulene, indolizine, purine, beta-carboline), charges other than nitro, elements other than C H N O S F Cl Br I, sulfonyl / sulfinyl, imines, N-N and
+ * N-O bonds, ureas, carbonates, anhydrides, acid halides.
  *
  * name(mol) -> { ok: true, name, notes: [] } | { ok: false, reason }
  * mol: { atoms: [{ el, charge?, radical? }], bonds: [{ a, b, order (1-3), stereo? }] } (hydrogens implicit or drawn).
@@ -28,7 +33,7 @@
     // ------------------------------------------------------------------ words
     const STEM = ['', 'meth', 'eth', 'prop', 'but', 'pent', 'hex', 'hept', 'oct', 'non', 'dec', 'undec', 'dodec', 'tridec', 'tetradec',
         'pentadec', 'hexadec', 'heptadec', 'octadec', 'nonadec', 'icos'];
-    const MULT = ['', '', 'di', 'tri', 'tetra', 'penta', 'hexa', 'hepta', 'octa', 'nona', 'deca'];
+    const MULT = ['', '', 'di', 'tri', 'tetra', 'penta', 'hexa', 'hepta', 'octa', 'nona', 'deca', 'undeca', 'dodeca', 'trideca', 'tetradeca', 'pentadeca', 'hexadeca'];
     const MULTC = ['', '', 'bis', 'tris', 'tetrakis', 'pentakis', 'hexakis', 'heptakis', 'octakis', 'nonakis', 'decakis'];
     const stem = n => STEM[n] || fail(`a chain of ${n} carbons is too long to name here`);
     const mult = n => MULT[n] || fail('too many identical groups');
@@ -48,7 +53,9 @@
     const SIMPLE = /^(methyl|ethyl|propyl|butyl|pentyl|hexyl|heptyl|octyl|nonyl|decyl|isopropyl|isobutyl|sec-butyl|tert-butyl|vinyl|allyl|ethynyl|phenyl|benzyl|cyclo\w+yl|methoxy|ethoxy|propoxy|isopropoxy|butoxy|tert-butoxy|phenoxy|benzyloxy|hydroxy|amino|nitro|cyano|formyl|carboxy|carbamoyl|acetyl|benzoyl|acetoxy|oxo|fluoro|chloro|bromo|iodo|sulfanyl|methylidene|acetamido|benzamido|methoxycarbonyl|ethoxycarbonyl)$/;
     const isSimple = s => SIMPLE.test(s);
     // alphanumerical order: italic and multiplying parts of a simple prefix do not count, those inside a compound one do
-    const sortKey = s => (isSimple(s) ? s.replace(/^(tert|sec)-/, '') : s.replace(/^[\[\(\{]+/, '').replace(/^[\d,']+-/, '').replace(/^(N\d*'*,?)+-/, '').replace(/^[\[\(\{]+/, '').replace(/^(tert|sec)-/, '')).replace(/[^a-z]/gi, '').toLowerCase();
+    const noStereo = s => s.replace(/\((?:[\dNa-d']+[RSEZ],?)+\)-/g, '');
+    const sortKey = s0 => { const s = noStereo(s0); return sortKey0(s); };
+    const sortKey0 = s => (isSimple(s) ? s.replace(/^(tert|sec)-/, '') : s.replace(/^[\[\(\{]+/, '').replace(/^[\d,'a-d]+-/, '').replace(/^(N\d*'*,?)+-/, '').replace(/^[\[\(\{]+/, '').replace(/^(tert|sec)-/, '')).replace(/[^a-z]/gi, '').toLowerCase();
     const cmpLoc = (a, b) => {   // N, N1, N4 before numbers, numbers in order, primes after the plain number
         const nv = x => (x === 'N' ? -1000 : /^N\d/.test(x) ? -1000 + parseFloat(x.slice(1)) + (x.match(/'/g) || []).length * 0.1 : parseFloat(x));
         const na = nv(a), nb = nv(b);
@@ -59,7 +66,8 @@
         for (let i = 0; i < Math.min(a.length, b.length); i++) if (a[i] !== b[i]) return a[i] - b[i];
         return 0;
     }
-    const lab = n => (Number.isInteger(n) ? String(n) : Math.floor(n) + 'a');   // 3.5 -> "3a" (fusion atoms)
+    const lab = n => (Number.isInteger(n) ? String(n) : Math.floor(n) + 'abcd'[Math.round((n - Math.floor(n)) * 10) - 5]);   // 3.5 -> 3a, 4.6 -> 4b
+    const labNum = t => { const m = /^(\d+)([a-d]?)$/.exec(String(t)); return Number(m[1]) + (m[2] ? 0.5 + 'abcd'.indexOf(m[2]) / 10 : 0); };
     const elide = (base, next) => (/^[aeiouy]/.test(next) && /e$/.test(base) ? base.slice(0, -1) : base);
 
     /**
@@ -95,6 +103,9 @@
         if (!n) fail('Only hydrogen is drawn.');
         const el = [], hx = new Array(n).fill(0), nb = Array.from({ length: n }, () => []), stereo = [];
         A.forEach((a, i) => { if (keep[i]) el.push(a.el); });
+        // 2D positions (y down, as drawn) and wedges for R/S; drawn hydrogens keep their position
+        const xy = A.filter((a, i) => keep[i]).map(a => ({ x: Number(a.x) || 0, y: Number(a.y) || 0 })), hasXY = A.some(a => Number.isFinite(a.x) && (a.x || a.y));
+        const wedges = [], hpos = Array.from({ length: n }, () => []);
         A.forEach((a, i) => {
             if (!keep[i]) return;
             if (!(a.el in VAL)) fail(`${a.el} is outside what the name generator covers (C, H, N, O, S, F, Cl, Br, I).`);
@@ -103,10 +114,16 @@
         for (const b of mol.bonds) {
             const ia = idx[b.a], ib = idx[b.b];
             if (ia < 0 && ib < 0) continue;
-            if (ia < 0 || ib < 0) { hx[ia < 0 ? ib : ia] += 1; if (b.stereo) stereo.push(b); continue; }
+            if (ia < 0 || ib < 0) {
+                const hv = ia < 0 ? ib : ia, H = A[ia < 0 ? b.a : b.b];
+                hx[hv] += 1;
+                hpos[hv].push({ x: Number(H.x) || 0, y: Number(H.y) || 0, z: b.stereo && ia >= 0 ? (b.stereo > 0 ? 1 : -1) : 0 });   // narrow end on the heavy atom
+                if (b.stereo) stereo.push(b);
+                continue;
+            }
             if (!(b.order >= 1 && b.order <= 3)) fail('Aromatic or unusual bond orders: draw alternating single and double bonds.');
             nb[ia].push({ to: ib, o: b.order }); nb[ib].push({ to: ia, o: b.order });
-            if (b.stereo) stereo.push(b);
+            if (b.stereo) { stereo.push(b); wedges.push({ c: ia, t: ib, z: b.stereo > 0 ? 1 : -1 }); }   // the narrow end (first atom) is the stereocentre
         }
         const charge = A.map(a => a.charge || 0).filter((c, i) => keep[i]);
         const sumO = i => nb[i].reduce((s, x) => s + x.o, 0);
@@ -127,11 +144,12 @@
             const nitroO = el[i] === 'O' && q === -1 && nb[i].length === 1 && el[nb[i][0].to] === 'N' && charge[nb[i][0].to] === 1;
             if (!nitroN && !nitroO) fail('Charged atoms are not covered (except nitro groups).');
         });
-        const M = { n, el, h, nb, charge, stereo: stereo.length > 0 };
+        const M = { n, el, h, nb, charge, stereo: stereo.length > 0, xy, hasXY, wedges, hpos };
         M.ord = (i, j) => { const x = nb[i].find(y => y.to === j); return x ? x.o : 0; };
         M.deg = i => nb[i].length;
         rings(M);
         groups(M);
+        stereochem(M);
         return M;
     }
 
@@ -227,7 +245,11 @@
                 if (fm.length) { s.type = 'fused'; s.fused = fm; return; }
             }
             if (aromatic(M, ringA) || aromatic(M, ringB)) fail('This fused ring system is not covered yet (covered: naphthalene, quinoline, isoquinoline, quinoxaline, quinazoline, indole, indene, benzofuran, benzothiophene, benzimidazole, indazole, benzoxazole, benzothiazole, 1,3-benzodioxole, chromene and their hydro forms).');
-        } else fail('Ring systems with more than two rings (carbazole, anthracene, steroids ...) are not covered yet.');
+        } else if (s.blocks.length === 1 && cyc(s.blocks[0]) === 3) {
+            const at = [...s.atoms], fm = [].concat(...T3.map(T => templateMatches(M, at, T)));
+            if (!fm.length) fail('This three-ring system is not covered (covered: carbazole, fluorene, anthracene, phenanthrene, acridine, phenanthridine, dibenzofuran, dibenzothiophene, xanthene, thioxanthene, phenothiazine, phenoxazine, phenazine, adamantane and their hydro forms).');
+            s.type = 'fused'; s.fused = fm;
+        } else fail('Ring systems with four or more rings (steroids, pyrene ...) are not covered yet.');
     }
     /** Hückel test of one Kekulé ring (5- and 6-membered). */
     function aromatic(M, cyc) {
@@ -250,6 +272,128 @@
         const s = M.systems[M.sysOf[i]];
         return !!s && s.blocks.some(b => b.atoms.has(i) && b.atoms.has(j));
     }
+    // ------------------------------------------------------------------ stereochemistry: CIP priorities, R/S, E/Z
+    const ZNUM = { H: 1, C: 6, N: 7, O: 8, F: 9, S: 16, Cl: 17, Br: 35, I: 53 };
+    /**
+     * Hierarchical digraph of the CIP rules 1a/1b: a node is an atom reached along a path; multiple bonds and ring
+     * closures give duplicate atoms (whose own substituents are phantom atoms, Z = 0). Ligands are compared sphere by
+     * sphere, the atoms of each sphere in the order of their branches.
+     */
+    function cip(M) {
+        let budget = 300000;
+        const node = (a, parent, path, dup) => ({ a, z: a < 0 ? (a === -1 ? 1 : 0) : ZNUM[M.el[a]], parent, path, dup });
+        const kids = n => {
+            if (n.kids) return n.kids;
+            if (--budget < 0) throw new NoName('stereo-budget');
+            const out = [];
+            if (n.a < 0) { n.kids = out; return out; }
+            if (n.dup) { for (let k = 0; k < 3; k++) out.push(node(-2, n.a, n.path, true)); n.kids = out; return out; }
+            const path = new Set(n.path); path.add(n.a);
+            for (const x of M.nb[n.a]) {
+                if (x.to === n.parent) { for (let k = 1; k < x.o; k++) out.push(node(x.to, n.a, path, true)); continue; }
+                out.push(n.path.has(x.to) ? node(x.to, n.a, path, true) : node(x.to, n.a, path, false));
+                for (let k = 1; k < x.o; k++) out.push(node(x.to, n.a, path, true));
+            }
+            for (let k = 0; k < M.h[n.a]; k++) out.push(node(-1, n.a, path, false));
+            out.sort((p, q) => cmp(q, p));
+            n.kids = out;
+            return out;
+        };
+        // > 0 when A has priority over B
+        function cmp(A, B) {
+            if (A.z !== B.z) return A.z - B.z;
+            let la = [A], lb = [B];
+            for (let d = 0; d < 40; d++) {
+                const ca = [].concat(...la.map(kids)), cb = [].concat(...lb.map(kids));
+                const L = Math.max(ca.length, cb.length);
+                for (let i = 0; i < L; i++) {
+                    const za = i < ca.length ? ca[i].z : -1, zb = i < cb.length ? cb[i].z : -1;
+                    if (za !== zb) return za - zb;
+                }
+                if (!ca.length) return 0;
+                la = ca; lb = cb;
+            }
+            return 0;
+        }
+        /** Ligands of atom c (as seen from c, optionally leaving out atom skip), highest priority first; null on a tie. */
+        function ranked(c, skip) {
+            const root = new Set([c]);
+            const L = [];
+            for (const x of M.nb[c]) { if (x.to === skip) continue; L.push({ to: x.to, n: node(x.to, c, root, false) }); }
+            for (let k = 0; k < M.h[c]; k++) L.push({ to: -1, n: node(-1, c, root, false) });
+            L.sort((p, q) => cmp(q.n, p.n));
+            for (let i = 0; i + 1 < L.length; i++) if (cmp(L[i].n, L[i + 1].n) === 0) return null;
+            return L;
+        }
+        return { ranked };
+    }
+    function stereochem(M) {
+        M.rs = new Map(); M.ez = new Map(); M.stereoNotes = [];
+        if (!M.hasXY) return;
+        let C;
+        try { C = cip(M); } catch (e) { return; }
+        const unit = (dx, dy) => { const l = Math.hypot(dx, dy) || 1; return [dx / l, dy / l]; };
+        let undefinedCentres = 0, unexpressed = 0, cage = 0;
+        const wedgedAt = c => M.wedges.some(w => w.c === c) || M.hpos[c].some(p => p.z);
+        for (let c = 0; c < M.n; c++) {
+            // tetrahedral carbon with four different ligands
+            if (M.el[c] !== 'C' || M.deg(c) + M.h[c] !== 4 || M.h[c] > 1 || M.nb[c].some(x => x.o !== 1)) { if (wedgedAt(c) && M.el[c] !== 'C') unexpressed++; continue; }
+            // in a cage (adamantane) the 2D wedges do not define R/S reliably
+            const sys = M.inRing[c] ? M.systems[M.sysOf[c]] : null;
+            if (sys && sys.type === 'fused' && sys.fused[0] && sys.fused[0].kind === 'cage') { if (wedgedAt(c)) cage++; continue; }
+            let R;
+            try { R = C.ranked(c, -1); } catch (e) { M.stereoNotes.push('The R/S of a stereocentre could not be worked out.'); continue; }
+            // ligands that differ only in their own stereochemistry (cis/trans on a ring, pseudo-asymmetric centres)
+            if (!R) { if (wedgedAt(c)) unexpressed++; continue; }
+            const wedged = wedgedAt(c);
+            if (!wedged) { undefinedCentres++; continue; }
+            // 3D-ish vectors from the drawing: y up, wedge +z, hash -z
+            const vec = to => {
+                if (to >= 0) {
+                    const [ux, uy] = unit(M.xy[to].x - M.xy[c].x, M.xy[to].y - M.xy[c].y);
+                    const w = M.wedges.find(q => q.c === c && q.t === to);
+                    return [ux, -uy, w ? 0.9 * w.z : 0];
+                }
+                const p = M.hpos[c][0];
+                if (p) { const [ux, uy] = unit(p.x - M.xy[c].x, p.y - M.xy[c].y); return [ux, -uy, 0.9 * p.z]; }
+                return null;   // implicit H: opposite the other three
+            };
+            const V = R.map(l => vec(l.to));
+            const miss = V.findIndex(v => !v);
+            if (miss >= 0) { const s = [0, 0, 0]; V.forEach(v => { if (v) { s[0] += v[0]; s[1] += v[1]; s[2] += v[2]; } }); V[miss] = [-s[0], -s[1], -s[2]]; }
+            const [a, b, cc, d] = V, sub = (p, q) => [p[0] - q[0], p[1] - q[1], p[2] - q[2]];
+            const u = sub(a, d), v = sub(b, d), w = sub(cc, d);
+            const det = u[0] * (v[1] * w[2] - v[2] * w[1]) - u[1] * (v[0] * w[2] - v[2] * w[0]) + u[2] * (v[0] * w[1] - v[1] * w[0]);
+            if (Math.abs(det) < 1e-6) { M.stereoNotes.push('A wedged stereocentre is drawn so that R/S is ambiguous: redraw its bonds.'); continue; }
+            M.rs.set(c, det < 0 ? 'R' : 'S');
+        }
+        if (unexpressed) M.stereoNotes.push('Some of the drawn stereochemistry (for example cis/trans across a ring, or axial chirality) cannot be expressed as R/S here and is missing from the name: add it yourself.');
+        if (cage) M.stereoNotes.push('R/S is not given for positions of the adamantane cage: add it yourself.');
+        if (undefinedCentres && M.rs.size) M.stereoNotes.push('Stereocentres without a wedged or hashed bond are left unspecified.');
+        else if (undefinedCentres) M.stereoNotes.push(`${undefinedCentres} stereocentre${undefinedCentres > 1 ? 's' : ''}: draw wedged or hashed bonds to get R/S in the name.`);
+        // E/Z of C=C double bonds outside small rings
+        for (let a = 0; a < M.n; a++) for (const x of M.nb[a]) {
+            const b = x.to;
+            if (x.o !== 2 || b < a || M.el[a] !== 'C' || M.el[b] !== 'C') continue;
+            if (M.inRing[a] && M.inRing[b] && M.sysOf[a] === M.sysOf[b] && smallRingBond(M, a, b)) continue;
+            if (M.deg(a) + M.h[a] !== 3 || M.deg(b) + M.h[b] !== 3) continue;
+            let Ra, Rb;
+            try { Ra = C.ranked(a, b); Rb = C.ranked(b, a); } catch (e) { continue; }
+            if (!Ra || !Rb) continue;
+            const side = (p, q, r) => (M.xy[q].x - M.xy[p].x) * (M.xy[r].y - M.xy[p].y) - (M.xy[q].y - M.xy[p].y) * (M.xy[r].x - M.xy[p].x);
+            // the top ligand at each end (an implicit H lies opposite the other ligand)
+            const s1 = Ra[0].to >= 0 ? side(a, b, Ra[0].to) : -side(a, b, Ra[1].to), s2 = Rb[0].to >= 0 ? side(a, b, Rb[0].to) : -side(a, b, Rb[1].to);
+            if (Math.abs(s1) < 1e-3 || Math.abs(s2) < 1e-3) continue;
+            M.ez.set(a + '-' + b, Math.sign(s1) === Math.sign(s2) ? 'Z' : 'E');
+        }
+    }
+    function smallRingBond(M, a, b) {
+        const s = M.systems[M.sysOf[a]];
+        if (!s) return false;
+        if (s.type === 'mono') return s.cycle.length < 8;
+        return true;
+    }
+
     // ------------------------------------------------------------------ characteristic groups
     // seniority of the principal group (lower = more senior)
     const SEN = { acid: 1, ester: 2, amide: 3, nitrile: 4, aldehyde: 5, ketone: 6, alcohol: 7, thiol: 8, amine: 9 };
@@ -373,6 +517,51 @@
         ['1,3-benzothiazole', 'S C N * C C C C *', 0], ['1,2-benzoxazole', 'O N C * C C C C *', 0], ['1,2-benzothiazole', 'S N C * C C C C *', 0],
         ['1,3-benzodioxole', 'O C O * C C C C *', 1]
     ].map(([name, pat, ind]) => { const p = pat.split(' '); return { name, ind: !!ind, pat: p, pos: p.length === 10 ? P66 : P65 }; });
+    // ring systems of three rings: periphery (or main ring) in numbering order, element per position, extra bonds (chords)
+    const T3 = [
+        ['anthracene', '1 2 3 4 4a 10 10a 5 6 7 8 8a 9 9a', {}, [['4a', '9a'], ['8a', '10a']], 0],
+        ['acridine', '1 2 3 4 4a 10 10a 5 6 7 8 8a 9 9a', { 10: 'N' }, [['4a', '9a'], ['8a', '10a']], 0],
+        ['xanthene', '1 2 3 4 4a 10 10a 5 6 7 8 8a 9 9a', { 10: 'O' }, [['4a', '9a'], ['8a', '10a']], 1],
+        ['thioxanthene', '1 2 3 4 4a 10 10a 5 6 7 8 8a 9 9a', { 10: 'S' }, [['4a', '9a'], ['8a', '10a']], 1],
+        ['phenanthrene', '1 2 3 4 4a 4b 5 6 7 8 8a 9 10 10a', {}, [['4a', '10a'], ['4b', '8a']], 0],
+        ['phenanthridine', '1 2 3 4 4a 5 6 6a 7 8 9 10 10a 10b', { 5: 'N' }, [['4a', '10b'], ['6a', '10a']], 0],
+        ['fluorene', '1 2 3 4 4a 4b 5 6 7 8 8a 9 9a', {}, [['4a', '9a'], ['4b', '8a']], 1],
+        ['carbazole', '1 2 3 4 4a 4b 5 6 7 8 8a 9 9a', { 9: 'N' }, [['4a', '9a'], ['4b', '8a']], 1],
+        ['dibenzo[b,d]furan', '1 2 3 4 4a 5 5a 6 7 8 9 9a 9b', { 5: 'O' }, [['4a', '9b'], ['5a', '9a']], 0],
+        ['dibenzo[b,d]thiophene', '1 2 3 4 4a 5 5a 6 7 8 9 9a 9b', { 5: 'S' }, [['4a', '9b'], ['5a', '9a']], 0],
+        ['phenothiazine', '1 2 3 4 4a 5 5a 6 7 8 9 9a 10 10a', { 5: 'S', 10: 'N' }, [['4a', '10a'], ['5a', '9a']], 1],
+        ['phenoxazine', '1 2 3 4 4a 5 5a 6 7 8 9 9a 10 10a', { 5: 'O', 10: 'N' }, [['4a', '10a'], ['5a', '9a']], 1],
+        ['phenazine', '1 2 3 4 4a 5 5a 6 7 8 9 9a 10 10a', { 5: 'N', 10: 'N' }, [['4a', '10a'], ['5a', '9a']], 0],
+        ['adamantane', '1 2 3 4 5 6 7 8 9 10', {}, [['1', '9'], ['9', '5'], ['3', '10'], ['10', '7']], 0, 'cage', 8]   // main ring 1-8, bridges 9 and 10
+    ].map(([name, labs, het, chords, ind, kind, open]) => {
+        const L = labs.split(' '), n = L.length, idx = t => L.indexOf(String(t));
+        const ring = open || n, edges = [];   // the first `ring` labels form the main ring
+        for (let i = 0; i + 1 < ring; i++) edges.push([i, i + 1]);
+        edges.push([ring - 1, 0]);
+        chords.forEach(([a, b]) => edges.push([idx(a), idx(b)]));
+        const els = L.map(t => het[t] || 'C');
+        return { name, ind: !!ind, kind: kind || 'fused', pos: L.map(labNum), els, edges, n, rings: 3 };
+    });
+    /** Every way the atoms of a ring block map onto a template (backtracking, element and bond by bond). */
+    function templateMatches(M, atoms, T) {
+        if (atoms.length !== T.n) return [];
+        const set = new Set(atoms), adjT = Array.from({ length: T.n }, () => []);
+        T.edges.forEach(([a, b]) => { adjT[a].push(b); adjT[b].push(a); });
+        const degB = a => M.nb[a].filter(x => set.has(x.to)).length;
+        if (T.edges.length !== atoms.reduce((s, a) => s + degB(a), 0) / 2) return [];
+        const out = [], map = new Array(T.n), used = new Set();
+        const go = k => {
+            if (out.length > 200) return;
+            if (k === T.n) { const o = map.slice(); out.push({ order: o, kind: T.kind, entry: T, loc: new Map(o.map((a, i) => [a, T.pos[i]])) }); return; }
+            for (const a of atoms) {
+                if (used.has(a) || M.el[a] !== T.els[k] || degB(a) !== adjT[k].length) continue;
+                if (!adjT[k].every(j => j > k || M.ord(a, map[j]) > 0)) continue;
+                map[k] = a; used.add(a); go(k + 1); used.delete(a);
+            }
+        };
+        go(0);
+        return out;
+    }
     /** Matches of an ortho-fused bicycle (periphery atoms in ring order, the two fusion atoms) against FUSED. */
     function fusedMatches(M, per, fa, fb) {
         const L = per.length, out = [];
@@ -475,7 +664,7 @@
         // ring double bonds for numbering and the -ene ending
         out.forEach(o => {
             const set = new Set(o.order);
-            if (o.kind === 'fused') { o.mb = []; return; }
+            if (o.kind === 'fused' || o.kind === 'cage') { o.mb = []; return; }
             const loc = new Map(o.order.map((a, i) => [a, i + 1]));
             o.loc = loc;
             if (o.kind === 'table' || o.kind === 'benzene') { o.mb = []; return; }
@@ -501,6 +690,7 @@
     function ringName(M, o, prefer, ones) {
         if (o.kind === 'benzene') return o.name;
         if (o.kind === 'fused') return fusedInfo(M, o, prefer, ones).name;
+        if (o.kind === 'cage') return o.entry.name;
         if (o.kind === 'table') {
             const [plain, hw] = o.name.split('|');
             return hw && o.order.some(a => M.nb[a].some(x => x.o === 2 && M.el[x.to] === 'O')) ? hw : plain;
@@ -747,7 +937,7 @@
             // parent seniority (larger is better, so negate for ascending comparison)
             const ringSen = o.kind === 'chain' ? [] : [
                 -(atoms.some(a => M.el[a] === 'N') ? 1 : 0), -(atoms.some(a => M.el[a] !== 'C') ? 1 : 0),
-                -(o.kind === 'mono' || o.kind === 'benzene' || o.kind === 'table' || o.kind === 'carbo' ? 1 : 2), -L,
+                -(o.entry && o.entry.rings ? o.entry.rings : o.kind === 'benzene' || o.kind === 'table' || o.kind === 'carbo' ? 1 : 2), -L,
                 -atoms.filter(a => M.el[a] !== 'C').length
             ];
             const key = {
@@ -756,6 +946,7 @@
                 hetero: heteroLocs, heteroSeq, ind: indLoc, free: freeLoc, suff: suffLocs, mb: mbLocs, ene: eneLocs,
                 nPre: -pre.length, pre: preLocs, alpha,
                 // diesters with different alkyl groups: the group first in alphabetical order gets the lower locant
+                rz: atoms.filter(a => M.rs.get(a) === 'R').map(a => loc.get(a)).sort((p, q) => p - q),
                 esterAlpha: suff.filter(x => x.fg.type === 'ester').map(x => ({ l: loc.get(x.at), k: sortKey(sub(x.fg.R, x.fg.O2, 1)) })).sort((x, y) => (x.k < y.k ? -1 : x.k > y.k ? 1 : x.l - y.l)).map(x => x.l)
             };
             const cand = { key, o, suff, pre, mb, ctx };
@@ -764,7 +955,7 @@
         }
         function cmpCand(A, B) {
             const a = A.key, b = B.key;
-            const order = ['nSuff', 'ringFirst', 'ringSen', 'len', 'nMb', 'nDb', 'hetero', 'heteroSeq', 'ind', 'free', 'suff', 'mb', 'ene', 'nPre', 'pre', 'alpha', 'esterAlpha'];
+            const order = ['nSuff', 'ringFirst', 'ringSen', 'len', 'nMb', 'nDb', 'hetero', 'heteroSeq', 'ind', 'free', 'suff', 'mb', 'ene', 'nPre', 'pre', 'alpha', 'esterAlpha', 'rz'];
             for (const k of order) {
                 const x = a[k], y = b[k];
                 const d = Array.isArray(x) ? cmpSet(x, y) : x - y;
@@ -773,6 +964,19 @@
             return 0;
         }
 
+        /** "(2R,3E)-" for the stereocentres and double bonds numbered in this fragment */
+        function stereoDesc(o, mb) {
+            const items = [];
+            o.order.forEach(a => { const d = M.rs.get(a); if (d) items.push([o.loc.get(a), lab(o.loc.get(a)) + d]); });
+            (mb || []).forEach(x => {
+                if (x.o !== 2) return;
+                const d = M.ez.get(Math.min(x.a, x.b) + '-' + Math.max(x.a, x.b)); if (!d) return;
+                const l = o.kind === 'chain' ? Math.min(o.loc.get(x.a), o.loc.get(x.b)) : bondLocNum(o, x);
+                items.push([l, (o.kind === 'chain' ? lab(l) : bondLoc(o, x)) + d]);
+            });
+            items.sort((p, q) => p[0] - q[0]);
+            return items.length ? '(' + items.map(i => i[1]).join(',') + ')-' : '';
+        }
         // ---------------- names
         function chainBase(o, mb, endsInCarbonGroup) {
             const L = o.order.length;
@@ -802,7 +1006,7 @@
                     if (L === 2 && !own.length && !c.mb.length) nm = 'acetyl';
                     if (L === 2 && !c.mb.length && own.length) nm = 'acetyl';
                     const pre = prefixText(own, L === 1);
-                    return { subName: joinPrefix(pre, nm) };
+                    return { subName: stereoDesc(o, c.mb) + joinPrefix(pre, nm) };
                 }
                 let base = chainBase(o, c.mb);
                 const yl = ctx.ylidene ? 'ylidene' : 'yl';
@@ -813,18 +1017,19 @@
                 const omit = L === 1;
                 let pre = prefixText(preList, omit), full = joinPrefix(pre, nm);
                 const SPECIAL = { 'propan-2-yl': 'isopropyl', 'butan-2-yl': 'sec-butyl', '2-methylpropan-2-yl': 'tert-butyl', '2-methylpropyl': 'isobutyl', 'ethenyl': 'vinyl', 'eth-1-enyl': 'vinyl', 'prop-2-en-1-yl': 'allyl', 'phenylmethyl': 'benzyl', 'ethynyl': 'ethynyl', 'eth-1-ynyl': 'ethynyl' };
+                const sd = stereoDesc(o, c.mb);
                 if (L === 2 && c.mb.length === 1 && free === 1 && !ctx.ylidene) full = joinPrefix(pre, c.mb[0].o === 2 ? 'vinyl' : 'ethynyl');
-                if (SPECIAL[full]) full = SPECIAL[full];
-                return { subName: full };
+                if (SPECIAL[full] && !sd) full = SPECIAL[full];
+                return { subName: sd + full };
             }
             // ring substituent
             const base = ringName(M, o, [], []);
             const benzene = o.kind === 'benzene';
             const carbo = o.kind === 'carbo' && !c.mb.length;
-            const pre = prefixText(preList, false);
+            const pre = prefixText(preList, false), sd = stereoDesc(o, c.mb);
             if (benzene) return { subName: joinPrefix(pre, 'phenyl'), prefix: pre, benzene: true, base: 'benzene', attachLoc: '' };
-            if (carbo) return { subName: joinPrefix(pre, base.replace(/ane$/, 'yl')), prefix: pre, base, attachLoc: '' };
-            return { subName: joinPrefix(pre, elide(base, 'yl') + `-${lab(free)}-yl`), prefix: pre, base, attachLoc: lab(free) };
+            if (carbo) return { subName: sd + joinPrefix(pre, base.replace(/ane$/, 'yl')), prefix: pre, base, attachLoc: '' };
+            return { subName: sd + joinPrefix(pre, elide(base, 'yl') + `-${lab(free)}-yl`), prefix: pre, base, attachLoc: lab(free) };
         }
 
         // ---------------- the whole molecule
@@ -939,7 +1144,7 @@
             // numbering of a retained benzene name starts at the suffix: prefix locants are already relative to it
             let preT = prefixText(pre, omit || (retained && pre.length === 1 && pre.every(p => p.loc === 'N') && false));
             if (retained && !pre.filter(p => p.loc !== 'N').length && omit) preT = prefixText(pre, true);
-            let full = joinPrefix(preT, name);
+            let full = stereoDesc(o, c.mb) + joinPrefix(preT, name);
             if (t === 'ester' && k) {
                 const g = esterGroups;
                 let alk;
@@ -951,8 +1156,7 @@
         }
 
         const nm = wholeName();
-        if (M.stereo) notes.push('Wedged or hashed bonds are drawn: add the stereodescriptors (R/S) yourself.');
-        if (hasStereoDouble(M)) notes.push('E/Z of the double bonds is not given: add it yourself.');
+        M.stereoNotes.forEach(t => notes.push(t));
         return { name: nm, notes };
     }
     function hasStereoDouble(M) {
