@@ -394,3 +394,5 @@ dialog.sw-draw[open]{display:flex}
 .swd-f .sw-bt{height:30px;padding:0 14px;font-size:13px}
 @media (max-width:900px){.swd-b{grid-template-columns:1fr;grid-template-rows:minmax(300px,1fr) auto}.swd-l{border-right:0;border-bottom:1px solid var(--sw-line)}}
 .swd-ptb .ic{width:16px;height:16px;display:block;fill:none;stroke:currentColor;stroke-width:1.6}
+.swd-cant{color:var(--sw-warn);font-size:12px}
+#swdLocal>.swd-empty{margin:-4px 0 10px}
