@@ -62,7 +62,7 @@
         const T = TYPES[sp.type] || TYPES.other;
         const d = T.nuc && c.data && c.data[T.nuc] ? c.data[T.nuc] : {};
         const vals = {
-            type: T.html, freq: d.freq ? esc(d.freq) : '', solvent: d.solvent ? F.toHTML(F.solventRuns(d.solvent)) : '',
+            type: `<b>${T.html}</b>`, freq: d.freq ? esc(d.freq) : '', solvent: d.solvent ? F.toHTML(F.solventRuns(d.solvent)) : '',
             id: `<b>${esc(c.id)}</b>`, name: esc(c.name || '')
         };
         const fill = s => s.replace(/\{(\w+)\}/g, (m, k) => (k in vals ? vals[k] : m));
