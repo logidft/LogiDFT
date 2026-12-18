@@ -13,8 +13,9 @@
  * Three-ring systems from a table: carbazole, fluorene, anthracene, phenanthrene, acridine, phenanthridine,
  * dibenzofuran, dibenzothiophene, xanthene, thioxanthene, phenothiazine, phenoxazine, phenazine, adamantane.
  * Stereochemistry: CIP R/S (rules 1a/1b) for stereocentres drawn with wedged or hashed bonds, E/Z of C=C double bonds
- * from the drawing; stereo that is not R/S or E/Z (ring cis/trans without CIP centres, axial chirality, adamantane
- * positions) is reported in a note.
+ * from the drawing; pseudo-asymmetric r/s for cis/trans across a ring (CIP rule 5: (1r,4r)-4-methylcyclohexan-1-ol);
+ * stereo that is not covered (axial chirality, adamantane positions, ring centres decided by CIP rule 4) is reported
+ * in a note.
  * Not covered (the result says so instead of guessing): ring systems of four or more rings (steroids, pyrene),
  * other fused systems (azulene, indolizine, purine, beta-carboline), charges other than nitro, elements other than C H N O S F Cl Br I, sulfonyl / sulfinyl, imines, N-N and
  * N-O bonds, ureas, carbonates, anhydrides, acid halides.
@@ -53,7 +54,7 @@
     const SIMPLE = /^(methyl|ethyl|propyl|butyl|pentyl|hexyl|heptyl|octyl|nonyl|decyl|isopropyl|isobutyl|sec-butyl|tert-butyl|vinyl|allyl|ethynyl|phenyl|benzyl|cyclo\w+yl|methoxy|ethoxy|propoxy|isopropoxy|butoxy|tert-butoxy|phenoxy|benzyloxy|hydroxy|amino|nitro|cyano|formyl|carboxy|carbamoyl|acetyl|benzoyl|acetoxy|oxo|fluoro|chloro|bromo|iodo|sulfanyl|methylidene|acetamido|benzamido|methoxycarbonyl|ethoxycarbonyl)$/;
     const isSimple = s => SIMPLE.test(s);
     // alphanumerical order: italic and multiplying parts of a simple prefix do not count, those inside a compound one do
-    const noStereo = s => s.replace(/\((?:[\dNa-d']+[RSEZ],?)+\)-/g, '');
+    const noStereo = s => s.replace(/\((?:[\dNa-d']+[RSEZrs],?)+\)-/g, '');
     const sortKey = s0 => { const s = noStereo(s0); return sortKey0(s); };
     const sortKey0 = s => (isSimple(s) ? s.replace(/^(tert|sec)-/, '') : s.replace(/^[\[\(\{]+/, '').replace(/^[\d,'a-d]+-/, '').replace(/^(N\d*'*,?)+-/, '').replace(/^[\[\(\{]+/, '').replace(/^(tert|sec)-/, '')).replace(/[^a-z]/gi, '').toLowerCase();
     const cmpLoc = (a, b) => {   // N, N1, N4 before numbers, numbers in order, primes after the plain number
@@ -325,7 +326,28 @@
             for (let i = 0; i + 1 < L.length; i++) if (cmp(L[i].n, L[i + 1].n) === 0) return null;
             return L;
         }
-        return { ranked };
+        /** As ranked(), but ties are returned: { L, ties: [index of the first of each tied pair] } */
+        function rankedTies(c) {
+            const root = new Set([c]), L = [];
+            for (const x of M.nb[c]) L.push({ to: x.to, n: node(x.to, c, root, false) });
+            for (let k = 0; k < M.h[c]; k++) L.push({ to: -1, n: node(-1, c, root, false) });
+            L.sort((p, q) => cmp(q.n, p.n));
+            const ties = []; for (let i = 0; i + 1 < L.length; i++) if (cmp(L[i].n, L[i + 1].n) === 0) ties.push(i);
+            return { L, ties };
+        }
+        /**
+         * Ligands of atom d as a node of the digraph rooted elsewhere (CIP auxiliary descriptor): the ligand back towards
+         * the root is explored from d alone, the others continue the root's path (so reaching the root is a duplicate).
+         */
+        function rankedInBranch(d, parent, path) {
+            const p = new Set(path), L = [];
+            for (const x of M.nb[d]) L.push({ to: x.to, n: x.to === parent ? node(x.to, d, new Set([d]), false) : node(x.to, d, p, p.has(x.to)) });
+            for (let k = 0; k < M.h[d]; k++) L.push({ to: -1, n: node(-1, d, p, false) });
+            L.sort((a, b) => cmp(b.n, a.n));
+            for (let i = 0; i + 1 < L.length; i++) if (cmp(L[i].n, L[i + 1].n) === 0) return null;
+            return L;
+        }
+        return { ranked, rankedTies, rankedInBranch };
     }
     function stereochem(M) {
         M.rs = new Map(); M.ez = new Map(); M.stereoNotes = [];
@@ -333,6 +355,42 @@
         let C;
         try { C = cip(M); } catch (e) { return; }
         const unit = (dx, dy) => { const l = Math.hypot(dx, dy) || 1; return [dx / l, dy / l]; };
+        /** 'R' or 'S' of centre c for ligands (atom indices, -1 = implicit H) in falling priority; null when flat */
+        function hand(c, tos) {
+            const vec = to => {
+                if (to >= 0) {
+                    const [ux, uy] = unit(M.xy[to].x - M.xy[c].x, M.xy[to].y - M.xy[c].y);
+                    const w = M.wedges.find(q => q.c === c && q.t === to);
+                    return [ux, -uy, w ? 0.9 * w.z : 0];
+                }
+                const p = M.hpos[c][0];
+                if (p) { const [ux, uy] = unit(p.x - M.xy[c].x, p.y - M.xy[c].y); return [ux, -uy, 0.9 * p.z]; }
+                return null;
+            };
+            const V = tos.map(vec);
+            const miss = V.findIndex(v => !v);
+            if (miss >= 0) { const s = [0, 0, 0]; V.forEach(v => { if (v) { s[0] += v[0]; s[1] += v[1]; s[2] += v[2]; } }); V[miss] = [-s[0], -s[1], -s[2]]; }
+            const [a, b, cc, d] = V, sub = (p, q) => [p[0] - q[0], p[1] - q[1], p[2] - q[2]];
+            const u = sub(a, d), v = sub(b, d), w = sub(cc, d);
+            const det = u[0] * (v[1] * w[2] - v[2] * w[1]) - u[1] * (v[0] * w[2] - v[2] * w[0]) + u[2] * (v[0] * w[1] - v[1] * w[0]);
+            if (Math.abs(det) < 1e-6) return null;
+            return det < 0 ? 'R' : 'S';
+        }
+        // E/Z of C=C double bonds outside small rings (first: the r/s test below looks at them)
+        for (let a = 0; a < M.n; a++) for (const x of M.nb[a]) {
+            const b = x.to;
+            if (x.o !== 2 || b < a || M.el[a] !== 'C' || M.el[b] !== 'C') continue;
+            if (M.inRing[a] && M.inRing[b] && M.sysOf[a] === M.sysOf[b] && smallRingBond(M, a, b)) continue;
+            if (M.deg(a) + M.h[a] !== 3 || M.deg(b) + M.h[b] !== 3) continue;
+            let Ra, Rb;
+            try { Ra = C.ranked(a, b); Rb = C.ranked(b, a); } catch (e) { continue; }
+            if (!Ra || !Rb) continue;
+            const side = (p, q, r) => (M.xy[q].x - M.xy[p].x) * (M.xy[r].y - M.xy[p].y) - (M.xy[q].y - M.xy[p].y) * (M.xy[r].x - M.xy[p].x);
+            // the top ligand at each end (an implicit H lies opposite the other ligand)
+            const s1 = Ra[0].to >= 0 ? side(a, b, Ra[0].to) : -side(a, b, Ra[1].to), s2 = Rb[0].to >= 0 ? side(a, b, Rb[0].to) : -side(a, b, Rb[1].to);
+            if (Math.abs(s1) < 1e-3 || Math.abs(s2) < 1e-3) continue;
+            M.ez.set(a + '-' + b, Math.sign(s1) === Math.sign(s2) ? 'Z' : 'E');
+        }
         let undefinedCentres = 0, unexpressed = 0, cage = 0;
         const wedgedAt = c => M.wedges.some(w => w.c === c) || M.hpos[c].some(p => p.z);
         for (let c = 0; c < M.n; c++) {
@@ -343,8 +401,8 @@
             if (sys && sys.type === 'fused' && sys.fused[0] && sys.fused[0].kind === 'cage') { if (wedgedAt(c)) cage++; continue; }
             let R;
             try { R = C.ranked(c, -1); } catch (e) { M.stereoNotes.push('The R/S of a stereocentre could not be worked out.'); continue; }
-            // ligands that differ only in their own stereochemistry (cis/trans on a ring, pseudo-asymmetric centres)
-            if (!R) { if (wedgedAt(c)) unexpressed++; continue; }
+            // ligands that differ only in their own stereochemistry: cis/trans on a ring gives pseudo-asymmetric r/s
+            if (!R) { if (wedgedAt(c)) { if (!pseudo(c)) unexpressed++; } continue; }
             const wedged = wedgedAt(c);
             if (!wedged) { undefinedCentres++; continue; }
             // 3D-ish vectors from the drawing: y up, wedge +z, hash -z
@@ -367,26 +425,48 @@
             if (Math.abs(det) < 1e-6) { M.stereoNotes.push('A wedged stereocentre is drawn so that R/S is ambiguous: redraw its bonds.'); continue; }
             M.rs.set(c, det < 0 ? 'R' : 'S');
         }
+        /**
+         * r/s of a ring atom c whose two ring branches tie under rule 1 and meet at the opposite ring atom d (1,4 in a
+         * six-membered ring, 1,3 in a four-membered ring ...). CIP rule 5: the branch in which d is R ranks above the
+         * branch in which d is S; d's own ring ligands are then ordered with the one on that branch's side first.
+         */
+        function pseudo(c) {
+            const sys = M.inRing[c] ? M.systems[M.sysOf[c]] : null;
+            if (!sys || sys.type !== 'mono' || sys.cycle.length % 2) return false;
+            const cyc = sys.cycle, n = cyc.length, i = cyc.indexOf(c), d = cyc[(i + n / 2) % n];
+            const T = C.rankedTies(c), U = C.rankedTies(d);
+            if (T.ties.length !== 1 || U.ties.length !== 1 || !wedgedAt(d)) return false;
+            const tc = T.ties[0], td = U.ties[0], ringNb = a => M.nb[a].filter(x => cyc.includes(x.to)).map(x => x.to);
+            // more stereo in the partner's substituents or elsewhere on the ring: CIP rule 4 decides, not covered
+            const seen = new Set(cyc), st = M.nb[d].filter(x => !seen.has(x.to)).map(x => x.to);
+            const ezAt = u => [...M.ez.keys()].some(k => k.split('-').map(Number).includes(u));
+            const more = cyc.some(a => a !== c && a !== d && (wedgedAt(a) || ezAt(a)));
+            let extra = more;
+            while (st.length && !extra) { const u = st.pop(); if (seen.has(u)) continue; seen.add(u); if (wedgedAt(u) || ezAt(u)) extra = true; M.nb[u].forEach(x => { if (!seen.has(x.to)) st.push(x.to); }); }
+            if (extra) return false;
+            const [a1, b1] = [T.L[tc].to, T.L[tc + 1].to], [p1, p2] = ringNb(d);
+            if (!ringNb(c).includes(a1) || !ringNb(c).includes(b1)) return false;
+            if (!(ringNb(d).includes(U.L[td].to) && ringNb(d).includes(U.L[td + 1].to))) return false;
+            // the path c -> a1 -> ... -> d, and d's ligands ranked as a node of that branch
+            const path = [c]; { let pv = c, cur = a1; while (cur !== d) { path.push(cur); const nx = ringNb(cur).find(x => x !== pv); pv = cur; cur = nx; } }
+            const RA = C.rankedInBranch(d, path[path.length - 1], path.concat([d]));
+            if (!RA) return false;
+            const dA = hand(d, RA.map(l => l.to));
+            if (!dA) return false;
+            void p1; void p2;
+            const withOrder = (L, t, first, second) => L.map((l, k) => (k === t ? first : k === t + 1 ? second : l.to));
+            const [hi, lo] = dA === 'R' ? [a1, b1] : [b1, a1];
+            const h = hand(c, withOrder(T.L, tc, hi, lo));
+            if (!h) return false;
+            M.rs.set(c, h.toLowerCase());
+            return true;
+        }
         if (unexpressed) M.stereoNotes.push('Some of the drawn stereochemistry (for example cis/trans across a ring, or axial chirality) cannot be expressed as R/S here and is missing from the name: add it yourself.');
         if (cage) M.stereoNotes.push('R/S is not given for positions of the adamantane cage: add it yourself.');
         if (undefinedCentres && M.rs.size) M.stereoNotes.push('Stereocentres without a wedged or hashed bond are left unspecified.');
         else if (undefinedCentres) M.stereoNotes.push(`${undefinedCentres} stereocentre${undefinedCentres > 1 ? 's' : ''}: draw wedged or hashed bonds to get R/S in the name.`);
-        // E/Z of C=C double bonds outside small rings
-        for (let a = 0; a < M.n; a++) for (const x of M.nb[a]) {
-            const b = x.to;
-            if (x.o !== 2 || b < a || M.el[a] !== 'C' || M.el[b] !== 'C') continue;
-            if (M.inRing[a] && M.inRing[b] && M.sysOf[a] === M.sysOf[b] && smallRingBond(M, a, b)) continue;
-            if (M.deg(a) + M.h[a] !== 3 || M.deg(b) + M.h[b] !== 3) continue;
-            let Ra, Rb;
-            try { Ra = C.ranked(a, b); Rb = C.ranked(b, a); } catch (e) { continue; }
-            if (!Ra || !Rb) continue;
-            const side = (p, q, r) => (M.xy[q].x - M.xy[p].x) * (M.xy[r].y - M.xy[p].y) - (M.xy[q].y - M.xy[p].y) * (M.xy[r].x - M.xy[p].x);
-            // the top ligand at each end (an implicit H lies opposite the other ligand)
-            const s1 = Ra[0].to >= 0 ? side(a, b, Ra[0].to) : -side(a, b, Ra[1].to), s2 = Rb[0].to >= 0 ? side(a, b, Rb[0].to) : -side(a, b, Rb[1].to);
-            if (Math.abs(s1) < 1e-3 || Math.abs(s2) < 1e-3) continue;
-            M.ez.set(a + '-' + b, Math.sign(s1) === Math.sign(s2) ? 'Z' : 'E');
-        }
     }
+
     function smallRingBond(M, a, b) {
         const s = M.systems[M.sysOf[a]];
         if (!s) return false;
@@ -946,7 +1026,7 @@
                 hetero: heteroLocs, heteroSeq, ind: indLoc, free: freeLoc, suff: suffLocs, mb: mbLocs, ene: eneLocs,
                 nPre: -pre.length, pre: preLocs, alpha,
                 // diesters with different alkyl groups: the group first in alphabetical order gets the lower locant
-                rz: atoms.filter(a => M.rs.get(a) === 'R').map(a => loc.get(a)).sort((p, q) => p - q),
+                rz: atoms.filter(a => M.rs.get(a) === 'R' || M.rs.get(a) === 'r').map(a => loc.get(a)).sort((p, q) => p - q),
                 esterAlpha: suff.filter(x => x.fg.type === 'ester').map(x => ({ l: loc.get(x.at), k: sortKey(sub(x.fg.R, x.fg.O2, 1)) })).sort((x, y) => (x.k < y.k ? -1 : x.k > y.k ? 1 : x.l - y.l)).map(x => x.l)
             };
             const cand = { key, o, suff, pre, mb, ctx };
@@ -1186,6 +1266,6 @@
         }
     }
 
-    SIW.iupac = { name };
+    SIW.iupac = { name, _stereo: mol => { try { const M = analyse(mol); return [...M.rs.entries()]; } catch (e) { return []; } } };
     if (typeof module !== 'undefined' && module.exports) module.exports = SIW.iupac;
 })(typeof window !== 'undefined' ? window : globalThis);
