@@ -26,7 +26,9 @@ For each compound you enter the name, label, procedure, appearance, yield and da
 
 **Draw / Find Structure** (next to the compound name) and the ✎ button on each row of the reaction table open a drawing window with the Builder's drawing tools. Draw the structure, paste it (MOL text or SMILES; in ChemDraw use Edit ▸ Copy As ▸ MOL Text), or search PubChem by name, CAS No. or SMILES.
 
-**Periodic Table** in the drawing toolbar picks any element the formula and mass calculations know (45 elements, including Li, Mg, Ti, Fe, Co, Ni, Cu, Zn, Ru, Rh, Pd, Ag, Ir, Pt and Au); the button shows the element in use.
+The **periodic table** button (grid icon) in the drawing toolbar opens the same periodic table as the Builder. Any element the formula and mass calculations know can be picked (45 elements, including Li, Mg, Ti, Fe, Co, Ni, Cu, Zn, Ru, Rh, Pd, Ag, Ir, Pt and Au); the button lights up while one is in use.
+
+The IUPAC name comes only from PubChem. A new compound is not there, so name it yourself (for example with ChemDraw's Structure to Name) and type or paste the name into the compound's name field.
 
 - **Worked out from the drawing, offline:** molecular formula, MW, the exact mass of the compound's HRMS ion, the calculated elemental analysis and the SMILES. Nothing is sent anywhere for these.
 - **From PubChem, only when you click:** IUPAC name, CAS No., PubChem CID, common name and other names. A search sends only what you type; **Look Up This Drawing in PubChem** sends the structure as SMILES.
