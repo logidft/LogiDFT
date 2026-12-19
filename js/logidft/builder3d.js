@@ -1401,7 +1401,7 @@ ${S.min ? '' : `<div class="b3cb">${cardBody()}</div>`}`;
             const box = doc.createElement('div'); box.className = 'b3pc';
             box.innerHTML = `<label class="df2">…or a name or CAS number, from PubChem<input type="text" id="b3Name" autocomplete="off" spellcheck="false" placeholder="ibuprofen, 50-78-2"></label>
 <div class="b3r"><button type="button" class="btn" data-x="pc-go">Search PubChem</button><button type="button" class="btn" data-x="pc-add" title="Add it beside what is drawn">Add to the Drawing</button></div>
-<p class="dlg-p b3pcmsg" id="b3PcMsg" hidden></p><p class="dlg-p b3pcnote">Only the name you type is sent, to PubChem (pubchem.ncbi.nlm.nih.gov). Stereo wedges come with the structure.</p>`;
+<p class="dlg-p b3pcmsg" id="b3PcMsg" hidden></p>`;
             form.insertBefore(box, btns);
             box.addEventListener('click', e => { const b = e.target.closest('[data-x]'); if (b && ACT[b.dataset.x]) ACT[b.dataset.x](b); });
             $('#b3Name').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); pubchem(false); } });

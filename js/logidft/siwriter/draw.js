@@ -242,10 +242,9 @@
  <div class="swd-r">
   <div class="swd-sec">Worked Out from the Drawing</div>
   <div id="swdLocal"></div>
-  <div class="swd-sec">From PubChem <span class="swd-badge pc">only when you click</span></div>
+  <div class="swd-sec">From PubChem</div>
   <div id="swdPC"></div>
   <div class="swd-row"><button type="button" class="sw-bt" data-swd="lookup">Look Up This Drawing in PubChem</button><a class="sw-bt" id="swdOpen" target="_blank" rel="noopener noreferrer" hidden>Open on PubChem ↗</a></div>
-  <p class="swd-note"><b>Unpublished compound?</b> "Look Up This Drawing" sends the structure (as SMILES) to PubChem. A search sends only what you type. New compounds are usually not in PubChem, so name them yourself; the formula, MW and masses above never leave this computer.</p>
   <label class="swd-chk" id="swdKeepL"><input type="checkbox" id="swdKeep" checked> Also save the drawing with this compound</label>
  </div>
 </div>

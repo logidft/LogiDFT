@@ -84,8 +84,7 @@
             '<div class="acc-sw">' + PRESETS.map(p => `<button type="button" class="acc-dot" data-acc="${p.c}" title="${p.name}" aria-label="${p.name}" style="--c:${p.c}"></button>`).join('') + '</div>' +
             '<label class="acc-custom"><input type="color" value="' + current() + '" aria-label="Custom colour"><span>Custom colour…</span></label>' +
             '<div class="acc-demo"><span class="btn pri">Primary</span><span class="seg"><button type="button" class="on" tabindex="-1">On</button><button type="button" tabindex="-1">Off</button></span></div>' +
-            '<button type="button" class="mini" data-acc-reset>Reset to LogiDFT Gold</button>' +
-            '<p class="acc-note">Saved in this browser only. Exported Word and PDF files keep their own Style settings.</p>';
+            '<button type="button" class="mini" data-acc-reset>Reset to LogiDFT Gold</button>';
         doc.body.appendChild(panel);
         panel.addEventListener('click', e => {
             const d = e.target.closest('[data-acc]'); if (d) { choose(d.dataset.acc); return; }
