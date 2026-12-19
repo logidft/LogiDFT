@@ -865,3 +865,19 @@ svg.ic.gh{fill:currentColor;stroke:none;width:17px;height:17px}
   .top .sep{margin:0 2px}
   .top .tb{min-width:28px;padding-left:5px;padding-right:5px}
 }
+
+/* theme switch in the top bar, like the guide site's: sun on the left (light), moon on the right (dark) */
+.thsw{position:relative;width:40px;height:22px;border-radius:11px;border:1px solid #3c3f44;background:#2b2f37;cursor:pointer;padding:0;margin:0 4px;flex:none;transition:border-color .25s}
+.thsw:hover{border-color:#8a93a6}
+.thsw:focus-visible{outline:2px solid var(--blue,#3b82f6);outline-offset:2px}
+.thsw-k{position:absolute;top:1px;left:1px;width:18px;height:18px;border-radius:50%;background:#000;box-shadow:0 0 0 1px #3c3f44,0 1px 2px rgba(0,0,0,.25);display:grid;place-items:center;transform:translateX(18px);transition:transform .25s,background .25s}
+.thsw-k>span{display:grid;place-items:center;width:12px;height:12px}
+.thsw-k svg{width:12px;height:12px;fill:none;stroke:#fffff5;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.thsw-sun{display:none!important}
+:root[data-theme=light] .thsw{background:#ebebef;border-color:#c2c2c4}
+:root[data-theme=light] .thsw:hover{border-color:#8e8e93}
+:root[data-theme=light] .thsw-k{background:#fff;transform:none;box-shadow:0 1px 2px rgba(0,0,0,.2)}
+:root[data-theme=light] .thsw-k svg{stroke:#3c3c43}
+:root[data-theme=light] .thsw-sun{display:grid!important}
+:root[data-theme=light] .thsw-moon{display:none!important}
+@media (prefers-reduced-motion:reduce){.thsw-k{transition:none}}

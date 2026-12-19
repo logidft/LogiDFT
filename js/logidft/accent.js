@@ -109,6 +109,14 @@
     }
     if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', wire); else wire();
 
+    // the theme switch in the top bar: tell screen readers whether dark is on (the theme itself is set elsewhere)
+    function syncThemeSwitch() {
+        const dark = doc.documentElement.getAttribute('data-theme') !== 'light';
+        doc.querySelectorAll('.thsw[role=switch]').forEach(b => b.setAttribute('aria-checked', String(dark)));
+    }
+    new MutationObserver(syncThemeSwitch).observe(doc.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', syncThemeSwitch); else syncThemeSwitch();
+
     root.LogiDFT = root.LogiDFT || {};
     root.LogiDFT.accent = { apply, choose, current, PRESETS, DEFAULT };
 })(window);
