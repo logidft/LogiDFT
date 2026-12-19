@@ -240,7 +240,7 @@
     <button type="button" class="bi" data-swd="sel-none" title="Deselect (Esc)">✕</button></div><p class="swd-hint">Draw here, or paste MOL text or SMILES (Ctrl+V; in ChemDraw: Edit ▸ Copy As ▸ MOL Text). Same tools as the Builder.</p></div>
  </div>
  <div class="swd-r">
-  <div class="swd-sec">Worked Out from the Drawing <span class="swd-badge ok">offline, nothing sent</span></div>
+  <div class="swd-sec">Worked Out from the Drawing</div>
   <div id="swdLocal"></div>
   <div class="swd-sec">From PubChem <span class="swd-badge pc">only when you click</span></div>
   <div id="swdPC"></div>
