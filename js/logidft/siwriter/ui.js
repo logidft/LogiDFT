@@ -444,8 +444,13 @@
             if (!s.blocks.length && !s.kind) items.push({ k: sk, kind: 'ph', html: '<span class="swph">Empty section.</span>' });
             if (dft) items.push(...dft);
         });
-        // internal links point at the bookmark ids, so they also work in the printed PDF
-        items.forEach(it => { it.html = it.html.replace(/data-link="(compound|ref|spectrum):([^"]*)" href="#[^"]*"/g, (m, kd, id) => `data-link="${kd}:${id}" href="#${aid(kd + ':' + id)}"`); });
+        // internal links point at the bookmark ids, so they also work in the printed PDF; a link to something that is not
+        // in the document (a compound mentioned but not entered, a missing reference) stays plain text: no dead link
+        const anchors = new Set(items.map(it => it.anchor).filter(Boolean));
+        items.forEach(it => {
+            it.html = it.html.replace(/<a class="([^"]*)" data-link="(compound|ref|spectrum):([^"]*)" href="#[^"]*">([\s\S]*?)<\/a>/g, (m, cls, kd, id, inner) =>
+                (anchors.has(kd + ':' + id) ? `<a class="${cls}" data-link="${kd}:${id}" href="#${aid(kd + ':' + id)}">${inner}</a>` : `<span class="sw-nolink" title="Not in this document">${inner}</span>`));
+        });
         return items;
     }
     const blockAttrs = it => {
@@ -534,10 +539,9 @@
         const host = $('#swPages'); if (!host) return;
         const key = selKey();
         $$('.is-sel', host).forEach(e => e.classList.remove('is-sel'));
-        if (S.tab === 'style') return;
-        markComments(host);
         const els = $$(`[data-k="${CSS.escape(key)}"]`, host).filter(e => !e.classList.contains('toc') || key === 'toc');
-        els.forEach(e => e.classList.add('is-sel'));
+        // the Style tab has its own highlight, but the pages still follow the outline
+        if (S.tab !== 'style') { markComments(host); els.forEach(e => e.classList.add('is-sel')); }
         if (scroll && els.length) {
             const e = els[0], hr = host.getBoundingClientRect(), er = e.getBoundingClientRect();
             if (er.top < hr.top + 10 || er.top > hr.bottom - 60) host.scrollBy({ top: er.top - hr.top - 40, behavior: 'instant' });
