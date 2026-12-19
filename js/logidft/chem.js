@@ -369,6 +369,8 @@
         const rings = {};
         let prev = -1, order = 0;
         let i = 0;
+        const dirs = [];          // '/' and '\\' bonds as written: {p, q, ch} with p written before q
+        let dir = null;
         const ORG = ['Cl', 'Br', 'B', 'C', 'N', 'O', 'P', 'S', 'F', 'I'];
         const addAtom = (el, charge, arom, h) => {
             atoms.push({ el, x: 0, y: 0, charge: charge || 0 });
@@ -376,7 +378,8 @@
             hcount.push(h);
             const idx = atoms.length - 1;
             if (prev >= 0) bonds.push({ a: prev, b: idx, order: order || (arom && aromatic[prev] ? 1.5 : 1), stereo: 0 });
-            prev = idx; order = 0;
+            if (prev >= 0 && dir) dirs.push({ p: prev, q: idx, ch: dir });
+            prev = idx; order = 0; dir = null;
         };
         while (i < s.length) {
             const c = s[i];
@@ -386,11 +389,12 @@
             if (c === '=') { order = 2; i++; continue; }
             if (c === '#') { order = 3; i++; continue; }
             if (c === ':') { order = 1.5; i++; continue; }
-            if (c === '/' || c === '\\') { i++; continue; }
-            if (c === '.') { prev = -1; i++; continue; }
+            if (c === '/' || c === '\\') { dir = c; i++; continue; }
+            if (c === '.') { prev = -1; dir = null; i++; continue; }
             if (c === '%' || /\d/.test(c)) {
                 let num;
                 if (c === '%') { num = s.substr(i + 1, 2); i += 3; } else { num = c; i++; }
+                dir = null;   // a direction on a ring-closure bond is not used
                 if (rings[num] !== undefined) {
                     const o = rings[num];
                     const ord = order || o.order || (aromatic[o.atom] && aromatic[prev] ? 1.5 : 1);
@@ -439,7 +443,60 @@
             const deficit = implicitH(sm, i, sums) - hcount[i];
             if (deficit > 0) a.radical = deficit;   // [CH3] 1, [CH2] 2, [CH] 3, [C] 4: the stated H count is kept
         });
-        return { atoms, bonds };
+        return { atoms, bonds, ez: ezFromDirs(bonds, dirs, aromatic) };
+    }
+
+    /**
+     * E/Z of double bonds from the '/' '\\' marks: [{x, y, a, d, trans}] for the double bond x=y, with a neighbour a
+     * of x and d of y; trans = a and d on opposite sides (F/C=C/F is trans, F/C=C\\F is cis).
+     */
+    function ezFromDirs(bonds, dirs, aromatic) {
+        const out = [];
+        if (!dirs.length) return out;
+        // side of the neighbour across the bond written p ch q: '/' puts q above p
+        const side = (dd, at) => (dd.p === at ? 1 : -1) * (dd.ch === '/' ? 1 : -1);
+        bonds.forEach(b => {
+            if (b.order !== 2 || (aromatic[b.a] && aromatic[b.b])) return;
+            const at = (x, y) => dirs.find(dd => (dd.p === x && dd.q !== y) || (dd.q === x && dd.p !== y));
+            const dx = at(b.a, b.b), dy = at(b.b, b.a);
+            if (!dx || !dy) return;
+            const a = dx.p === b.a ? dx.q : dx.p, d = dy.p === b.b ? dy.q : dy.p;
+            out.push({ x: b.a, y: b.b, a, d, trans: side(dx, b.a) !== side(dy, b.b) });
+        });
+        return out;
+    }
+
+    /**
+     * After a 2D layout of a parsed SMILES: makes each acyclic double bond cis or trans as the SMILES says, by
+     * reflecting one side of it across the bond.  Returns how many were changed.  Leaves other molecules alone.
+     */
+    function applyEZ(mol) {
+        const ez = mol && mol.ez;
+        if (!ez || !ez.length) return 0;
+        const adj = mol.atoms.map(() => []);
+        mol.bonds.forEach(b => { adj[b.a].push(b.b); adj[b.b].push(b.a); });
+        let changed = 0;
+        ez.forEach(c => {
+            const A = mol.atoms, X = A[c.x], Y = A[c.y];
+            if (!X || !Y || !A[c.a] || !A[c.d]) return;
+            const ux = Y.x - X.x, uy = Y.y - X.y, L2 = ux * ux + uy * uy;
+            if (L2 < 1e-9) return;
+            const sideOf = k => ux * (A[k].y - X.y) - uy * (A[k].x - X.x);
+            const sa = sideOf(c.a), sd = sideOf(c.d);
+            if (Math.abs(sa) < 1e-6 || Math.abs(sd) < 1e-6) return;
+            if ((sa * sd < 0) === c.trans) return;        // already right
+            // atoms on y's side (without crossing the double bond); a ring through x=y cannot be flipped
+            const seen = new Set([c.y]), st = [c.y];
+            while (st.length) { const k = st.pop(); for (const j of adj[k]) { if (k === c.y && j === c.x) continue; if (j === c.x) return; if (!seen.has(j)) { seen.add(j); st.push(j); } } }
+            seen.forEach(k => {
+                if (k === c.y) return;
+                const p = A[k], t = ((p.x - X.x) * ux + (p.y - X.y) * uy) / L2;
+                const fx = X.x + t * ux, fy = X.y + t * uy;
+                p.x = 2 * fx - p.x; p.y = 2 * fy - p.y;
+            });
+            changed++;
+        });
+        return changed;
     }
 
     /** Turns 1.5-order aromatic bonds into alternating single/double bonds (backtracking matching). */
@@ -516,7 +573,7 @@
         ELEMENTS, SQUARE_PLANAR, known, Z, covR, vdwR, GROUP,
         implicitH, bondOrderSums, buildGraph, bondBetween, findRings, perceive,
         formulaOf, electronCount,
-        parseXYZ, parseMol, parseSMILES, perceiveBonds3D, toXYZ, toMol
+        parseXYZ, parseMol, parseSMILES, applyEZ, perceiveBonds3D, toXYZ, toMol
     };
     if (typeof module !== 'undefined' && module.exports) module.exports = NS.chem;
 })(typeof window !== 'undefined' ? window : globalThis);

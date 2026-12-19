@@ -1,6 +1,6 @@
 /* LogiDFT Builder - runs the MMFF94s minimisation (mmff.js + OpenChemLib) off the page, so the page stays responsive. */
 'use strict';
-self.importScripts('chem.js?v=5', 'embed.js?v=4', 'mmff.js?v=1');
+self.importScripts('chem.js?v=6', 'embed.js?v=4', 'mmff.js?v=1');
 self.onmessage = async e => {
     const { id, op, g, x, opts } = e.data || {};
     const MF = self.LogiDFT.mmff;

@@ -167,6 +167,7 @@
         if (S.fragCache.has(smiles)) return S.fragCache.get(smiles);
         const mol = C.parseSMILES(smiles);
         NS.layout2D(mol);
+        C.applyEZ(mol);
         const g = C.buildGraph(mol);
         const r = E.embed(g, { nConf: 1, seed: 1 });
         const x = r.conformers[0];

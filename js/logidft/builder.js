@@ -876,6 +876,7 @@ ${plan && plan.ring ? '<div class="bhint">The rest of the molecule is relaxed au
             if (!mol.atoms.length) return null;
             if (mol.atoms.length > 150) throw new Error('Limit is 150 heavy atoms');
             NS.layout2D(mol);
+            C.applyEZ(mol);   // E/Z from / and \ in the SMILES
             return mol;
         }
         const m = C.parseMol(molText);
@@ -900,6 +901,7 @@ ${plan && plan.ring ? '<div class="bhint">The rest of the molecule is relaxed au
         const mol = C.parseSMILES(text);
         if (mol.atoms.length > 150) throw new Error('Limit is 150 heavy atoms');
         NS.layout2D(mol);
+        C.applyEZ(mol);   // E/Z from / and \ in the SMILES
         B.sk.setMol(mol);
     }
 

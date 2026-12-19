@@ -411,6 +411,7 @@
             const full = C.parseSMILES('I' + smiles);
             if (full.atoms.length < 2) return [];
             NS.layout2D(full);
+            C.applyEZ(full);
             let sum = 0;
             full.bonds.forEach(bd => { sum += Math.hypot(full.atoms[bd.a].x - full.atoms[bd.b].x, full.atoms[bd.a].y - full.atoms[bd.b].y); });
             const k = sum > 0 ? full.bonds.length / sum : 1;
