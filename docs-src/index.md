@@ -34,6 +34,11 @@ features:
     details: Supporting Information with checked data and linked spectra
     link: /guide/si-writer
     linkText: Learn
+  - icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6v3H9zM7 5H5v16h14V5h-2M8.5 14l2.5 2.5 4.5-5"/></svg>
+    title: Job Doctor
+    details: Check finished Gaussian and ORCA jobs and write corrected inputs
+    link: /guide/job-doctor
+    linkText: Learn
   - icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg>
     title: Run Locally
     details: Everything about running LogiDFT on your own computer

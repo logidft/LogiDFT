@@ -35,6 +35,7 @@
 <link rel="stylesheet" href="css/logidft-builder.css?v=25">
 <link rel="stylesheet" href="css/logidft-builder3d.css?v=1">
 <link rel="stylesheet" href="css/logidft-siwriter.css?v=19">
+<link rel="stylesheet" href="css/logidft-jobdoctor.css?v=1">
 <link rel="stylesheet" href="css/logidft-accent.css?v=1">
 <script src="js/logidft/accent.js?v=4"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/3Dmol/3.0.0/3Dmol-min.js" integrity="sha384-im1q6KeE/I9CzisqKyDaaKEOraUbZkj2RCRtmq8lpMuZJTjPhLB1xXd8ZzMhxX3R" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
@@ -49,6 +50,7 @@
       <button type="button" class="ms on" role="tab" aria-selected="true" data-mode="analyse" title="Analyse: energy table, profile and structures from Gaussian / ORCA logs" aria-label="Analyse workspace"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l5-7 4 4 5-9 4 6"/></svg></button>
       <button type="button" class="ms" role="tab" aria-selected="false" data-mode="builder" title="Builder: draw a molecule, view it in 3D, edit geometry and write Gaussian / ORCA inputs" aria-label="Builder workspace"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 4.500v9L12 20l-8-4.500v-9zM12 11l8-4.500M12 11v9M12 11L4 6.500"/></svg></button>
       <button type="button" class="ms" role="tab" aria-selected="false" data-mode="siwriter" title="SI Writer: write the Supporting Information (procedures, characterization data, spectra) with automatic checks" aria-label="SI Writer workspace"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h9l5 5v15H6zM15 2v5h5M9 12h8M9 16h8M9 8h3"/></svg></button>
+      <button type="button" class="ms" role="tab" aria-selected="false" data-mode="jobdoctor" title="Job Doctor: check a folder of Gaussian / ORCA jobs (errors, convergence, imaginary frequencies, TS modes) and write corrected inputs" aria-label="Job Doctor workspace"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6v3H9zM7 5H5v16h14V5h-2M8.5 14l2.5 2.5 4.5-5"/></svg></button>
     </div>
     <div class="swhdr keep" id="swHdr" role="toolbar" aria-label="SI Writer actions">
       <span class="swt" id="swTitle">SI Writer</span>
@@ -213,6 +215,7 @@
   </main>
   <main class="bmain" id="builderMain" hidden aria-label="Builder"></main>
   <main class="swmain" id="siwMain" hidden aria-label="SI Writer"></main>
+  <main class="jdmain" id="jdMain" hidden aria-label="Job Doctor"></main>
   <div hidden>
     <div class="vt" id="vtog" role="group" aria-label="Show or hide regions">
       <button type="button" data-vt="out" aria-pressed="true" title="Outliner (O)"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="1" opacity=".4"/><rect x="14" y="4" width="7" height="7" rx="1"/></svg></button>
@@ -262,6 +265,7 @@
       <li><b>Analyse</b> Gaussian / ORCA logs: energy table, balanced energy profile, thermochemistry, SI text.</li>
       <li><b>Builder</b> molecules in 2D and 3D, then Gaussian / ORCA input files.</li>
       <li><b>SI Writer</b> a checked Supporting Information in your journal's reference style, exported to Word or PDF.</li>
+      <li><b>Job Doctor</b> finished jobs checked (errors, convergence, imaginary frequencies, TS modes) with corrected inputs.</li>
       <li><b>Review</b> check results and your own comments, saved as a Word file with comments and tracked changes.</li>
     </ul>
     <div class="about-ids about-go" aria-label="Guide and source code">
@@ -330,5 +334,8 @@
 <script src="js/logidft/siwriter/iupac.js?v=4"></script>
 <script src="js/logidft/siwriter/draw.js?v=7"></script>
 <script src="js/logidft/siwriter/ui.js?v=25"></script>
+<script src="js/logidft/jobdoctor/check.js?v=1"></script>
+<script src="js/logidft/jobdoctor/fix.js?v=1"></script>
+<script src="js/logidft/jobdoctor/ui.js?v=1"></script>
 </body>
 </html>

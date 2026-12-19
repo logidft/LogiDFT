@@ -7,6 +7,11 @@
 
 ## December 2026
 
+### Job Doctor
+
+- New workspace: checks a folder of finished Gaussian and ORCA jobs (termination and error type, convergence, imaginary frequencies against the job type, bonds changed, spin contamination, duplicate conformers, mixed levels of theory, missing frequency or IRC jobs) and writes corrected inputs, one at a time or all in a .zip.
+- Transition-state check: the bonds the imaginary mode moves, the mode in 3D, a check of the intended bond, QRC and IRC inputs, and IRC plots matched to the loaded minima.
+
 ### SI Writer
 
 - **IUPAC names from the drawing**, worked out offline, with **R/S, r/s (ring cis/trans) and E/Z** from the wedges and double bonds as drawn: chains, common rings, three-ring systems (carbazole, fluorene, anthracene, phenanthrene, dibenzofuran, xanthene, phenothiazine …) and adamantane, fused two-ring systems (naphthalene, indole, quinoline, benzofuran, benzimidazole … and their hydro forms), spiro and bicyclo systems and the usual functional groups (including Boc and other carbamates); structures outside this are reported, not guessed.

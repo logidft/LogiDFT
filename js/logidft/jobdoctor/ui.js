@@ -1,0 +1,356 @@
+/*
+ * LogiDFT Job Doctor - the workspace.
+ *
+ * A fourth workspace next to Analyse, Builder and SI Writer.  It does not change their code: the mode button is
+ * handled after the shared switcher (builder.js setMode), which shows the Analyse area for unknown modes, and
+ * this file then hides it and shows the Job Doctor.  While the Job Doctor is open, file drops and shortcut keys
+ * are caught at the page level first, so Analyse never sees them.
+ */
+(function (root) {
+    'use strict';
+    const NS = (root.LogiDFT = root.LogiDFT || {});
+    const JD = NS.JD;
+    const doc = root.document;
+    const $ = (s, el) => (el || doc).querySelector(s);
+    const $$ = (s, el) => Array.from((el || doc).querySelectorAll(s));
+    const esc = s => String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const MODE = 'jobdoctor';
+    const MAX_BYTES = 300 * 1024 * 1024;
+    const S = { recs: [], originals: new Map(), sel: null, filter: 'all', built: false, viewer: null, pick: [], fixOpen: null, busy: false };
+    const isOn = () => { const a = $('#app'); return !!a && a.dataset.mode === MODE; };
+    const ic = d => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+    const SEV = { bad: ['Problem', 'jd-bad'], warn: ['Check', 'jd-warn'], info: ['Note', 'jd-info'], ok: ['OK', 'jd-ok'] };
+
+    function toast(msg, kind) {
+        const t = $('#toast'); if (!t) return;
+        t.textContent = msg; t.className = 'toast' + (kind === 'error' ? ' err' : kind === 'success' ? ' ok' : ''); t.hidden = false;
+        clearTimeout(S.toastT); S.toastT = setTimeout(() => { t.hidden = true; }, kind === 'error' ? 7000 : 3500);
+    }
+    function download(name, data, type) {
+        const blob = data instanceof Blob ? data : new Blob([data], { type: type || 'text/plain' });
+        const a = doc.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+        doc.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    }
+
+    // ------------------------------------------------------------------ markup
+    function build() {
+        if (S.built) return;
+        S.built = true;
+        const main = $('#jdMain');
+        main.innerHTML = `
+<div class="jd-bar">
+  <b class="jd-title">${ic('M9 4h6v3H9zM7 5H5v16h14V5h-2M8.5 14l2.5 2.5 4.5-5')} Job Doctor</b>
+  <button type="button" class="jd-b pri" data-jd="add">${ic('M12 5v14M5 12h14')} Add Logs…</button>
+  <button type="button" class="jd-b" data-jd="example" title="Load the example logs (Dowd–Beckwith / Ni)">Load Example</button>
+  <span class="jd-sep"></span>
+  <button type="button" class="jd-b" data-jd="zip" title="Every suggested fix as a ready-to-run input, in one .zip">${ic('M12 3v12M7 10l5 5 5-5M5 21h14')} Download All Fixes</button>
+  <button type="button" class="jd-b" data-jd="report" title="The table and every message as a text report">Save Report</button>
+  <button type="button" class="jd-b" data-jd="analyse" title="Open the logs without problems in the Analyse workspace">Send OK Logs to Analyse</button>
+  <span class="jd-grow"></span>
+  <span class="jd-sum" id="jdSum"></span>
+  <button type="button" class="jd-b" data-jd="clear" title="Remove all logs from the Job Doctor">Clear</button>
+  <input type="file" id="jdFile" multiple hidden accept=".log,.out,.txt,.gjf,.com,.inp,.gau">
+</div>
+<div class="jd-body">
+  <section class="jd-left" aria-label="Jobs">
+    <div class="jd-filt" role="tablist" aria-label="Show">
+      <button type="button" class="on" data-jdf="all" role="tab">All</button><button type="button" data-jdf="bad" role="tab">Problems</button><button type="button" data-jdf="warn" role="tab">To Check</button><button type="button" data-jdf="ok" role="tab">OK</button>
+    </div>
+    <div class="jd-tablewrap"><table class="jd-table"><thead><tr><th></th><th>File</th><th>Job</th><th>Level of theory</th><th>Finished</th><th>Converged</th><th>Imag. freq. (cm⁻¹)</th><th>Messages</th></tr></thead><tbody id="jdRows"></tbody></table>
+      <div class="jd-empty" id="jdEmpty">
+        <div class="jd-drop">${ic('M12 16V4M7 9l5-5 5 5M4 16v4h16v-4')}<b>Drop Gaussian or ORCA output files here</b>
+        <span>.log / .out — a whole folder at once is fine. Add the original inputs (.gjf, .com) too if your jobs use gen basis sets, ECPs or modredundant sections.</span>
+        <span class="jd-priv">Read on this computer only; nothing is uploaded.</span></div>
+      </div>
+    </div>
+  </section>
+  <aside class="jd-right" id="jdDetail" aria-label="Details"></aside>
+</div>`;
+    }
+
+    // ------------------------------------------------------------------ files
+    const isInput = n => /\.(gjf|com|inp|gau)$/i.test(n);
+    const stemOf = n => n.replace(/\.[^.]+$/, '').replace(/_(fix|freq|qrcF|qrcR|irc)$/, '');
+    function addTexts(list) {
+        let n = 0, skipped = 0;
+        list.forEach(({ name, text }) => {
+            if (isInput(name)) { S.originals.set(stemOf(name), text); return; }
+            try {
+                const r = JD.check(name, text);
+                const old = S.recs.findIndex(x => x.fileName === name);
+                if (old >= 0) S.recs.splice(old, 1, r); else S.recs.push(r);
+                n++;
+            } catch (e) { skipped++; }
+        });
+        JD.checkSet(S.recs);
+        if (!S.sel || !S.recs.some(r => r.id === S.sel)) S.sel = (S.recs.find(r => r.status === 'bad') || S.recs[0] || {}).id || null;
+        render();
+        if (n) toast(`Checked ${n} log${n === 1 ? '' : 's'}` + (skipped ? `, ${skipped} could not be read` : ''), 'success');
+        else if (skipped) toast('Could not read these files as Gaussian or ORCA output.', 'error');
+    }
+    function readFiles(files) {
+        const fl = Array.from(files || []);
+        if (!fl.length) return;
+        const big = fl.filter(f => f.size > MAX_BYTES);
+        if (big.length) toast(`${big.length} file${big.length === 1 ? ' is' : 's are'} larger than 300 MB and were skipped.`, 'error');
+        const ok = fl.filter(f => f.size <= MAX_BYTES);
+        toast(`Reading ${ok.length} file${ok.length === 1 ? '' : 's'}…`);
+        Promise.all(ok.map(f => f.text().then(text => ({ name: f.name, text }), () => null))).then(r => addTexts(r.filter(Boolean)));
+    }
+
+    // ------------------------------------------------------------------ table
+    const imagCell = r => {
+        const im = r.p.imaginaryFreqs || [];
+        if (!r.hasFreq) return '<span class="jd-dim">—</span>';
+        return im.length ? im.map(v => v.toFixed(0)).join(', ') : '0';
+    };
+    const yesNo = v => v === true ? '<span class="jd-y">Yes</span>' : v === false ? '<span class="jd-n">No</span>' : '<span class="jd-dim">—</span>';
+    function summaryText() {
+        const c = { bad: 0, warn: 0, ok: 0 };
+        S.recs.forEach(r => { c[r.status]++; });
+        return S.recs.length ? `<span class="jd-pill jd-bad">${c.bad} problem${c.bad === 1 ? '' : 's'}</span><span class="jd-pill jd-warn">${c.warn} to check</span><span class="jd-pill jd-ok">${c.ok} OK</span>` : '';
+    }
+    function render() {
+        if (!S.built) return;
+        $('#jdSum').innerHTML = summaryText();
+        $('#jdEmpty').hidden = S.recs.length > 0;
+        $$('[data-jdf]').forEach(b => { const on = b.dataset.jdf === S.filter; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
+        const rows = S.recs.filter(r => S.filter === 'all' || r.status === S.filter);
+        $('#jdRows').innerHTML = rows.map(r => {
+            const msgs = r.issues.filter(i => i.sev === 'bad' || i.sev === 'warn');
+            return `<tr data-id="${r.id}" class="${r.id === S.sel ? 'sel' : ''}" tabindex="-1">
+<td><span class="jd-dot ${SEV[r.status][1]}" title="${SEV[r.status][0]}"></span></td>
+<td class="jd-fn" title="${esc(r.fileName)}">${esc(r.fileName)}</td>
+<td>${esc(JD.KIND_LABEL[r.kind] || r.kind)}${r.isTS && r.kind !== 'ts' ? ' (TS)' : ''}</td>
+<td class="jd-lv" title="${esc(r.level.version || '')}">${esc(JD.levelText(r.level || {}) || '—')}</td>
+<td>${yesNo(r.err ? false : r.p.program === 'Unknown' ? null : true)}</td>
+<td>${yesNo(r.conv)}</td>
+<td>${imagCell(r)}</td>
+<td class="jd-msg" title="${esc(msgs.map(i => i.title).join(' · '))}">${msgs.length ? `<span class="jd-clamp">${esc(msgs.map(i => i.title).join(' · '))}</span>` : '<span class="jd-dim">—</span>'}</td></tr>`;
+        }).join('');
+        renderDetail();
+    }
+
+    // ------------------------------------------------------------------ details of one job
+    const rec = id => S.recs.find(r => r.id === id);
+    function renderDetail() {
+        const box = $('#jdDetail');
+        const r = rec(S.sel);
+        if (S.viewer) { try { S.viewer.clear(); } catch (e) { /* ignore */ } S.viewer = null; }
+        if (!r) { box.innerHTML = `<div class="jd-hint"><b>How it works</b><ol><li>Add the output files of a project (all of them).</li><li>Each job is checked: finished, converged, imaginary frequencies for its type, bonds changed, spin, duplicates, mixed levels of theory, missing frequency or IRC jobs.</li><li>Pick a job to see what is wrong and download a corrected input.</li></ol></div>`; return; }
+        const p = r.p, lv = r.level || {};
+        const fixable = r.issues.filter(i => i.fix);
+        const orig = S.originals.get(stemOf(r.fileName));
+        box.innerHTML = `
+<div class="jd-dh"><span class="jd-dot ${SEV[r.status][1]}"></span><b title="${esc(r.fileName)}">${esc(r.fileName)}</b></div>
+<dl class="jd-meta">
+  <dt>Program</dt><dd>${esc(lv.version || p.program)}</dd>
+  <dt>Job</dt><dd>${esc(JD.KIND_LABEL[r.kind] || r.kind)}${r.isTS ? ' — transition state' : ''}</dd>
+  <dt>Level</dt><dd>${esc(JD.levelText(lv) || '—')}${lv.grid ? ` <span class="jd-dim">grid ${esc(lv.grid)}</span>` : ''}</dd>
+  <dt>Charge, mult.</dt><dd>${esc(p.charge ?? '?')}, ${esc(p.multiplicity ?? '?')}</dd>
+  <dt>Atoms</dt><dd>${r.last.length}${r.last.length ? ' (' + esc(JD.composition(r.last)) + ')' : ''}</dd>
+  ${typeof p.elecEnergy === 'number' ? `<dt>E(elec)</dt><dd>${p.elecEnergy.toFixed(6)} Eh</dd>` : ''}
+  ${typeof p.sumElecThermalG === 'number' ? `<dt>G</dt><dd>${p.sumElecThermalG.toFixed(6)} Eh</dd>` : ''}
+  <dt>Route</dt><dd class="jd-route">${esc(r.raw.route || p.route || '—')}</dd>
+  ${orig ? '<dt>Input</dt><dd>original input added</dd>' : ''}
+</dl>
+<h4>Checks</h4>
+<ul class="jd-issues">${r.issues.map((i, k) => `<li class="${SEV[i.sev][1]}"><span class="jd-tag">${SEV[i.sev][0]}</span><div><b>${esc(i.title)}</b>${i.detail ? `<p>${esc(i.detail)}</p>` : ''}${i.fix ? `<button type="button" class="jd-b sm" data-jd="fix" data-code="${esc(i.fix)}">${esc(JD.FIX_LABEL[i.fix] || 'Write a Fixed Input')}</button>` : ''}</div></li>`).join('') || '<li class="jd-ok"><span class="jd-tag">OK</span><div><b>Nothing to report</b></div></li>'}</ul>
+<div id="jdFix"></div>
+${r.isTS && (p.imaginaryModes || []).length ? tsSection(r) : ''}
+${r.kind === 'irc' && p.path && p.path.points && p.path.points.length > 1 ? ircSection(r) : ''}
+${fixable.length ? '' : ''}`;
+        if (S.fixOpen && S.fixOpen.id === r.id) showFix(r, S.fixOpen.code);
+        if (r.isTS && (p.imaginaryModes || []).length) drawTS(r);
+    }
+
+    // ------------------------------------------------------------------ corrected inputs
+    function showFix(r, code) {
+        const out = JD.fix(r, code, { original: S.originals.get(stemOf(r.fileName)) || '' });
+        S.fixOpen = { id: r.id, code };
+        const box = $('#jdFix'); if (!box) return;
+        if (out.error) { box.innerHTML = `<div class="jd-fixbox"><p class="jd-n">${esc(out.error)}</p></div>`; return; }
+        S.lastFix = out;
+        box.innerHTML = `<div class="jd-fixbox"><div class="jd-fixh"><b>${esc(out.name)}</b><span class="jd-dim">${esc(out.note)}</span></div>
+${out.warn ? `<p class="jd-warnline">${esc(out.warn)}</p>` : ''}
+<textarea readonly spellcheck="false" rows="12" aria-label="Corrected input">${esc(out.text)}</textarea>
+<div class="jd-row"><button type="button" class="jd-b pri sm" data-jd="dl-fix">${ic('M12 3v12M7 10l5 5 5-5M5 21h14')} Download</button><button type="button" class="jd-b sm" data-jd="copy-fix">Copy</button><button type="button" class="jd-b sm" data-jd="close-fix">Close</button></div></div>`;
+    }
+
+    // ------------------------------------------------------------------ transition state check
+    function tsSection(r) {
+        const list = JD.modeBonds(r, 0, 0.3);
+        const at = r.last, lab = i => esc(at[i].el + (i + 1));
+        const rows = list.slice(0, 6).map((o, k) => `<tr class="${k < 2 ? 'jd-top' : ''}"><td>${lab(o.i)}–${lab(o.j)}</td><td>${o.d.toFixed(2)} Å</td><td>${o.change > 0 ? '+' : '−'}${Math.abs(o.change).toFixed(2)} Å</td><td>${o.ratio < 1.25 ? 'bond' : o.ratio < 1.9 ? 'forming / breaking' : 'contact'}</td></tr>`).join('');
+        const f = (r.p.imaginaryFreqs || [])[0];
+        return `<h4>Transition-state check</h4>
+<p class="jd-small">The imaginary mode (${f ? f.toFixed(1) : '?'} cm⁻¹) moves these atom pairs most (distance change over ±0.3 Å along the mode). The first one or two should be the bonds of your reaction.</p>
+<table class="jd-modes"><thead><tr><th>Atoms</th><th>Distance</th><th>Change</th><th></th></tr></thead><tbody>${rows}</tbody></table>
+<div class="jd-vwrap"><div class="jd-viewer" id="jdViewer" aria-label="Transition state with the imaginary mode"></div><span class="jd-vcap">Arrows: the imaginary mode. Click two atoms to check your intended bond.</span></div>
+<div class="jd-row jd-expect"><label>Intended bond: atoms <input type="number" id="jdA1" min="1" max="${at.length}" inputmode="numeric"> and <input type="number" id="jdA2" min="1" max="${at.length}" inputmode="numeric"></label><button type="button" class="jd-b sm" data-jd="verify">Check</button></div>
+<p id="jdVerdict" class="jd-small" aria-live="polite"></p>
+<div class="jd-row"><button type="button" class="jd-b sm" data-jd="fix" data-code="qrc-f">QRC Forward</button><button type="button" class="jd-b sm" data-jd="fix" data-code="qrc-r">QRC Backward</button><button type="button" class="jd-b sm" data-jd="fix" data-code="irc">IRC Input</button></div>
+<p class="jd-small jd-dim">QRC: the TS pushed along its mode both ways and optimised; the two minima it falls into show what it connects (a quick alternative to an IRC).</p>`;
+    }
+    function drawTS(r) {
+        const el = $('#jdViewer'); if (!el || !root.$3Dmol) { if (el) el.innerHTML = '<p class="jd-small jd-dim">3D view unavailable (the 3D library did not load).</p>'; return; }
+        const at = r.last, m = r.p.imaginaryModes[0].disp;
+        const light = doc.documentElement.getAttribute('data-theme') === 'light';
+        const v = root.$3Dmol.createViewer(el, { backgroundColor: light ? '#f4f4f4' : '#1b1b1b', antialias: true });
+        const xyz = `${at.length}\n\n` + at.map(a => `${a.el} ${a.x} ${a.y} ${a.z}`).join('\n');
+        v.addModel(xyz, 'xyz');
+        v.setStyle({}, { stick: { radius: 0.13 }, sphere: { scale: 0.22 } });
+        const big = Math.max(...m.map(d => Math.hypot(d[0], d[1], d[2]))) || 1, s = 1.4 / big;
+        m.forEach((d, i) => {
+            const len = Math.hypot(d[0], d[1], d[2]) * s; if (len < 0.15) return;
+            const a = at[i];
+            v.addArrow({ start: { x: a.x, y: a.y, z: a.z }, end: { x: a.x + d[0] * s, y: a.y + d[1] * s, z: a.z + d[2] * s }, radius: 0.09, color: '#f5921e', mid: 0.7 });
+        });
+        at.forEach((a, i) => v.addLabel(String(i + 1), { position: { x: a.x, y: a.y, z: a.z }, fontSize: 10, fontColor: light ? '#222' : '#eee', backgroundOpacity: 0, inFront: true, showBackground: false }));
+        v.setClickable({}, true, atom => {
+            const i = atom.serial !== undefined ? atom.serial : atom.index;
+            S.pick = S.pick.concat([i]).slice(-2);
+            const a1 = $('#jdA1'), a2 = $('#jdA2');
+            if (a1 && S.pick[0] !== undefined) a1.value = S.pick[0] + 1;
+            if (a2 && S.pick[1] !== undefined) a2.value = S.pick[1] + 1;
+            if (S.pick.length === 2) verify(r);
+        });
+        v.zoomTo(); v.render();
+        S.viewer = v;
+        S.pick = [];
+    }
+    function verify(r) {
+        const i = parseInt(($('#jdA1') || {}).value, 10) - 1, j = parseInt(($('#jdA2') || {}).value, 10) - 1;
+        const out = $('#jdVerdict'); if (!out) return;
+        if (!(i >= 0 && j >= 0 && i < r.last.length && j < r.last.length) || i === j) { out.textContent = 'Give two different atom numbers.'; out.className = 'jd-small jd-n'; return; }
+        const res = JD.verifyBond(r, i, j);
+        if (!res) { out.textContent = 'The imaginary mode is not in this log.'; return; }
+        const lab = k => r.last[k].el + (k + 1);
+        out.className = 'jd-small ' + (res.ok ? 'jd-y' : 'jd-n');
+        out.textContent = res.ok
+            ? `Yes: ${lab(i)}–${lab(j)} is ${res.rank === 1 ? 'the pair the mode moves most' : 'among the pairs the mode moves most (#' + res.rank + ')'}. The imaginary mode belongs to this bond.`
+            : `No: ${lab(i)}–${lab(j)} ${res.rank ? 'moves only a little (#' + res.rank + ')' : 'is hardly moved by the mode'}. The mode mainly moves ${lab(res.list[0].i)}–${lab(res.list[0].j)}: this TS may belong to another step (often a rotation or a different bond).`;
+    }
+
+    // ------------------------------------------------------------------ IRC
+    function ircSection(r) {
+        const pts = r.p.path.points, E = pts.map(q => q.energy), xs = pts.map(q => q.x);
+        const e0 = Math.max(...E), kc = 627.5094740631;
+        const ys = E.map(e => (e - e0) * kc);
+        const W = 380, H = 170, L = 44, B = 26, T = 10, R = 10;
+        const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = 0;
+        const X = x => L + (x - x0) / ((x1 - x0) || 1) * (W - L - R), Y = y => T + (y1 - y) / ((y1 - y0) || 1) * (H - T - B);
+        const path = pts.map((q, k) => `${k ? 'L' : 'M'}${X(q.x).toFixed(1)},${Y(ys[k]).toFixed(1)}`).join(' ');
+        const ticks = [y0, y0 / 2, 0].map(v => `<text x="${L - 4}" y="${Y(v) + 3}" text-anchor="end">${v.toFixed(1)}</text><line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" class="g"/>`).join('');
+        const ends = (r.ends || []).map((e, k) => {
+            const m = e.match && rec(e.match);
+            return `<li>${k ? 'Last' : 'First'} point: ${m ? `matches <b>${esc(m.fileName)}</b> (same bonds)` : '<span class="jd-n">no loaded minimum with the same bonds</span>'}</li>`;
+        }).join('');
+        const ts = r.ircOf && rec(r.ircOf);
+        return `<h4>IRC</h4>
+<p class="jd-small">${pts.length} points${ts ? `, starting from <b>${esc(ts.fileName)}</b>` : ''}. Energy relative to the highest point (kcal/mol).</p>
+<svg class="jd-plot" viewBox="0 0 ${W} ${H}" role="img" aria-label="IRC energy profile">${ticks}<path d="${path}" class="c"/><text x="${(L + W - R) / 2}" y="${H - 4}" text-anchor="middle">${esc(r.p.path.xLabel || 'Reaction coordinate')}</text></svg>
+${ends ? `<ul class="jd-ends">${ends}</ul>` : ''}`;
+    }
+
+    // ------------------------------------------------------------------ bulk actions
+    function allFixes() {
+        const out = [];
+        S.recs.forEach(r => {
+            const i = r.issues.find(x => x.fix && (x.sev === 'bad' || x.sev === 'warn'));
+            if (!i) return;
+            const f = JD.fix(r, i.fix, { original: S.originals.get(stemOf(r.fileName)) || '' });
+            if (!f.error) out.push(f);
+        });
+        return out;
+    }
+    function report() {
+        const lines = [`LogiDFT Job Doctor report, ${new Date().toISOString().slice(0, 16).replace('T', ' ')}`, ''];
+        S.recs.forEach(r => {
+            lines.push(`${r.fileName}  [${SEV[r.status][0]}]  ${JD.KIND_LABEL[r.kind] || r.kind}  ${JD.levelText(r.level || {})}  ${r.level.version || ''}`.trim());
+            r.issues.forEach(i => lines.push(`  - ${SEV[i.sev][0]}: ${i.title}${i.detail ? ' — ' + i.detail : ''}`));
+            lines.push('');
+        });
+        return lines.join('\n');
+    }
+    function sendToAnalyse() {
+        const ok = S.recs.filter(r => r.status !== 'bad');
+        if (!ok.length) { toast('No logs without problems to send.', 'error'); return; }
+        const dt = new root.DataTransfer();
+        ok.forEach(r => dt.items.add(new root.File([r.text], r.fileName, { type: 'text/plain' })));
+        const b = $('.modesw [data-mode="analyse"]'); if (b) b.click();
+        root.setTimeout(() => {
+            doc.dispatchEvent(new root.DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }));
+        }, 30);
+    }
+
+    // ------------------------------------------------------------------ events
+    const ACT = {
+        add: () => $('#jdFile').click(),
+        example: () => { if (NS.buildSampleLogs) addTexts(NS.buildSampleLogs().map(l => ({ name: l.fileName, text: l.text }))); },
+        clear: () => { if (S.recs.length && !root.confirm(`Remove all ${S.recs.length} logs from the Job Doctor?`)) return; S.recs = []; S.originals.clear(); S.sel = null; S.fixOpen = null; render(); },
+        zip: () => { const f = allFixes(); if (!f.length) { toast('No fixes to download: nothing that needs a new input.', 'info'); return; } download(`job-doctor-fixes-${new Date().toISOString().slice(0, 10)}.zip`, new Blob([JD.zip(f)], { type: 'application/zip' })); toast(`${f.length} corrected input${f.length === 1 ? '' : 's'} in the .zip`, 'success'); },
+        report: () => { if (!S.recs.length) return; download(`job-doctor-report-${new Date().toISOString().slice(0, 10)}.txt`, report()); },
+        analyse: sendToAnalyse,
+        fix: t => { const r = rec(S.sel); if (r) showFix(r, t.dataset.code); const b = $('#jdFix'); if (b && b.scrollIntoView) b.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); },
+        'dl-fix': () => { if (S.lastFix) download(S.lastFix.name, S.lastFix.text); },
+        'copy-fix': () => { if (!S.lastFix) return; const ta = $('#jdFix textarea'); try { root.navigator.clipboard.writeText(S.lastFix.text).then(() => toast('Copied', 'success'), () => { ta.select(); doc.execCommand('copy'); }); } catch (e) { ta.select(); doc.execCommand('copy'); } },
+        'close-fix': () => { S.fixOpen = null; $('#jdFix').innerHTML = ''; },
+        verify: () => { const r = rec(S.sel); if (r) verify(r); }
+    };
+    function bind() {
+        const main = $('#jdMain');
+        main.addEventListener('click', e => {
+            const a = e.target.closest('[data-jd]'); if (a && ACT[a.dataset.jd]) { ACT[a.dataset.jd](a); return; }
+            const f = e.target.closest('[data-jdf]'); if (f) { S.filter = f.dataset.jdf; render(); return; }
+            const tr = e.target.closest('#jdRows tr[data-id]'); if (tr) { S.sel = tr.dataset.id; S.fixOpen = null; render(); }
+        });
+        $('#jdFile').addEventListener('change', e => { readFiles(e.target.files); e.target.value = ''; });
+    }
+    function step(d) {
+        const rows = $$('#jdRows tr[data-id]'); if (!rows.length) return;
+        const k = rows.findIndex(r => r.dataset.id === S.sel);
+        const n = rows[Math.max(0, Math.min(rows.length - 1, (k < 0 ? 0 : k + d)))];
+        S.sel = n.dataset.id; S.fixOpen = null; render();
+        const now = $(`#jdRows tr[data-id="${S.sel}"]`); if (now && now.scrollIntoView) now.scrollIntoView({ block: 'nearest' });
+    }
+
+    // the page-level guard: in the Job Doctor, drops and shortcut keys stop here (Analyse listens on the page too)
+    const hasFiles = e => !!(e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files'));
+    doc.addEventListener('dragenter', e => { if (isOn() && hasFiles(e)) { e.preventDefault(); e.stopPropagation(); $('#jdMain').classList.add('drag'); } }, true);
+    doc.addEventListener('dragover', e => { if (isOn() && hasFiles(e)) { e.preventDefault(); e.stopPropagation(); } }, true);
+    doc.addEventListener('dragleave', e => { if (isOn() && !e.relatedTarget) $('#jdMain').classList.remove('drag'); }, true);
+    doc.addEventListener('drop', e => {
+        if (!isOn() || !hasFiles(e)) return;
+        e.preventDefault(); e.stopPropagation();
+        $('#jdMain').classList.remove('drag');
+        readFiles(e.dataTransfer.files);
+    }, true);
+    doc.addEventListener('keydown', e => {
+        if (!isOn() || e.key === 'Escape') return;
+        e.stopPropagation();                                   // keep Analyse's shortcuts (Ctrl+O, Ctrl+S, arrows, letters) out
+        const t = e.target, typing = t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+        const mod = e.ctrlKey || e.metaKey;
+        if (mod && e.key.toLowerCase() === 'o') { e.preventDefault(); $('#jdFile').click(); return; }
+        if (typing) { if (e.key === 'Enter' && /^jdA[12]$/.test(t.id)) { e.preventDefault(); ACT.verify(); } return; }
+        if (mod || e.altKey || doc.querySelector('dialog[open]')) return;
+        if (e.key === 'ArrowDown') { e.preventDefault(); step(1); }
+        else if (e.key === 'ArrowUp') { e.preventDefault(); step(-1); }
+    }, true);
+
+    // the mode button: runs after the shared switcher, which shows the Analyse area for a mode it does not know
+    function show(on) {
+        const jm = $('#jdMain'); if (!jm) return;
+        jm.hidden = !on;
+        if (!on) return;
+        const main = $('#main'); if (main) main.hidden = true;
+        build(); if (!S.bound) { S.bound = true; bind(); }
+        render();
+    }
+    doc.addEventListener('click', e => {
+        const b = e.target.closest && e.target.closest('.modesw [data-mode]');
+        if (b) show(b.dataset.mode === MODE);
+    });
+
+    NS.jobDoctor = { state: S, addTexts, render, _show: show };
+})(window);

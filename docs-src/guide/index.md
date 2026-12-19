@@ -11,6 +11,7 @@ LogiDFT turns Gaussian and ORCA output files into Supporting-Information text, 3
 | **Analyse** | Reads log files: energies, thermochemistry, the energy profile, 3D structures, properties and the DFT part of the SI. |
 | **Builder** | Draws a molecule in 2D, edits it directly in 3D (atoms, groups, bonds, symmetry, coordinates) and writes Gaussian or ORCA input files. |
 | **SI Writer** | Writes the whole SI: procedures, characterization data, spectra and references, with checks and Word / PDF export. |
+| **Job Doctor** | Checks a folder of finished jobs (errors, convergence, imaginary frequencies, transition-state modes, duplicates, mixed levels of theory) and writes corrected inputs. |
 
 ## Requirements
 
