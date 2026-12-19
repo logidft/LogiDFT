@@ -272,7 +272,7 @@
         return out;
     }
 
-    /** "3c as a colorless liquid (24 mg, 0.15 mmol, 72%, 5:1 dr, 94% ee)" */
+    /** "5a as a white solid (31 mg, 0.12 mmol, 61%, 4:1 dr, 90% ee)" */
     function productRuns(c) {
         const y = c.yield || {};
         const amt = [];

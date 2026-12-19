@@ -228,7 +228,7 @@
                 continue;
             }
             if (it.kind === 'dftname') {
-                kids.push(new D.Paragraph({ children: [new D.TextRun({ text: it.html.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>'), font: it.dftx ? AF : E.body.font, size: it.dftx ? 22 : Math.round(E.body.size * 2), bold: true })],
+                kids.push(new D.Paragraph({ children: [new D.TextRun({ text: unesc(it.html), font: it.dftx ? AF : E.body.font, size: it.dftx ? 22 : Math.round(E.body.size * 2), bold: true })],
                     alignment: D.AlignmentType.CENTER, keepNext: true, spacing: it.dftx ? { before: 240, after: 160 } : { before: after * 2, after },
                     shading: { type: D.ShadingType.CLEAR, fill: 'DAE9F7', color: 'auto' }, border: { top: { style: D.BorderStyle.SINGLE, size: 6, color: '7F7F7F', space: 1 } } }));
                 continue;
