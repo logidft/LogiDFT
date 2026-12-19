@@ -136,7 +136,7 @@
     function renderDetail() {
         const box = $('#jdDetail');
         const r = rec(S.sel);
-        if (S.viewer) { try { S.viewer.clear(); } catch (e) { /* ignore */ } S.viewer = null; }
+        dropViewer();
         if (!r) { box.innerHTML = `<div class="jd-hint"><b>How it works</b><ol><li>Add the output files of a project (all of them).</li><li>Each job is checked: finished, converged, imaginary frequencies for its type, bonds changed, spin, duplicates, mixed levels of theory, missing frequency or IRC jobs.</li><li>Pick a job to see what is wrong and download a corrected input.</li></ol></div>`; return; }
         const p = r.p, lv = r.level || {};
         const fixable = r.issues.filter(i => i.fix);
@@ -186,37 +186,44 @@ ${out.warn ? `<p class="jd-warnline">${esc(out.warn)}</p>` : ''}
         return `<h4>Transition-state check</h4>
 <p class="jd-small">The imaginary mode (${f ? f.toFixed(1) : '?'} cm⁻¹) moves these atom pairs most (distance change over ±0.3 Å along the mode). The first one or two should be the bonds of your reaction.</p>
 <table class="jd-modes"><thead><tr><th>Atoms</th><th>Distance</th><th>Change</th><th></th></tr></thead><tbody>${rows}</tbody></table>
-<div class="jd-vwrap"><div class="jd-viewer" id="jdViewer" aria-label="Transition state with the imaginary mode"></div><span class="jd-vcap">Arrows: the imaginary mode. Click two atoms to check your intended bond.</span></div>
+<div class="jd-vbar"><label>Style <select id="jdStyle" aria-label="3D style"><option value="pub">Publication</option><option value="ballstick">Ball &amp; Stick</option><option value="stick">Stick</option><option value="sphere">Spacefill</option></select></label><label>Labels <select id="jdLabels" aria-label="Atom labels"><option value="symnum">Element + number</option><option value="number">Number</option><option value="none">None</option></select></label><button type="button" class="jd-b sm" data-jd="vib" id="jdVib" aria-pressed="false">Animate Mode</button></div>
+<div class="jd-vwrap"><div class="jd-viewer" id="jdViewer" aria-label="Transition state with the imaginary mode"></div><span class="jd-vcap">Animate Mode shows the imaginary mode. Click two atoms (when not animating) to check your intended bond.</span></div>
 <div class="jd-row jd-expect"><label>Intended bond: atoms <input type="number" id="jdA1" min="1" max="${at.length}" inputmode="numeric"> and <input type="number" id="jdA2" min="1" max="${at.length}" inputmode="numeric"></label><button type="button" class="jd-b sm" data-jd="verify">Check</button></div>
 <p id="jdVerdict" class="jd-small" aria-live="polite"></p>
 <div class="jd-row"><button type="button" class="jd-b sm" data-jd="fix" data-code="qrc-f">QRC Forward</button><button type="button" class="jd-b sm" data-jd="fix" data-code="qrc-r">QRC Backward</button><button type="button" class="jd-b sm" data-jd="fix" data-code="irc">IRC Input</button></div>
 <p class="jd-small jd-dim">QRC: the TS pushed along its mode both ways and optimised; the two minima it falls into show what it connects (a quick alternative to an IRC).</p>`;
     }
+    // the TS in Analyse's 3D viewer (NS.MolViewer, used as it is): the Publication style by default, mode animation
+    const VIEW = { style: 'pub', labels: 'symnum', hideH: false, bg: 'blender', spin: false, measure: false };
+    function dropViewer() {
+        if (S.viewer) { try { S.viewer.destroy(); } catch (e) { /* ignore */ } S.viewer = null; }
+    }
     function drawTS(r) {
-        const el = $('#jdViewer'); if (!el || !root.$3Dmol) { if (el) el.innerHTML = '<p class="jd-small jd-dim">3D view unavailable (the 3D library did not load).</p>'; return; }
-        const at = r.last, m = r.p.imaginaryModes[0].disp;
-        const light = doc.documentElement.getAttribute('data-theme') === 'light';
-        const v = root.$3Dmol.createViewer(el, { backgroundColor: light ? '#f4f4f4' : '#1b1b1b', antialias: true });
-        const xyz = `${at.length}\n\n` + at.map(a => `${a.el} ${a.x} ${a.y} ${a.z}`).join('\n');
-        v.addModel(xyz, 'xyz');
-        v.setStyle({}, { stick: { radius: 0.13 }, sphere: { scale: 0.22 } });
-        const big = Math.max(...m.map(d => Math.hypot(d[0], d[1], d[2]))) || 1, s = 1.4 / big;
-        m.forEach((d, i) => {
-            const len = Math.hypot(d[0], d[1], d[2]) * s; if (len < 0.15) return;
-            const a = at[i];
-            v.addArrow({ start: { x: a.x, y: a.y, z: a.z }, end: { x: a.x + d[0] * s, y: a.y + d[1] * s, z: a.z + d[2] * s }, radius: 0.09, color: '#f5921e', mid: 0.7 });
-        });
-        at.forEach((a, i) => v.addLabel(String(i + 1), { position: { x: a.x, y: a.y, z: a.z }, fontSize: 10, fontColor: light ? '#222' : '#eee', backgroundOpacity: 0, inFront: true, showBackground: false }));
-        v.setClickable({}, true, atom => {
-            const i = atom.serial !== undefined ? atom.serial : atom.index;
-            S.pick = S.pick.concat([i]).slice(-2);
-            const a1 = $('#jdA1'), a2 = $('#jdA2');
-            if (a1 && S.pick[0] !== undefined) a1.value = S.pick[0] + 1;
-            if (a2 && S.pick[1] !== undefined) a2.value = S.pick[1] + 1;
-            if (S.pick.length === 2) verify(r);
-        });
-        v.zoomTo(); v.render();
-        S.viewer = v;
+        const el = $('#jdViewer');
+        if (!el || !root.$3Dmol || !NS.MolViewer) { if (el) el.innerHTML = '<p class="jd-small jd-dim">3D view unavailable (the 3D library did not load).</p>'; return; }
+        dropViewer();
+        VIEW.bg = doc.documentElement.getAttribute('data-theme') === 'light' ? 'blenderlight' : 'blender';
+        const file = { title: r.fileName, atoms: r.p.atoms, imaginaryModes: r.p.imaginaryModes || [] };
+        const pickable = () => {
+            if (!S.viewer || S.viewer.vibrating) return;
+            S.viewer.viewer.setClickable({}, true, atom => {
+                const i = S.viewer.matchAtom(atom); if (i < 0) return;
+                S.pick = S.pick.concat([i]).slice(-2);
+                const a1 = $('#jdA1'), a2 = $('#jdA2');
+                if (a1 && S.pick[0] !== undefined) a1.value = S.pick[0] + 1;
+                if (a2 && S.pick[1] !== undefined) a2.value = S.pick[1] + 1;
+                if (S.pick.length === 2) verify(r);
+            });
+        };
+        try {
+            S.viewer = new NS.MolViewer(file, el, VIEW, {
+                onVibrationChange: on => { const b = $('#jdVib'); if (b) { b.setAttribute('aria-pressed', String(on)); b.textContent = on ? 'Stop' : 'Animate Mode'; } if (!on) pickable(); }
+            });
+        } catch (e) { el.innerHTML = '<p class="jd-small jd-dim">3D view unavailable.</p>'; return; }
+        const st = $('#jdStyle'), lb = $('#jdLabels');
+        if (st) st.value = VIEW.style;
+        if (lb) lb.value = VIEW.labels;
+        pickable();
         S.pick = [];
     }
     function verify(r) {
@@ -296,7 +303,8 @@ ${ends ? `<ul class="jd-ends">${ends}</ul>` : ''}`;
         'dl-fix': () => { if (S.lastFix) download(S.lastFix.name, S.lastFix.text); },
         'copy-fix': () => { if (!S.lastFix) return; const ta = $('#jdFix textarea'); try { root.navigator.clipboard.writeText(S.lastFix.text).then(() => toast('Copied', 'success'), () => { ta.select(); doc.execCommand('copy'); }); } catch (e) { ta.select(); doc.execCommand('copy'); } },
         'close-fix': () => { S.fixOpen = null; $('#jdFix').innerHTML = ''; },
-        verify: () => { const r = rec(S.sel); if (r) verify(r); }
+        verify: () => { const r = rec(S.sel); if (r) verify(r); },
+        vib: () => { if (S.viewer) S.viewer.toggleVibration(); }
     };
     function bind() {
         const main = $('#jdMain');
@@ -306,6 +314,10 @@ ${ends ? `<ul class="jd-ends">${ends}</ul>` : ''}`;
             const tr = e.target.closest('#jdRows tr[data-id]'); if (tr) { S.sel = tr.dataset.id; S.fixOpen = null; render(); }
         });
         $('#jdFile').addEventListener('change', e => { readFiles(e.target.files); e.target.value = ''; });
+        main.addEventListener('change', e => {
+            if (e.target.id === 'jdStyle' && S.viewer) { VIEW.style = e.target.value; S.viewer.set('style', VIEW.style); S.viewer.syncPub(); }
+            if (e.target.id === 'jdLabels' && S.viewer) { VIEW.labels = e.target.value; S.viewer.set('labels', VIEW.labels); }
+        });
     }
     function step(d) {
         const rows = $$('#jdRows tr[data-id]'); if (!rows.length) return;

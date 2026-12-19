@@ -73,6 +73,8 @@
 .jd-modes th,.jd-modes td{padding:3px 6px;border-bottom:1px solid var(--jd-line);text-align:left}
 .jd-modes tr.jd-top td{font-weight:600}
 .jd-vwrap{position:relative}
+.jd-vbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0}
+.jd-vbar select{height:24px;background:var(--bg0);color:var(--tx);border:1px solid var(--jd-line);border-radius:4px;margin-left:4px}
 .jd-viewer{position:relative;width:100%;height:240px;border:1px solid var(--jd-line);border-radius:6px;overflow:hidden}
 .jd-vcap{display:block;font-size:10.5px;color:var(--tx2);margin-top:3px}
 .jd-expect input{width:54px;height:24px;margin:0 2px;padding:0 4px;background:var(--bg0);color:var(--tx);border:1px solid var(--jd-line);border-radius:4px}

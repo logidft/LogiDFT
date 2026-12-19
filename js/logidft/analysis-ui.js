@@ -327,7 +327,7 @@
         const pt = l && l.path.points[ui.pathIdx];
         if (!pt || !pt.atoms) return;
         const light = BL().state.settings.vpBg === 'light';
-        try { pathViewer = new NS.MolViewer({ title: 'point', atoms: pt.atoms, imaginaryModes: [] }, el, { style: 'ballstick', labels: 'none', hideH: false, bg: light ? 'blenderlight' : 'blender', spin: false, measure: false }, {}); } catch (e) { pathViewer = null; }
+        try { pathViewer = new NS.MolViewer({ title: 'point', atoms: pt.atoms, imaginaryModes: [] }, el, { style: 'pub', labels: 'none', hideH: false, bg: light ? 'blenderlight' : 'blender', spin: false, measure: false }, {}); } catch (e) { pathViewer = null; }
     }
 
     function bestOrbitalLog(sp) {
