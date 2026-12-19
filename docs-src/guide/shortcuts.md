@@ -28,3 +28,4 @@ On a Mac, use <kbd>⌘</kbd> for <kbd>Ctrl</kbd>.
 | --- | --- |
 | <kbd>Ctrl</kbd>+<kbd>K</kbd> | Search compounds, data and text |
 | <kbd>Ctrl</kbd>+<kbd>V</kbd> | Paste a spectrum picture into the selected compound |
+| <kbd>Ctrl</kbd>+mouse wheel | Zoom the pages in or out, around the pointer (a trackpad pinch works too) |

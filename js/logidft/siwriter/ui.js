@@ -75,7 +75,7 @@
   </aside>
   <section class="sw-col sw-mid" aria-label="Page preview">
     <div class="sw-ctb">
-      <button type="button" class="sw-bt sm" data-sw="zoom-out" title="Zoom out" aria-label="Zoom out">−</button><span id="swZoom" class="sw-mini">100%</span><button type="button" class="sw-bt sm" data-sw="zoom-in" title="Zoom in" aria-label="Zoom in">+</button>
+      <button type="button" class="sw-bt sm" data-sw="zoom-out" title="Zoom out (Ctrl + mouse wheel)" aria-label="Zoom out">−</button><span id="swZoom" class="sw-mini">100%</span><button type="button" class="sw-bt sm" data-sw="zoom-in" title="Zoom in (Ctrl + mouse wheel)" aria-label="Zoom in">+</button>
       <button type="button" class="sw-bt sm" data-sw="zoom-fit" title="Fit the page width">Fit</button>
       <span class="r"><span id="swPageInfo" class="sw-mini"></span><button type="button" class="sw-bt sm" data-sw="page-prev" title="Previous page" aria-label="Previous page">◀</button><button type="button" class="sw-bt sm" data-sw="page-next" title="Next page" aria-label="Next page">▶</button></span>
     </div>
@@ -522,6 +522,20 @@
         if (tag.textContent !== css) tag.textContent = css;
     }
 
+    // Zoom without re-paginating; keeps the point at (cx, cy) in the preview still.
+    function setZoom(z, cx, cy) {
+        const host = $('#swPages'); if (!host) return;
+        z = Math.max(0.4, Math.min(2, +(+z).toFixed(2)));
+        const old = S.zoom; if (z === old) return;
+        const r = host.getBoundingClientRect();
+        const x = cx == null ? host.clientWidth / 2 : cx - r.left, y = cy == null ? host.clientHeight / 2 : cy - r.top;
+        const ax = host.scrollLeft + x, ay = host.scrollTop + y, f = z / old;
+        S.zoom = z;
+        $$('.sw-page', host).forEach(pg => { pg.style.zoom = z; });
+        $('#swZoom').textContent = Math.round(z * 100) + '%';
+        host.scrollLeft = ax * f - x; host.scrollTop = ay * f - y;
+        updatePageNav();
+    }
     function renderPreview() {
         const host = $('#swPages'); if (!host || $('#siwMain').hidden) return;
         applyStyleCSS();
@@ -1544,9 +1558,9 @@
         'ref-del': t => { const p = P(), r = p.references[Number(t.dataset.i)]; if (!r || !root.confirm(`Delete reference ${Number(t.dataset.i) + 1}? Citations of it will show as errors.`)) return; p.references.splice(Number(t.dataset.i), 1); S.keepScroll = true; changed(true); },
         'ref-up': t => { const a = P().references, i = Number(t.dataset.i); if (i > 0) { [a[i - 1], a[i]] = [a[i], a[i - 1]]; S.keepScroll = true; changed(true); } },
         'ref-down': t => { const a = P().references, i = Number(t.dataset.i); if (i < a.length - 1) { [a[i + 1], a[i]] = [a[i], a[i + 1]]; S.keepScroll = true; changed(true); } },
-        'zoom-in': () => { S.zoom = Math.min(2, +(S.zoom + 0.1).toFixed(2)); renderPreview(); },
-        'zoom-out': () => { S.zoom = Math.max(0.4, +(S.zoom - 0.1).toFixed(2)); renderPreview(); },
-        'zoom-fit': () => { const w = $('#swPages').clientWidth - 40; S.zoom = Math.max(0.4, Math.min(2, +(w / 595).toFixed(2))); renderPreview(); },
+        'zoom-in': () => setZoom(S.zoom + 0.1),
+        'zoom-out': () => setZoom(S.zoom - 0.1),
+        'zoom-fit': () => { const w = $('#swPages').clientWidth - 40; setZoom(w / 595); },
         'save': () => saveProject(),
         'open': () => $('#swOpen').click(),
         'new': () => {
@@ -1866,6 +1880,13 @@
             const goc = e.target.closest('[data-goc]');
             if (goc) select({ kind: 'compound', cid: goc.dataset.goc }, { keepTab: S.tab === 'spectra' });
         });
+        // Ctrl/Cmd + mouse wheel (and trackpad pinch) zooms the page preview.
+        $('#swPages').addEventListener('wheel', e => {
+            if (!e.ctrlKey && !e.metaKey) return;
+            e.preventDefault();
+            const d = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY;
+            setZoom(S.zoom * Math.exp(-Math.max(-100, Math.min(100, d)) * 0.001), e.clientX, e.clientY);
+        }, { passive: false });
         $('#swPages').addEventListener('scroll', () => { if (!S.navT) S.navT = root.requestAnimationFrame(() => { S.navT = 0; updatePageNav(); }); }, { passive: true });
         // spectra: drop files anywhere in the workspace, or paste a copied picture (MestReNova, ChemDraw)
         main.addEventListener('dragover', e => { if (e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files')) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; main.classList.add('sw-dropping'); } });

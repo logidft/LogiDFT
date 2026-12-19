@@ -5,7 +5,7 @@ The **SI Writer** workspace writes the Supporting Information of a synthesis pap
 ## The screen
 
 - **Outline** (left): title page, table of contents, sections and compounds. Search it with <kbd>Ctrl</kbd>+<kbd>K</kbd>. Coloured dots show each compound's state: procedure, data complete, spectra, needs attention. The panel button in the Outline header hides the outline to a slim strip, so the pages get more room; the same button on the strip brings it back.
-- **Pages** (middle): the SI as it will print, page by page. Click a block to edit it.
+- **Pages** (middle): the SI as it will print, page by page. Click a block to edit it. Zoom with **−** / **+** / **Fit** above the pages, or hold <kbd>Ctrl</kbd> and turn the mouse wheel (40% to 200%).
 - **Inspector** (right): the first tab edits what is selected (the title page, a compound or a paragraph), then **Spectra**, **Links**, **Style**, **Export**, **Checks** and **Review**.
 
 ## Starting
