@@ -76,7 +76,7 @@
 
         // ---- review: Word comments on blocks, suggested fixes as tracked changes
         const notes = (review && review.comments) || [];
-        const NORUN = new Set(['ph', 'trow', 'fig', 'space', 'dftfig', 'table', 'dftname', 'dftrows', 'dftco']);
+        const NORUN = new Set(['ph', 'trow', 'fig', 'space', 'dftfig', 'table', 'dftname', 'dftrows', 'dftco', 'dftp', 'dftcap', 'dftbl']);
         const plain = h => String(h || '').replace(/<[^>]*>/g, '').replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&').replace(/\u00a0/g, ' ');
         const usable = i => !NORUN.has(items[i].kind) && !items[i].rep;
         const startsAt = {}, endsAt = {}, fixesAt = {};
@@ -200,9 +200,18 @@
             };
             let runs;
             if (it.kind === 'space') { kids.push(new D.Paragraph({ children: [], spacing: { before: Math.round(it.h * TWIP_PER_PT), after: 0 }, pageBreakBefore: !!it.breakBefore })); continue; }
+            // the DFT section from Analyse, with the paragraph settings of Analyse's own Word export (Arial 11 pt ...)
+            const AF = 'Arial', unesc = t => String(t).replace(/<[^>]*>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+            if (it.kind === 'dftp') { kids.push(new D.Paragraph({ children: [new D.TextRun({ text: unesc(it.html), font: AF, size: 22 })], alignment: D.AlignmentType.JUSTIFIED, spacing: { line: 360, after: 160 }, keepNext: !!it.keepNext, pageBreakBefore: !!it.breakBefore })); continue; }
+            if (it.kind === 'dftcap') { kids.push(new D.Paragraph({ children: [new D.TextRun({ text: unesc(it.html), font: AF, size: 18, bold: true })], alignment: D.AlignmentType.JUSTIFIED, spacing: { line: 240, after: 240 } })); continue; }
+            if (it.kind === 'dftbl') {
+                kids.push(new D.Paragraph({ children: [new D.TextRun({ text: '\u2022\t', font: AF, size: 22 }), new D.TextRun({ text: unesc(it.html), font: AF, size: 22, bold: true })],
+                    indent: { left: 360, hanging: 360 }, tabStops: [{ type: D.TabStopType.LEFT, position: 360 }], spacing: { before: 120, after: 120 }, keepNext: true }));
+                continue;
+            }
             if (it.kind === 'dftfig') {
                 const data = await images('dft:fig');
-                if (data) kids.push(new D.Paragraph({ children: [new D.ImageRun({ data, transformation: { width: Math.round(it.w * PX_PER_PT), height: Math.round(it.h * PX_PER_PT) } })], alignment: D.AlignmentType.CENTER, keepNext: !!it.keepNext, spacing: { before: after, after } }));
+                if (data) kids.push(new D.Paragraph({ children: [new D.ImageRun({ data, transformation: { width: Math.round(it.w * PX_PER_PT), height: Math.round(it.h * PX_PER_PT) } })], alignment: D.AlignmentType.CENTER, keepNext: !!it.keepNext, spacing: it.dftx ? { before: 120, after: 60 } : { before: after, after } }));
                 continue;
             }
             if (it.kind === 'table') {
@@ -211,7 +220,7 @@
                 const cell = (t, head) => new D.TableCell({
                     borders: { top: rule, bottom: rule, left: none, right: none }, width: { size: cw, type: D.WidthType.DXA }, margins: { top: 50, bottom: 50, left: 100, right: 100 },
                     shading: head ? { type: D.ShadingType.CLEAR, fill: 'DAE9F7', color: 'auto' } : undefined,
-                    children: [new D.Paragraph({ alignment: D.AlignmentType.CENTER, children: [new D.TextRun({ text: t, font: E.body.font, size: Math.round((E.body.size - 1) * 2), bold: !!head })] })]
+                    children: [new D.Paragraph({ alignment: D.AlignmentType.CENTER, children: [new D.TextRun({ text: t, font: it.dftx ? AF : E.body.font, size: it.dftx ? 20 : Math.round((E.body.size - 1) * 2), bold: !!head })] })]
                 });
                 kids.push(new D.Table({ width: { size: total, type: D.WidthType.DXA }, columnWidths: it.head.map(() => cw),
                     rows: [new D.TableRow({ tableHeader: true, children: it.head.map(t => cell(t, true)) })].concat(it.rows.map(r => new D.TableRow({ cantSplit: true, children: r.map(c => cell(c)) }))) }));
@@ -219,13 +228,13 @@
                 continue;
             }
             if (it.kind === 'dftname') {
-                kids.push(new D.Paragraph({ children: [new D.TextRun({ text: it.html.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>'), font: E.body.font, size: Math.round(E.body.size * 2), bold: true })],
-                    alignment: D.AlignmentType.CENTER, keepNext: true, spacing: { before: after * 2, after },
+                kids.push(new D.Paragraph({ children: [new D.TextRun({ text: it.html.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>'), font: it.dftx ? AF : E.body.font, size: it.dftx ? 22 : Math.round(E.body.size * 2), bold: true })],
+                    alignment: D.AlignmentType.CENTER, keepNext: true, spacing: it.dftx ? { before: 240, after: 160 } : { before: after * 2, after },
                     shading: { type: D.ShadingType.CLEAR, fill: 'DAE9F7', color: 'auto' }, border: { top: { style: D.BorderStyle.SINGLE, size: 6, color: '7F7F7F', space: 1 } } }));
                 continue;
             }
             if (it.kind === 'dftrows' || it.kind === 'dftco') {
-                const sz = Math.round(E.body.size * 2), line = { line: 259, after: Math.round(after * 0.6) };
+                const sz = it.dftx ? 22 : Math.round(E.body.size * 2), line = { line: 259, after: it.dftx ? 160 : Math.round(after * 0.6) }, FT = it.dftx ? AF : E.body.font;
                 const tr = (children, tabStops, keep) => kids.push(new D.Paragraph({ children, tabStops, keepNext: keep, keepLines: true, spacing: line }));
                 const T = D.TabStopType;
                 let pic = [];
@@ -236,17 +245,17 @@
                             verticalPosition: { relative: D.VerticalPositionRelativeFrom.PARAGRAPH, offset: 0 }, wrap: { type: D.TextWrappingType.NONE }, allowOverlap: true } })];
                 }
                 if (it.kind === 'dftrows') {
-                    it.lines.forEach(l => {
-                        const runs = l.t !== undefined ? [new D.TextRun({ text: l.t, font: E.body.font, size: sz })]
-                            : [new D.TextRun({ children: [l.l, new D.Tab(), l.v], font: E.body.font, size: sz })];
-                        tr(runs, [{ type: T.LEFT, position: l.w === 'e' ? 2300 : 4896 }], true);
+                    it.lines.forEach((l, n) => {
+                        const runs = l.t !== undefined ? [new D.TextRun({ text: l.t, font: FT, size: sz })]
+                            : [new D.TextRun({ children: [l.l, new D.Tab(), l.v], font: FT, size: sz })];
+                        tr(n === 0 ? runs.concat(pic) : runs, [{ type: T.LEFT, position: l.w === 'e' ? 2300 : 4896 }], true);
                     });
-                    tr([new D.TextRun({ text: it.dots, font: E.body.font, size: sz })], [], true);
-                    tr([new D.TextRun({ children: [new D.Tab(), 'Cartesian Coordinates'], font: E.body.font, size: sz })], [{ type: T.LEFT, position: 980 }], true);
-                    tr([new D.TextRun({ text: it.dots, font: E.body.font, size: sz })], [], true);
+                    tr([new D.TextRun({ text: it.dots, font: FT, size: sz })], [], true);
+                    tr([new D.TextRun({ children: [new D.Tab(), 'Cartesian Coordinates'], font: FT, size: sz })], [{ type: T.LEFT, position: 980 }], true);
+                    tr([new D.TextRun({ text: it.dots, font: FT, size: sz })], [], true);
                 } else {
                     const cols = [{ type: T.CENTER, position: 374 }, { type: T.RIGHT, position: 2074 }, { type: T.RIGHT, position: 3269 }, { type: T.RIGHT, position: 4421 }];
-                    it.coords.forEach((c, n) => tr([new D.TextRun({ children: [new D.Tab(), c[0], new D.Tab(), c[1], new D.Tab(), c[2], new D.Tab(), c[3]], font: E.body.font, size: sz })].concat(n === 0 ? pic : []), cols, false));
+                    it.coords.forEach((c, n) => tr([new D.TextRun({ children: [new D.Tab(), c[0], new D.Tab(), c[1], new D.Tab(), c[2], new D.Tab(), c[3]], font: FT, size: sz })].concat(n === 0 ? pic : []), cols, it.dftx ? n < 2 : false));
                 }
                 continue;
             }

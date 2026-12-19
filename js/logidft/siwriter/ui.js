@@ -234,8 +234,8 @@
 
     // ------------------------------------------------------------------ preview: document items
     // kind: what the block is (Word paragraph type and style element); el: the Style tab element it uses
-    const EL_OF = { pc: 'body', dftfig: 'body', dftname: 'body', dftrows: 'body', dftco: 'body', table: 'body', p: 'body', ttl: 'body', toc: 'body', space: 'body', h1: 'h1', h2: 'h2', cn: 'cn', bl: 'bl', blc: 'bl', cap: 'cap', img: 'cap', ref: 'ref', ph: 'body' };
-    const CLS_OF = { pc: 'blk clab', dftfig: 'blk dftfig', dftname: 'blk dftname', dftrows: 'blk dftrows', dftco: 'blk dftco', table: 'blk dfttabw', p: 'blk', ttl: 'blk ttl', toc: 'blk toc', space: 'sp', h1: 'blk h1', h2: 'blk h2', cn: 'blk cn', bl: 'blk bl tight', blc: 'blk bl cont', cap: 'blk cap', img: 'blk img', ref: 'blk ref', ph: 'blk', fig: 'blk fig', trow: 'blk trow', tcap: 'blk cap tcap' };
+    const EL_OF = { pc: 'body', dftp: 'body', dftcap: 'cap', dftbl: 'bl', dftfig: 'body', dftname: 'body', dftrows: 'body', dftco: 'body', table: 'body', p: 'body', ttl: 'body', toc: 'body', space: 'body', h1: 'h1', h2: 'h2', cn: 'cn', bl: 'bl', blc: 'bl', cap: 'cap', img: 'cap', ref: 'ref', ph: 'body' };
+    const CLS_OF = { pc: 'blk clab', dftp: 'blk dftp', dftcap: 'blk dftcap', dftbl: 'blk dftbl', dftfig: 'blk dftfig', dftname: 'blk dftname', dftrows: 'blk dftrows', dftco: 'blk dftco', table: 'blk dfttabw', p: 'blk', ttl: 'blk ttl', toc: 'blk toc', space: 'sp', h1: 'blk h1', h2: 'blk h2', cn: 'blk cn', bl: 'blk bl tight', blc: 'blk bl cont', cap: 'blk cap', img: 'blk img', ref: 'blk ref', ph: 'blk', fig: 'blk fig', trow: 'blk trow', tcap: 'blk cap tcap' };
     const aid = anchor => { if (!anchor) return ''; if (!S.aids[anchor]) S.aids[anchor] = 'swa' + (++S.aidN); return S.aids[anchor]; };
     const style = () => P().style;
     const geom = () => SIW.style.geom(style());
@@ -363,37 +363,60 @@
         const vb = /viewBox="[\d.\-]+ [\d.\-]+ ([\d.]+) ([\d.]+)"/.exec(svg || ''), inch = / width="([\d.]+)in" height="([\d.]+)in"/.exec(svg || '');
         return inch ? { w: +inch[1] * 72, h: +inch[2] * 72 } : vb ? { w: +vb[1], h: +vb[2] } : null;
     };
+    /** Element ids inside an SVG made unique (gradients, clip paths): the same drawing also sits, hidden, in Analyse. */
+    let svgSeq = 0;
+    const uniqSvg = svg => {
+        const pre = 'sw' + (++svgSeq).toString(36) + '_';
+        return String(svg).replace(/\bid="([^"]+)"/g, (m, id) => `id="${pre}${id}"`).replace(/url\(#([^)]+)\)/g, (m, id) => `url(#${pre}${id})`).replace(/(xlink:)?href="#([^"]+)"/g, (m, x, id) => `${x || ''}href="#${pre}${id}"`);
+    };
+    /**
+     * The DFT section exactly as Analyse's SI tab lays it out (and exports it to Word): Arial 11 pt, methods on an 18 pt line,
+     * 9 pt bold caption, 10 pt table, 13 pt lines 8 pt apart, the structure at the top right of its block. The SI Writer's
+     * Style tab does not restyle it (dftx).
+     */
     function dftItems(p, s) {
         const k = 's:' + s.id, A = NS.AnalyseSI;
         if (p.settings.dftFromAnalyse === false) return [];
         const src = A && A.preview ? A.preview() : null;
         if (!src) return [{ k, kind: 'ph', html: '<span class="swph">No calculations loaded in the Analyse workspace. Load the frequency and single-point logs there and this section fills itself: methods, energy profile, energies and coordinates.</span>' }];
-        const m = src.m, G = geom(), out = [];
-        if (m.methods) m.methods.split(/\n+/).filter(t => t.trim()).forEach(t => out.push({ k, kind: 'p', html: esc(t) }));
+        const m = src.m, G = geom(), out = [], x = { dftx: true };
+        // text widths in Arial 11 pt, to see whether the structure fits beside the energies (Analyse's page is wider than A4)
+        const cx = (dftItems.cv = dftItems.cv || doc.createElement('canvas')).getContext('2d'); cx.font = '11px Arial, Helvetica, sans-serif';
+        const tw = t => cx.measureText(String(t || '')).width;
+        if (m.methods) m.methods.split(/\n+/).filter(t => t.trim()).forEach(t => out.push(Object.assign({ k, kind: 'dftp', html: esc(t) }, x)));
         if (src.figureSvg) {
             const sz = svgSize(src.figureSvg) || { w: 600, h: 360 };
-            const w = Math.round(G.bodyW), h = Math.round(w * sz.h / sz.w);
-            out.push({ k, kind: 'dftfig', w, h, keepNext: !!m.caption, html: `<div class="dftsvg" style="width:${w}px;height:${h}px">${src.figureSvg}</div>` });
+            const w = Math.round(G.bodyW), h = Math.round(w * sz.h / sz.w);   // full text width, as Analyse's preview and PDF
+            out.push(Object.assign({ k, kind: 'dftfig', w, h, keepNext: !!m.caption, html: `<div class="dftsvg" style="width:${w}px;height:${h}px">${uniqSvg(src.figureSvg)}</div>` }, x));
         }
-        if (m.caption) out.push({ k, kind: 'cap', html: `<b>${esc(m.caption)}</b>` });
+        if (m.caption) out.push(Object.assign({ k, kind: 'dftcap', html: esc(m.caption) }, x));
         if (m.spRows.length) {
-            out.push({ k, kind: 'bl', keepNext: true, html: '<b>Single-point energies</b>' });
-            out.push({ k, kind: 'table', head: m.spHead, rows: m.spRows, html: `<table class="dfttab"><thead><tr>${m.spHead.map(t => `<th>${esc(t)}</th>`).join('')}</tr></thead><tbody>${m.spRows.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>` });
+            out.push(Object.assign({ k, kind: 'dftbl', keepNext: true, html: 'Single-point energies' }, x));
+            out.push(Object.assign({ k, kind: 'table', head: m.spHead, rows: m.spRows, html: `<table class="dfttab"><thead><tr>${m.spHead.map(t => `<th>${esc(t)}</th>`).join('')}</tr></thead><tbody>${m.spRows.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>` }, x));
         }
-        if (m.blocks.length) out.push({ k, kind: 'bl', keepNext: true, html: `<b>${esc(m.coordTitle)}</b>` });
+        if (m.blocks.length) out.push(Object.assign({ k, kind: 'dftbl', keepNext: true, html: esc(m.coordTitle) }, x));
         m.blocks.forEach((b, i) => {
             const g = 'dft:' + i, row = (l, v) => `<div class="dr"><span class="dl">${esc(l)}</span><span>${esc(v)}</span></div>`;
             const ps = b.svg ? svgSize(b.svg) : null;
-            out.push({ k, g, kind: 'dftname', keepNext: true, html: esc(b.name) });
+            out.push(Object.assign({ k, g, kind: 'dftname', keepNext: true, html: esc(b.name) }, x));
             const lines = [{ t: b.imag }, { l: b.energy[0], v: b.energy[1], w: 'e' }].concat(b.rows.map(r => ({ l: r[0], v: r[1] + (r[2] || '') })));
-            out.push({ k, g, kind: 'dftrows', keepNext: true, block: b, lines, dots: m.dots,
-                html: `<div class="dr">${esc(b.imag)}</div>` + `<div class="dr e"><span class="dl">${esc(b.energy[0])}</span><span>${esc(b.energy[1])}</span></div>`
+            // the structure floats at the top right, beside the energies, as in Analyse; when the page is too narrow for that
+            // it is made up to a quarter smaller, and failing that it goes beside the coordinates (always room there)
+            let top = null, side = null;
+            if (ps) {
+                const widest = Math.max(tw(b.imag), 115.2 + tw(b.energy[1]), ...b.rows.map(r => 244.8 + tw(r[1] + (r[2] || ''))));
+                const avail = G.bodyW - widest - 8, f = Math.min(1, avail / ps.w);
+                if (f >= 0.75) top = { w: ps.w * f, h: ps.h * f }; else side = ps;
+            }
+            const picHTML = q => `<div class="dftpic" style="width:${Math.round(q.w)}px;height:${Math.round(q.h)}px">${uniqSvg(b.svg)}</div>`;
+            out.push(Object.assign({ k, g, kind: 'dftrows', keepNext: true, block: b, lines, dots: m.dots, sidx: i, pic: top,
+                html: (top ? picHTML(top) : '') + `<div class="dr">${esc(b.imag)}</div>` + `<div class="dr e"><span class="dl">${esc(b.energy[0])}</span><span>${esc(b.energy[1])}</span></div>`
                     + b.rows.map(r => row(r[0], r[1] + (r[2] || ''))).join('')
-                    + `<div class="ddots">${m.dots}</div><div class="dcc">Cartesian Coordinates</div><div class="ddots">${m.dots}</div>` });
+                    + `<div class="ddots">${m.dots}</div><div class="dcc">Cartesian Coordinates</div><div class="ddots">${m.dots}</div>` }, x));
             for (let j = 0; j < b.coords.length; j += 12) {
-                const part = b.coords.slice(j, j + 12);
-                const pic = j === 0 && ps ? `<div class="dftpic" style="width:${Math.round(ps.w)}px;height:${Math.round(ps.h)}px">${b.svg}</div>` : '';
-                out.push({ k, g: j === 0 ? g : undefined, kind: 'dftco', coords: part, sidx: i, pic: j === 0 ? ps : null, html: pic + `<div class="dco">${part.map(c => `<span class="a">${esc(c[0])}</span><span>${c[1]}</span><span>${c[2]}</span><span>${c[3]}</span>`).join('')}</div>` });
+                const part = b.coords.slice(j, j + 12), last = j + 12 >= b.coords.length;
+                const sp = j === 0 && side ? side : null;
+                out.push(Object.assign({ k, g: j === 0 ? g : undefined, kind: 'dftco', coords: part, endBlock: last, sidx: i, pic: sp, html: (sp ? picHTML(sp) : '') + `<div class="dco">${part.map(c => `<span class="a">${esc(c[0])}</span><span>${c[1]}</span><span>${c[2]}</span><span>${c[3]}</span>`).join('')}</div>` }, x));
             }
         });
         return out;
@@ -454,7 +477,7 @@
         return items;
     }
     const blockAttrs = it => {
-        const cls = CLS_OF[it.kind] + (it.last ? ' last' : '');
+        const cls = CLS_OF[it.kind] + (it.dftx ? ' dftx' : '') + (it.endBlock ? ' dftend' : '') + (it.last ? ' last' : '');
         return `class="${cls}"${it.css ? ` style="${it.css}"` : it.kind === 'space' ? ` style="height:${it.h}px"` : ''}`;
     };
 

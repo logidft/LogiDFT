@@ -396,3 +396,30 @@ dialog.sw-draw[open]{display:flex}
 .swd-ptb .ic{width:16px;height:16px;display:block;fill:none;stroke:currentColor;stroke-width:1.6}
 .swd-cant{color:var(--sw-warn);font-size:12px}
 #swdLocal>.swd-empty{margin:-4px 0 10px}
+
+/* DFT section from Analyse: Analyse's own SI layout (css/logidft2.css .sid-sheet), in points (1px here = 1pt) */
+.sw-flow .blk.dftx{font-family:Arial,Helvetica,sans-serif!important;font-size:11px!important;font-weight:400;font-style:normal!important;color:#000!important;line-height:13px!important;letter-spacing:0!important}
+.sw-flow .blk.dftx.dftp{text-align:justify!important;line-height:18px!important;padding:0 0 8px}
+.sw-flow .blk.dftx.dftfig{padding:7.5px 0 3px}
+.sw-flow .blk.dftx.dftcap{text-align:justify!important;font-size:9px!important;font-weight:700!important;line-height:12px!important;padding:0 0 12px}
+.sw-flow .blk.dftx.dftbl{font-weight:700!important;padding:7.5px 0 6px 15px;position:relative;text-align:left!important}
+.sw-flow .blk.dftx.dftbl::before{content:'\2022';position:absolute;left:3px}
+.sw-flow .blk.dftx.dfttabw{padding:0 0 8px}
+.sw-flow .blk.dftx .dfttab{font-size:10px;line-height:normal}
+.sw-flow .blk.dftx .dfttab th,.sw-flow .blk.dftx .dfttab td{padding:2.25px 4.5px;border-top:.75px solid #BFBFBF;border-bottom:.75px solid #BFBFBF}
+.sw-flow .blk.dftx.dftname{margin:9px 0 8px!important;padding:.75px 0!important;border-top:.75px solid #7F7F7F;background:#DAE9F7;font-weight:700!important;text-align:center!important}
+.sw-flow .blk.dftx.dftrows{padding:0!important;text-align:left!important}
+.sw-flow .blk.dftx.dftrows .dftpic{float:right;margin:0 0 0 6px}
+.sw-flow .blk.dftx.dftrows .dr{display:flex;margin:0 0 8px;white-space:nowrap}
+.sw-flow .blk.dftx.dftrows .dl{flex:none;width:244.8px}
+.sw-flow .blk.dftx.dftrows .dr.e .dl{width:115.2px}
+.sw-flow .blk.dftx.dftrows .ddots{overflow:hidden;white-space:nowrap;width:219.6px;margin:0 0 8px}
+.sw-flow .blk.dftx.dftrows .dcc{padding-left:49px;margin:0 0 8px}
+.sw-flow .blk.dftx.dftco{padding:0 0 8px!important;text-align:left!important}
+.sw-flow .blk.dftx.dftco.dftend{padding-bottom:14px!important}
+.sw-flow .blk.dftx.dftco + .blk:not(.dftco){margin-top:0}
+.sw-flow .blk.dftx.dftco .dco{display:grid;grid-template-columns:36px 85px 59.8px 57.6px;width:max-content;row-gap:8px}
+.sw-flow .blk.dftx.dftco .dco span{text-align:right}
+.sw-flow .blk.dftx.dftco .dco span.a{text-align:center;padding-right:3.6px}
+.sw-flow .blk.dftx.dftco{position:relative}
+.sw-flow .blk.dftx.dftco .dftpic{position:absolute;right:0;top:0}
