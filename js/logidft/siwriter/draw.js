@@ -15,15 +15,51 @@
     const has = v => v !== undefined && v !== null && String(v).trim() !== '';
     const MAX_ATOMS = 300;
 
-    const RINGS = [[6, 'Benzene', 1], [3, 'Cyclopropane', 0], [4, 'Cyclobutane', 0], [5, 'Cyclopentane', 0], [6, 'Cyclohexane', 0], [7, 'Cycloheptane', 0]];
-    const GROUPS = [['Me', 'C'], ['Et', 'CC'], ['iPr', 'C(C)C'], ['tBu', 'C(C)(C)C'], ['CF₃', 'C(F)(F)F'], ['Ph', 'c1ccccc1'], ['Bn', 'Cc1ccccc1'],
-        ['OMe', 'OC'], ['OH', 'O'], ['NH₂', 'N'], ['NO₂', '[N+](=O)[O-]'], ['CN', 'C#N'], ['CHO', 'C=O'], ['Ac', 'C(C)=O'], ['CO₂Me', 'C(=O)OC'],
-        ['CO₂Et', 'C(=O)OCC'], ['OAc', 'OC(C)=O'], ['NHAc', 'NC(C)=O'], ['Boc', 'C(=O)OC(C)(C)C'], ['Ts', 'S(=O)(=O)c1ccc(C)cc1'],
-        ['OTf', 'OS(=O)(=O)C(F)(F)F'], ['TMS', '[Si](C)(C)C'], ['TBS', '[Si](C)(C)C(C)(C)C'], ['Bpin', 'B1OC(C)(C)C(C)(C)O1']];
-    const TOOLS = [['bond', '／', 'Single bond (click a bond to cycle 1-2-3)'], ['double', '═', 'Double bond'], ['triple', '≡', 'Triple bond'],
-        ['wedge', '◀', 'Wedge bond'], ['hash', '┅', 'Hashed bond'], ['charge+', '+', 'Positive charge'], ['charge-', '−', 'Negative charge'],
-        ['move', 'Move', 'Move atoms'], ['lasso', 'Select', 'Lasso select'], ['erase', 'Erase', 'Erase']];
-    const ELEMENTS = ['C', 'N', 'O', 'S', 'F', 'Cl', 'Br', 'I', 'P', 'B', 'Si', 'H'];
+    // The drawing toolbar is the Builder's (same buttons, icons, order, rings and groups, css/logidft-builder.css);
+    // this is the SI Writer's own copy, so the Builder's code is not touched.
+    const RINGS = [[3, 'Cyclopropane', 0], [4, 'Cyclobutane', 0], [5, 'Cyclopentane', 0], [6, 'Cyclohexane', 0], [7, 'Cycloheptane', 0], [6, 'Benzene', 1]];
+    const GROUPS = [
+        ['Me', 'C', 'Alkyl'], ['Et', 'CC', 'Alkyl'], ['iPr', 'C(C)C', 'Alkyl'], ['tBu', 'C(C)(C)C', 'Alkyl'], ['Cy', 'C1CCCCC1', 'Alkyl'],
+        ['CF₃', 'C(F)(F)F', 'Alkyl'], ['Vinyl', 'C=C', 'Alkyl'], ['Allyl', 'CC=C', 'Alkyl'], ['Ethynyl', 'C#C', 'Alkyl'],
+        ['Ph', 'c1ccccc1', 'Aryl'], ['Bn', 'Cc1ccccc1', 'Aryl'], ['p-Tol', 'c1ccc(C)cc1', 'Aryl'], ['p-Anisyl (PMP)', 'c1ccc(OC)cc1', 'Aryl'],
+        ['Mes', 'c1c(C)cc(C)cc1C', 'Aryl'], ['C₆F₅', 'c1c(F)c(F)c(F)c(F)c1F', 'Aryl'], ['2-Pyridyl', 'c1ccccn1', 'Aryl'],
+        ['OH', 'O', 'Heteroatom'], ['OMe', 'OC', 'Heteroatom'], ['OPh', 'Oc1ccccc1', 'Heteroatom'], ['NH₂', 'N', 'Heteroatom'], ['NMe₂', 'N(C)C', 'Heteroatom'],
+        ['NHAc', 'NC(C)=O', 'Heteroatom'], ['NO₂', '[N+](=O)[O-]', 'Heteroatom'], ['CN', 'C#N', 'Heteroatom'], ['SMe', 'SC', 'Heteroatom'],
+        ['CHO', 'C=O', 'Carbonyl'], ['Ac', 'C(C)=O', 'Carbonyl'], ['CO₂H', 'C(=O)O', 'Carbonyl'], ['CO₂Me', 'C(=O)OC', 'Carbonyl'], ['CO₂Et', 'C(=O)OCC', 'Carbonyl'],
+        ['CONMe₂', 'C(=O)N(C)C', 'Carbonyl'], ['OAc', 'OC(C)=O', 'Carbonyl'], ['Bz', 'C(=O)c1ccccc1', 'Carbonyl'],
+        ['Boc', 'C(=O)OC(C)(C)C', 'Protecting / leaving'], ['Cbz', 'C(=O)OCc1ccccc1', 'Protecting / leaving'], ['Ts', 'S(=O)(=O)c1ccc(C)cc1', 'Protecting / leaving'],
+        ['Ms', 'S(=O)(=O)C', 'Protecting / leaving'], ['OTf', 'OS(=O)(=O)C(F)(F)F', 'Protecting / leaving'], ['TMS', '[Si](C)(C)C', 'Protecting / leaving'],
+        ['TBS', '[Si](C)(C)C(C)(C)C', 'Protecting / leaving'], ['TIPS', '[Si](C(C)C)(C(C)C)C(C)C', 'Protecting / leaving'], ['MOM', 'COC', 'Protecting / leaving'],
+        ['Bpin', 'B1OC(C)(C)C(C)(C)O1', 'B, Si, P'], ['B(OH)₂', 'B(O)O', 'B, Si, P'], ['PPh₃', 'P(c1ccccc1)(c1ccccc1)c1ccccc1', 'B, Si, P'],
+        ['PMe₃', 'P(C)(C)C', 'B, Si, P'], ['PCy₃', 'P(C1CCCCC1)(C1CCCCC1)C1CCCCC1', 'B, Si, P'], ['P(OMe)₃', 'P(OC)(OC)OC', 'B, Si, P']
+    ];
+    const ICON = {
+        undo: '<path d="M9 14L4 9l5-5M4 9h11a5 5 0 010 10h-3"/>', redo: '<path d="M15 14l5-5-5-5M20 9H9a5 5 0 000 10h3"/>',
+        trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>', fit: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
+        copy: '<path d="M8 8h12v12H8zM4 4h12v3M4 4v12h3"/>', clean: '<path d="M4 20l8-8M13 5l6 6-5 5-6-6zM15 3l1 2 2 1-2 1-1 2-1-2-2-1 2-1z"/>',
+        lasso: '<path d="M5 11c0-4 3-7 7-7s8 2 8 5-3 6-8 6c-1 0-2 0-3-.4L7 20l.6-4.200C6 15 5 13 5 11z" stroke-dasharray="3 2.200"/>'
+    };
+    const ic = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICON[n]}</svg>`;
+    const TOOLS = [
+        ['bond', 'Single bond (click a bond to cycle 1-2-3)', '<path d="M5 19L19 5"/>'],
+        ['double', 'Double bond', '<path d="M4 16L16 4M8 20L20 8"/>'],
+        ['triple', 'Triple bond', '<path d="M3 15L15 3M7 19L19 7M11 23L23 11" transform="translate(-1 -1)"/>'],
+        ['wedge', 'Wedge bond (towards you); click again to flip the narrow end', '<path d="M5 19L19 4v8z" fill="currentColor"/>'],
+        ['hash', 'Hashed bond (away from you)', '<path d="M5 19l1-1M8 16l2-2M11 13l3-3M14 10l4-4M17 7l3-3" stroke-width="2.200"/>']
+    ];
+    const ELEMENTS = ['C', 'N', 'O', 'F', 'S', 'Cl', 'Br', 'I', 'P', 'B'];
+    /** Group list as in the Builder: by category, with the person's own fragments (saved in the Builder) first. */
+    function groupOpts() {
+        const cats = [];
+        GROUPS.forEach(g => { if (!cats.includes(g[2])) cats.push(g[2]); });
+        const B3 = NS.builder3d, mine = B3 && B3.state && Array.isArray(B3.state.frags) ? B3.state.frags : [];
+        return (mine.length ? `<optgroup label="My fragments">${mine.map(f => `<option value="u:${esc(f.id)}">${esc(f.name)}</option>`).join('')}</optgroup>` : '')
+            + cats.map(c => `<optgroup label="${esc(c)}">${GROUPS.map((g, i) => (g[2] === c ? `<option value="${i}"${g[0] === 'tBu' ? ' selected' : ''}>${esc(g[0])}</option>` : '')).join('')}</optgroup>`).join('');
+    }
+    const groupSmiles = v => {
+        if (/^u:/.test(v)) { const B3 = NS.builder3d; return B3 && B3.userSmiles ? B3.userSmiles(v) : null; }
+        const g = GROUPS[Number(v)]; return g ? g[1] : null;
+    };
     // The periodic table looks and works like the Builder's (same rows, colour bands, atomic numbers and styles,
     // css/logidft-builder.css); it is the SI Writer's own copy, so the Builder's code is not touched.
     const PT_ROWS = [
@@ -171,12 +207,37 @@
    <input id="swdQ" type="search" autocomplete="off" spellcheck="false" aria-label="Name, CAS number or SMILES to search in PubChem">
    <button type="button" class="sw-bt pri" data-swd="search">Search PubChem</button></div>
   <div class="swd-hits" id="swdHits" aria-live="polite"></div>
-  <div class="swd-tools" id="swdTools">${TOOLS.map(([t, l, ti]) => `<button type="button" class="swd-t" data-swd="tool" data-t="${t}" title="${ti}">${l}</button>`).join('')}<span class="swd-sep"></span>
-   ${ELEMENTS.map(e => `<button type="button" class="swd-t" data-swd="el" data-el="${e}" title="Atom ${e}">${e}</button>`).join('')}<button type="button" class="swd-t swd-ptb" data-swd="pt" id="swdPtBtn" title="Periodic table: pick any element" aria-label="Periodic table" aria-haspopup="dialog">${PT_ICON}</button><span class="swd-sep"></span>
-   <select id="swdRing" aria-label="Ring">${RINGS.map((r, i) => `<option value="${i}">${r[1]}</option>`).join('')}</select><button type="button" class="swd-t" data-swd="ring" title="Place a ring: click empty space, an atom or a bond">Ring</button>
-   <select id="swdGroup" aria-label="Group">${GROUPS.map((g, i) => `<option value="${i}">${g[0]}</option>`).join('')}</select><button type="button" class="swd-t" data-swd="group" title="Attach a group: click an atom">Group</button><span class="swd-sep"></span>
-   <button type="button" class="swd-t" data-swd="undo" title="Undo (Ctrl+Z)">↶</button><button type="button" class="swd-t" data-swd="redo" title="Redo (Ctrl+Y)">↷</button><button type="button" class="swd-t" data-swd="clean" title="Tidy the drawing">Clean-up</button><button type="button" class="swd-t" data-swd="clear" title="Clear the drawing">Clear</button></div>
-  <div class="swd-cv"><canvas id="swdCanvas" aria-label="2D structure drawing"></canvas><p class="swd-hint">Draw here, or paste MOL text or SMILES (Ctrl+V; in ChemDraw: Edit ▸ Copy As ▸ MOL Text). Same tools as the Builder.</p></div>
+  <div class="bph swd-bph"><b>Draw (2D)</b>
+   <button type="button" class="bi" data-swd="undo" title="Undo (Ctrl+Z)">${ic('undo')}Undo</button>
+   <button type="button" class="bi" data-swd="redo" title="Redo (Ctrl+Y)">${ic('redo')}Redo</button>
+   <button type="button" class="bi danger" data-swd="clear" title="Clear the sketch">${ic('trash')}Clear</button></div>
+  <div class="bpal swd-pal" id="swdTools">
+   <div class="brow">${TOOLS.map(t => `<button type="button" class="bt2" data-swd="tool" data-t="${t[0]}" title="${t[1]}" aria-label="${t[1]}"><svg class="ic" viewBox="0 0 24 24">${t[2]}</svg></button>`).join('')}<span class="bsep"></span>
+    <button type="button" class="bt2" data-swd="tool" data-t="move" title="Move atoms (drag). Right-drag or Alt-drag pans, wheel zooms" aria-label="Move atoms"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/></svg></button>
+    <button type="button" class="bt2" data-swd="tool" data-t="erase" title="Erase atom or bond" aria-label="Erase"><svg class="ic" viewBox="0 0 24 24"><path d="M5 15l8-9 6 6-6 7H8zM9 10l6 6"/></svg></button>
+    <button type="button" class="bt2" data-swd="tool" data-t="lasso" title="Lasso: drag a loop around part of the drawing to select it (Shift adds, double-click selects a whole molecule). Then move it by dragging, or copy, flip, rotate or delete it" aria-label="Lasso select"><svg class="ic" viewBox="0 0 24 24">${ICON.lasso}</svg></button>
+    <button type="button" class="bt2" data-swd="tool" data-t="charge+" title="Add positive charge (Shift: negative)">+</button>
+    <button type="button" class="bt2" data-swd="tool" data-t="charge-" title="Add negative charge (Shift: positive)">&minus;</button>
+    <button type="button" class="bt2" data-swd="tool" data-t="radical" title="Radical: click an atom to add an unpaired electron (once = one dot, twice = two dots, three times = none). Shortcut: . while hovering" aria-label="Radical"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.200" fill="currentColor" stroke="none"/><path d="M5 12H3M21 12h-2" /></svg></button></div>
+   <div class="brow">${ELEMENTS.map(e => `<button type="button" class="bt2 el" data-swd="el" data-el="${e}" title="Atom ${e}">${e}</button>`).join('')}
+    <button type="button" class="bt2" data-swd="pt" id="swdPtBtn" title="Periodic table: pick any element" aria-label="Periodic table" aria-haspopup="dialog">${PT_ICON}</button></div>
+   <div class="brow"><button type="button" class="bt2 wide" data-swd="ring" title="Place a ring (click empty space, an atom or a bond)"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3l8 4.600v9.200L12 21l-8-4.200V7.600z"/></svg>Ring</button>
+    <select id="swdRing" class="bsel" aria-label="Ring type">${RINGS.map((r, i) => `<option value="${i}"${i === 5 ? ' selected' : ''}>${r[1]}</option>`).join('')}</select>
+    <button type="button" class="bt2 wide" data-swd="group" title="Attach a functional group: click an atom to bond the group to it, or empty space to place it on its own"><svg class="ic" viewBox="0 0 24 24"><path d="M4 18l5-3 5 3 5-3M9 15V8M9 8l-3-3M9 8l3-3"/></svg>Group</button>
+    <select id="swdGroup" class="bsel" aria-label="Functional group">${groupOpts()}</select>
+    <span class="bsep"></span>
+    <button type="button" class="bt2 wide" data-swd="clean" title="Tidy the 2D drawing">${ic('clean')}Clean-up</button>
+    <button type="button" class="bt2 wide" data-swd="fit" title="Fit the drawing to the window (double-click empty space)">${ic('fit')}Fit</button></div>
+  </div>
+  <div class="swd-cv"><canvas id="swdCanvas" aria-label="2D structure drawing"></canvas>
+   <div class="bselbar" id="swdSelBar" hidden role="toolbar" aria-label="Selection"><b id="swdSelN"></b>
+    <button type="button" class="bi" data-swd="sel-dup" title="Duplicate the selection (Ctrl+C then Ctrl+V)">${ic('copy')}Copy</button>
+    <button type="button" class="bi" data-swd="sel-fliph" title="Mirror left-right">Flip ↔</button>
+    <button type="button" class="bi" data-swd="sel-flipv" title="Mirror top-bottom">Flip ↕</button>
+    <button type="button" class="bi" data-swd="sel-rotl" title="Rotate 15° anticlockwise">Rotate −15°</button>
+    <button type="button" class="bi" data-swd="sel-rotr" title="Rotate 15° clockwise">Rotate +15°</button>
+    <button type="button" class="bi danger" data-swd="sel-del" title="Delete the selection (Del)">${ic('trash')}Delete</button>
+    <button type="button" class="bi" data-swd="sel-none" title="Deselect (Esc)">✕</button></div><p class="swd-hint">Draw here, or paste MOL text or SMILES (Ctrl+V; in ChemDraw: Edit ▸ Copy As ▸ MOL Text). Same tools as the Builder.</p></div>
  </div>
  <div class="swd-r">
   <div class="swd-sec">Worked Out from the Drawing <span class="swd-badge ok">offline, nothing sent</span></div>
@@ -201,6 +262,7 @@
             onChange: () => { S.pc = S.pc && S.pc.fromDrawing ? null : S.pc; renderLocal(); renderPC(); },
             readPaste: readStructure,
             writeClip: c => { const C = NS.chem; return C.toMol ? C.toMol(c.atoms.map(a => ({ el: a.el, x: a.x, y: -a.y, z: 0 })), c.bonds, 'LogiDFT') : ''; },
+            onSelect: n => { const bar = $('#swdSelBar', d); if (bar) { bar.hidden = !n; $('#swdSelN', d).textContent = n + (n === 1 ? ' atom' : ' atoms') + ' selected'; } },
             onPasted: r => say(r.mol ? `Pasted ${r.mol.atoms.length} atoms.` : r.error ? 'Could not paste: ' + r.error.message : 'The clipboard holds no structure as text. In ChemDraw use Edit ▸ Copy As ▸ MOL Text or SMILES.', !r.mol)
         });
         // the canvas keeps Ctrl+Z / Ctrl+Y; elsewhere in the dialog they also undo the drawing (not while typing)
@@ -229,7 +291,7 @@
     }
     function say(t, bad) { const m = $('#swdMsg', S.dlg); m.textContent = t || ''; m.classList.toggle('bad', !!bad); }
     function pickTool(t, el) {
-        S.dlg.querySelectorAll('.swd-t.on').forEach(b => b.classList.remove('on'));
+        S.dlg.querySelectorAll('#swdTools .bt2.on').forEach(b => b.classList.remove('on'));
         let btn;
         const ptb = $('#swdPtBtn', S.dlg); ptb.title = 'Periodic table: pick any element';
         if (t === 'atom') {
@@ -237,7 +299,7 @@
             if (!btn) { btn = ptb; ptb.title = 'Periodic table (current element: ' + el + ')'; }
         }
         else if (t === 'ring') { const r = RINGS[Number($('#swdRing', S.dlg).value) || 0]; S.sk.setTool('ring', { ringN: r[0], arom: !!r[2] }); btn = S.dlg.querySelector('[data-swd=ring]'); }
-        else if (t === 'group') { const g = GROUPS[Number($('#swdGroup', S.dlg).value) || 0]; S.sk.setTool('group', { group: g[1] }); btn = S.dlg.querySelector('[data-swd=group]'); }
+        else if (t === 'group') { const sm = groupSmiles($('#swdGroup', S.dlg).value); if (!sm) return; S.sk.setTool('group', { group: sm }); btn = S.dlg.querySelector('[data-swd=group]'); }
         else { S.sk.setTool(t); btn = S.dlg.querySelector(`[data-swd=tool][data-t="${t}"]`); }
         if (btn) btn.classList.add('on');
     }
@@ -364,6 +426,8 @@
         if (a === 'undo') { S.sk.undo(); return; }
         if (a === 'redo') { S.sk.redo(); return; }
         if (a === 'clear') { S.sk.clear(); return; }
+        if (a === 'fit') { S.sk.fit(); S.sk.draw(); return; }
+        if (/^sel-/.test(a)) { const k = { 'sel-dup': () => S.sk.duplicateSel(), 'sel-fliph': () => S.sk.flipSel('h'), 'sel-flipv': () => S.sk.flipSel('v'), 'sel-rotl': () => S.sk.rotateSel(-15), 'sel-rotr': () => S.sk.rotateSel(15), 'sel-del': () => S.sk.deleteSel(), 'sel-none': () => S.sk.clearSel() }[a]; if (k) k(); return; }
         if (a === 'clean') { if (!S.sk.mol.atoms.length) return; const m = JSON.parse(JSON.stringify(S.sk.mol)); NS.layout2D(m, { keep: true }); S.sk.setMol(m, { keepHistory: true }); return; }
         if (a === 'lookup') { lookUpDrawing(); return; }
         if (a === 'use' || a === 'reagent') {
