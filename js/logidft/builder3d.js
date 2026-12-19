@@ -347,11 +347,36 @@
     }
 
     // ------------------------------------------------------------------ force-field relaxation (auto-optimise)
+    // MMFF94s (js/logidft/mmff.js) when it covers the molecule and no atom is held in place; otherwise the built-in force field
     function relax(o) {
         o = o || {};
         if (!B.g) return;
         ensureOrders();
         if (S.opt) S.opt.stop = true;
+        const MF = NS.mmff, g = B.g;
+        const c = MF ? MF.check(g) : { ok: false, why: '' };
+        if (!c.ok || S.fixed.size || g.atoms.length > 400) {
+            relaxBuiltIn(o, S.fixed.size ? '' : !c.ok && c.why && c.why !== 'no atoms' ? `MMFF94s has no parameters for ${c.why}` : g.atoms.length > 400 ? 'too many atoms for MMFF94s here' : '');
+            return;
+        }
+        const job = { stop: false }, ref = B.x;
+        S.opt = job;
+        if (!o.silent) A.toast(MF.isWarm() ? 'Relaxing with MMFF94s…' : 'Loading MMFF94s (first time only), then relaxing…');
+        MF.run('min', g, ref, { replace: true }).then(r => {
+            if (S.opt === job) S.opt = null;
+            if (job.stop || B.g !== g || B.x !== ref) return;
+            B.x = r.x; B.editBase = null;
+            A.render3D(false); A.updateAll(); renderCard();
+            if (!o.silent) A.toast(`Relaxed with MMFF94s: E = ${r.E.toFixed(1)} kcal/mol (force-field estimate)`, 'success');
+        }, err => {
+            if (S.opt === job) S.opt = null;
+            if (job.stop || B.g !== g || B.x !== ref || /superseded/.test(err.message)) return;
+            relaxBuiltIn(o, /fetch|import|load|not found|worker/i.test(err.message) ? 'MMFF94s could not be loaded (offline?)' : `MMFF94s could not be used (${err.message})`);
+        });
+    }
+
+    function relaxBuiltIn(o, why) {
+        if (!B.g) return;
         const g = B.g;
         let fg0;
         try { const R = E.buildRestraints(g, B.x); fg0 = E.ffEnergy(E.buildFF(g, R)); } catch (err) { A.toast('Could not relax: ' + err.message, 'error'); return; }
@@ -361,7 +386,7 @@
         S.opt = job;
         const x = Float64Array.from(B.x);
         let it = 0, last = Infinity;
-        const done = () => { if (S.opt === job) S.opt = null; A.updateAll(); renderCard(); if (!o.silent) A.toast(fixed.length ? `Relaxed with the built-in force field (${fixed.length} moved atom${fixed.length === 1 ? '' : 's'} held in place)` : 'Relaxed with the built-in force field', 'success'); };
+        const done = () => { if (S.opt === job) S.opt = null; A.updateAll(); renderCard(); if (!o.silent) A.toast((fixed.length ? `Relaxed with the built-in force field (${fixed.length} moved atom${fixed.length === 1 ? '' : 's'} held in place)` : 'Relaxed with the built-in force field') + (why ? `: ${why}` : ''), 'success'); };
         const step = () => {
             if (job.stop || B.g !== g) return;
             const e = E.minimize(fg, x, 12, 2e-3, 0.12);
@@ -1114,8 +1139,8 @@ ${nfx ? `<p class="b3h">${nfx} moved atom${nfx === 1 ? ' stays' : 's stay'} in p
             return `<div class="b3r b3els">${BUILD_EL.map(e => `<button type="button" class="b3e${S.kind === 'el' && S.el === e ? ' on' : ''}" data-x="el" data-el="${e}">${e}</button>`).join('')}<select id="b3ElMore" aria-label="Other element" title="Other element"><option value="">More…</option>${Object.keys(C.ELEMENTS).filter(e => !BUILD_EL.includes(e)).sort((p, q) => C.Z(p) - C.Z(q)).map(e => `<option${S.kind === 'el' && S.el === e ? ' selected' : ''}>${e}</option>`).join('')}</select></div>
 <div class="b3r"><span class="b3l">Fragment</span><select id="b3Frag" class="${S.kind === 'frag' ? 'on' : ''}" aria-label="Fragment">${fragOptions(S.frag)}</select></div>
 <p class="b3h">${hint}</p>
-<div class="b3r">${btn('add-h', 'Add Hydrogens', 'Fill every open valence with hydrogens', has ? '' : 'dis')}${btn('relax', 'Relax', 'Relax the structure with the built-in force field (moved atoms stay put)', has ? '' : 'dis')}</div>
-${chk('b3Auto', S.auto, 'Auto-optimise while editing', 'Relax the structure after every edit with the built-in force field; Undo takes back the edit and the relaxation together')}
+<div class="b3r">${btn('add-h', 'Add Hydrogens', 'Fill every open valence with hydrogens', has ? '' : 'dis')}${btn('relax', 'Relax', 'Relax the structure with MMFF94s, or the built-in force field for metals and when moved atoms stay put', has ? '' : 'dis')}</div>
+${chk('b3Auto', S.auto, 'Auto-optimise while editing', 'Relax the structure after every edit (MMFF94s, or the built-in force field for metals); Undo takes back the edit and the relaxation together')}
 <button type="button" class="b3sub b3tog" data-x="fr-tog" aria-expanded="${S.frOpen ? 'true' : 'false'}">My Fragments${S.frags.length ? ` (${S.frags.length})` : ''}<span>${S.frOpen ? '▾' : '▸'}</span></button>${S.frOpen ? `${mine || '<p class="b3h">None yet. Save one from SMILES, from atoms picked in 3D, or from a selection in the drawing.</p>'}
 <div class="b3r b3fadd"><input type="text" id="b3FrName" placeholder="Name" aria-label="Fragment name" spellcheck="false"><input type="text" id="b3FrSmi" placeholder="SMILES, attaching atom first" aria-label="Fragment SMILES" spellcheck="false">${btn('fr-add', 'Add')}</div>` : ''}`;
         }

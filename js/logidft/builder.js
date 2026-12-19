@@ -150,7 +150,7 @@
       <select id="bBg" title="Viewer background" aria-label="Viewer background"><option value="light">Light bg</option><option value="dark">Dark bg</option></select>
       </span>
       <span class="b3g">
-      <button type="button" class="vf-b blue" data-b="clean3d" title="Optimise the 3D structure with the built-in force field: relaxes the geometry and searches for a lower-energy conformer (keeps stereochemistry)">Clean Up</button>
+      <button type="button" class="vf-b blue" data-b="clean3d" title="Optimise the 3D structure with MMFF94s (the built-in force field for metals and other atoms MMFF94s does not cover): relaxes the geometry and searches for a lower-energy conformer (keeps stereochemistry)">Clean Up</button>
       <button type="button" class="vf-b" data-b="reset3d" title="Back to the geometry that was generated from the sketch">Reset</button>
       <select id="bConfN" title="Generate conformers" aria-label="Number of conformers"><option value="1">Conformers: 1</option><option value="5">Generate 5</option><option value="10">Generate 10</option><option value="20">Generate 20</option></select>
       <select id="bConfSel" title="Browse conformers" aria-label="Conformer" hidden></select>
@@ -918,14 +918,32 @@ ${plan && plan.ring ? '<div class="bhint">The rest of the molecule is relaxed au
         clean3d: () => {
             if (!B.g) return;
             if (B.source !== 'sketch') { toast('Clean-up needs bond orders: draw the molecule or open a .mol file.', 'error'); return; }
-            toast('Optimising the geometry…');
-            setTimeout(() => {
-                const r = E.optimizeConformer(B.g, B.x, { seed: B.seed || 1 });
+            if (B.mmffBusy) return;
+            const g = B.g, ref = B.x, MF = NS.mmff;
+            // the built-in force field: metals, boron, radicals, or when MMFF94s cannot be loaded
+            const builtIn = why => {
+                toast('Optimising the geometry…');
+                setTimeout(() => {
+                    if (B.g !== g || B.x !== ref) return;
+                    const r = E.optimizeConformer(B.g, B.x, { seed: B.seed || 1 });
+                    B.hist.push(Float64Array.from(B.x));
+                    B.x = r.x; markDirty(); render3D(false); updateAll();
+                    const d = r.E0 - r.E;
+                    toast((d > 0.05 ? `Geometry optimised: a conformer ${d.toFixed(1)} kcal/mol lower was found (built-in force-field estimate)` : 'Geometry optimised with the built-in force field') + (why ? `. ${why}` : ''));
+                }, 30);
+            };
+            const c = MF ? MF.check(g) : { ok: false, why: '' };
+            if (!c.ok) { builtIn(c.why && c.why !== 'no atoms' ? `MMFF94s has no parameters for ${c.why}` : ''); return; }
+            B.mmffBusy = true;
+            toast(MF.isWarm() ? 'Optimising with MMFF94s…' : 'Loading MMFF94s (first time only), then optimising…');
+            MF.run('search', g, ref, { seed: B.seed || 1, onProgress: (n, t) => { if (B.mmffBusy && t) toast(`Optimising with MMFF94s: ${n} of ${t} conformers tried…`); } }).then(r => {
+                B.mmffBusy = false;
+                if (B.g !== g || B.x !== ref) { toast('The structure changed while optimising: result discarded. Click Clean Up again.', 'error'); return; }
                 B.hist.push(Float64Array.from(B.x));
                 B.x = r.x; markDirty(); render3D(false); updateAll();
-                const d = r.E0 - r.E;
-                toast(d > 0.05 ? `Geometry optimised: a conformer ${d.toFixed(1)} kcal/mol lower was found (force-field estimate)` : 'Geometry optimised with the built-in force field');
-            }, 30);
+                const d = r.Efirst - r.E;
+                toast(`Optimised with MMFF94s: E = ${r.E.toFixed(1)} kcal/mol` + (d > 0.05 ? `, a conformer ${d.toFixed(1)} kcal/mol lower than the nearest minimum was found` : '') + ' (force-field estimate)', 'success');
+            }).catch(err => { B.mmffBusy = false; if (B.g === g && B.x === ref) builtIn(/fetch|import|load|not found|worker/i.test(err.message) ? 'MMFF94s could not be loaded (offline?)' : `MMFF94s could not be used (${err.message})`); });
         },
         reset3d: () => { if (!B.g) return; B.x = Float64Array.from(B.x0); B.hist = []; B.editBase = null; B.dirty3d = false; render3D(false); updateAll(); },
         undo3d: () => {

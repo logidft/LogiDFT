@@ -1009,7 +1009,7 @@
 
     NS.embed = {
         embed, cleanup, editCoordinate, editPlan, currentValue, distance, angleDeg, dihedralDeg, wrap180,
-        buildRestraints, energyFn, buildFF, ffEnergy, ffMinimize, ffEnergyOf, optimizeConformer, minimize, torsionTerm, rotatableBonds, sideOf, worstClash, rng32, angleTable, idealLength
+        buildRestraints, energyFn, buildFF, ffEnergy, ffMinimize, ffEnergyOf, optimizeConformer, minimize, torsionTerm, rotatableBonds, sideOf, rotateAbout, chiralOK, worstClash, rng32, angleTable, idealLength
     };
     if (typeof module !== 'undefined' && module.exports) module.exports = NS.embed;
 })(typeof window !== 'undefined' ? window : globalThis);

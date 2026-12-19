@@ -13,6 +13,7 @@ The **Builder** workspace draws a molecule in 2D, shows it in 3D, edits its geom
 
 - The 3D view includes the white *Publication* style that matches the SI pictures.
 - Set bond lengths, angles and dihedrals directly.
+- **Clean Up** optimises the 3D structure with the **MMFF94s** force field and searches the rotatable bonds for a lower-energy conformer, keeping every stereocentre and double-bond geometry. It runs in the background, so the page stays usable on large molecules. Molecules with atoms MMFF94s has no parameters for (metals, boron, …) or radicals use the built-in force field instead, and the message says why. The first use loads MMFF94s from this site (about 1.3 MB); everything stays on your computer. The result is a good starting geometry, not a substitute for the DFT optimisation.
 - Open an input file or a log to start from its structure; its calculation settings are read too. Paths from IRC, scans and NEB in the Analyse workspace can be sent here with **Open in Builder**.
 
 ## Editing in 3D
@@ -28,7 +29,7 @@ A tool bar over the 3D view edits the structure directly. Every edit is one undo
 | **Link** | Click two atoms to bond them, click a bond to change its order, or Alt-click a bond to break it. |
 | **Gauge** | Quick numbers for any 2–4 atoms you click, kept on screen while you edit. |
 
-**Auto-optimise while editing** relaxes the structure with the built-in force field after every edit; the atoms you moved stay put. In Pick and Move, Alt-drag rotates the view.
+**Auto-optimise while editing** relaxes the structure after every edit, with MMFF94s (the built-in force field for metals and other atoms MMFF94s does not cover). When atoms you moved are held in place, the built-in force field is used, as it can keep them fixed. **Relax** does the same on demand. In Pick and Move, Alt-drag rotates the view.
 
 **My Fragments** saves your own groups — from SMILES, from atoms picked in 3D, or from a selection in the 2D drawing — and lists them in the Build tool and the 2D **Group** list.
 

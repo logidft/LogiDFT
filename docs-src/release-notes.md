@@ -33,6 +33,7 @@
 
 ### Builder
 
+- **MMFF94s force field** for Clean Up, Relax and Auto-optimise (through [OpenChemLib](https://github.com/cheminfo/openchemlib-js), loaded from this site on first use and run in the background); metals, boron and radicals fall back to the built-in force field, with the reason shown.
 - **Edit in 3D**: Pick, Move, Build (elements and groups on any hydrogen or atom), Link (make, change or break bonds) and Gauge tools over the 3D view, with undo and redo. The 2D drawing follows.
 - **Auto-optimise** while editing, with the built-in force field.
 - **Coordinates** panel (XYZ, Z-matrix, table), **Symmetry** (point group, elements, Symmetrise) and **Layers** (overlays with alignment and RMSD).
