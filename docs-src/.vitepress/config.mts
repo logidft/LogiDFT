@@ -16,7 +16,7 @@ export default defineConfig({
   lastUpdated: false,
   appearance: 'dark',
   head: [
-    ['link', { rel: 'icon', type: 'image/svg+xml', href: '/LogiDFT/docs/logo.svg' }],
+    ['link', { rel: 'icon', type: 'image/svg+xml', href: '/LogiDFT/docs/logo.svg?v=2' }],
     ['meta', { name: 'theme-color', content: '#1b1b1f' }],
     // link previews (chat apps, social media): the landing page picture
     ['meta', { property: 'og:type', content: 'website' }],
