@@ -312,6 +312,8 @@
     }
 
     /** MDL molfile (V2000) -> {atoms (with z), bonds, hasZ}. */
+    // mass number of the most common isotope, for the V2000 mass-difference column
+    const MASSNUM = { H: 1, B: 11, C: 12, N: 14, O: 16, F: 19, Si: 28, P: 31, S: 32, Cl: 35, Br: 79, I: 127, Se: 80 };
     function parseMol(text) {
         const L = text.replace(/\r/g, '').split('\n');
         const cl = L.findIndex(l => /V2000/.test(l));
@@ -322,11 +324,16 @@
         for (let i = 0; i < na; i++) {
             const l = L[cl + 1 + i];
             const x = parseFloat(l.substr(0, 10)), y = parseFloat(l.substr(10, 10)), z = parseFloat(l.substr(20, 10));
-            const el = l.substr(31, 3).trim();
+            let el = l.substr(31, 3).trim(), iso = 0;
+            if (el === 'D' || el === 'T') { iso = el === 'D' ? 2 : 3; el = 'H'; }   // deuterium, tritium
             const q = [0, 3, 2, 1, 0, -1, -2, -3][parseInt(l.substr(36, 3), 10) || 0] || 0;
             if (!known(el)) throw new Error('Unsupported element: ' + el);
             if (Math.abs(z) > 1e-4) hasZ = true;
-            atoms.push({ el, x, y, z, charge: q });
+            const at = { el, x, y, z, charge: q };
+            const dd = parseInt(l.substr(34, 2), 10);                                   // V2000 mass difference
+            if (!iso && dd && MASSNUM[el]) iso = MASSNUM[el] + dd;
+            if (iso) at.iso = iso;
+            atoms.push(at);
         }
         for (let i = 0; i < nb; i++) {
             const l = L[cl + 1 + na + i];
@@ -343,6 +350,11 @@
             if (mr) {
                 const t = mr[1].trim().split(/\s+/).map(Number);
                 for (let k = 1; k + 1 < t.length; k += 2) if (atoms[t[k] - 1]) atoms[t[k] - 1].radical = t[k + 1] === 2 ? 1 : t[k + 1] === 3 ? 2 : 0;
+            }
+            const mi = /^M  ISO(.*)$/.exec(L[i]);
+            if (mi) {
+                const t = mi[1].trim().split(/\s+/).map(Number);
+                for (let k = 1; k + 1 < t.length; k += 2) if (atoms[t[k] - 1]) atoms[t[k] - 1].iso = t[k + 1];
             }
             const m = /^M  CHG(.*)$/.exec(L[i]);
             if (m) {
@@ -421,6 +433,7 @@
                 }
                 const h = m[4] === undefined ? 0 : (m[4] === '' ? 1 : parseInt(m[4], 10));
                 addAtom(el, q, arom, h);
+                if (m[1]) atoms[atoms.length - 1].iso = parseInt(m[1], 10);                  // [2H], [13C]
                 i = j + 1; continue;
             }
             let el = null;
@@ -565,6 +578,7 @@
         bonds.forEach(b => L.push(String(b.a + 1).padStart(3) + String(b.b + 1).padStart(3) + String(b.order).padStart(3) + '  0'));
         atoms.forEach((a, i) => { if (a.charge) L.push('M  CHG  1 ' + String(i + 1).padStart(3) + ' ' + String(a.charge).padStart(3)); });
         atoms.forEach((a, i) => { if (a.radical) L.push('M  RAD  1 ' + String(i + 1).padStart(3) + ' ' + String(a.radical >= 2 ? 3 : 2).padStart(3)); });
+        atoms.forEach((a, i) => { if (a.iso) L.push('M  ISO  1 ' + String(i + 1).padStart(3) + ' ' + String(a.iso).padStart(3)); });
         L.push('M  END');
         return L.join('\n') + '\n';
     }
