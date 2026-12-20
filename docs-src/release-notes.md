@@ -20,6 +20,7 @@
 
 ### SI Writer
 
+- **IUPAC names for sulfonyl compounds**: sulfonamides, N-tosyl / N-mesyl / N-nosyl rings, sulfones and tosylates, mesylates and triflates (for example 7,7-dimethyl-2-(4-methylbenzene-1-sulfonyl)-2-azaspiro[3.5]nonan-5-one).
 - **IUPAC names from the drawing**, worked out offline, with **R/S, r/s (ring cis/trans) and E/Z** from the wedges and double bonds as drawn: chains, common rings, three-ring systems (carbazole, fluorene, anthracene, phenanthrene, dibenzofuran, xanthene, phenothiazine …) and adamantane, fused two-ring systems (naphthalene, indole, quinoline, benzofuran, benzimidazole … and their hydro forms), spiro and bicyclo systems and the usual functional groups (including Boc and other carbamates); structures outside this are reported, not guessed.
 - **Spectrum captions**: the spectrum type is bold (**¹H NMR** (400 MHz, CDCl₃) spectra of compound **3a**).
 - **Draw or Find a Structure**: draw a compound or reagent (Builder drawing tools) for its formula, MW, HRMS mass and elemental analysis offline, or find it in PubChem by name, CAS No. or SMILES for the IUPAC name and CAS No.; fills the compound or a reagent row. New **CAS No.** field with a check-digit test, and a **Periodic Table** in the drawing toolbar.
