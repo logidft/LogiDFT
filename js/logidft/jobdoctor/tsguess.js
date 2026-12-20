@@ -85,6 +85,9 @@
      */
     function matchAtoms(A, B, fixed, mine) {
         const comp = X => X.map(a => a.el).sort().join(',');
+        if (A.length > JD.MAX_MATCH_ATOMS) return { ok: false, reason: `Too many atoms (${A.length}); automatic matching handles up to ${JD.MAX_MATCH_ATOMS}.` };
+        const finite = X => X.every(a => a && isFinite(a.x) && isFinite(a.y) && isFinite(a.z));
+        if (!finite(A) || !finite(B)) return { ok: false, reason: 'A structure has missing or invalid coordinates.' };
         if (!A.length || A.length !== B.length || comp(A) !== comp(B)) return { ok: false, reason: `The two structures do not have the same atoms (${A.length} and ${B.length}${A.length === B.length ? ', different elements' : ''}).` };
         const n = A.length, pa = A.map(P3), pb = B.map(P3);
         const adjA = adjacency(A), adjB = adjacency(B), D = 3;
@@ -182,8 +185,51 @@
         const bondCost = c => Math.round((c.s - (c.s % 1000)) / 1000);
         const pool = new Map();
         const keep = c => { const key = changeKey(c.p), old = pool.get(key); if (!old || c.s < old.s) pool.set(key, { p: c.p.slice(), s: c.s, key }); };
-        // explore: the environment start and many random starts, each brought to its fewest bond changes and kept
+        // a start that follows the bonds: from atoms that are unique in both, walk outward pairing neighbours with
+        // neighbours (keeps chains and rings threaded the right way; plain swaps cannot untangle a crossed chain)
+        const growStart = () => {
+            const q = new Array(n).fill(-1), usedB = new Set(), queue = [];
+            Object.entries(lock).forEach(([i, j]) => { if (A[i].el !== 'H') { q[i] = j; usedB.add(j); queue.push([+i, j]); } });
+            const heavyAdjB = adjB.map(l => l.filter(k => B[k].el !== 'H'));
+            const seedPairs = () => {
+                for (let d = D; d >= 0; d--) {
+                    const ca = new Map(), cb = new Map();
+                    HA.forEach(i => { if (q[i] < 0) ca.set(lab.a[d][i], (ca.get(lab.a[d][i]) || 0) + 1); });
+                    HB.forEach(j => { if (!usedB.has(j)) cb.set(lab.b[d][j], (cb.get(lab.b[d][j]) || 0) + 1); });
+                    for (const i of HA) { if (q[i] >= 0 || ca.get(lab.a[d][i]) !== 1) continue; const j = HB.find(x => !usedB.has(x) && lab.b[d][x] === lab.a[d][i]); if (j !== undefined && cb.get(lab.b[d][j]) === 1) return [i, j]; }
+                }
+                return null;
+            };
+            for (let guard = 0; guard < n; guard++) {
+                if (!queue.length) { const sp = seedPairs(); if (!sp) break; q[sp[0]] = sp[1]; usedB.add(sp[1]); queue.push(sp); }
+                while (queue.length) {
+                    const [a, b] = queue.shift();
+                    const na = heavyAdjA[a].filter(k => q[k] < 0), nb = heavyAdjB[b].filter(k => !usedB.has(k));
+                    if (!na.length || !nb.length) continue;
+                    const m = Math.max(na.length, nb.length);
+                    const cost = Array.from({ length: m }, (_, x) => Array.from({ length: m }, (_, y) => {
+                        if (x >= na.length || y >= nb.length) return 50;
+                        const i = na[x], j = nb[y]; if (A[i].el !== B[j].el) return 1e5;
+                        return (D - depthOf(lab, i, j)) + Math.abs(nHA[i] - nHB[j]) * 0.5;
+                    }));
+                    const col = hungarian(cost);
+                    na.forEach((i, x) => { const y = col[x]; if (y < nb.length && cost[x][y] < 1e4) { q[i] = nb[y]; usedB.add(nb[y]); queue.push([i, nb[y]]); } });
+                }
+            }
+            // whatever is left (atoms of the reacting centre, or with no unique start): per element, environment then distance
+            const T = fitFrom(q), pbT = pb.map(v => apply(T, v));
+            els.forEach(el => {
+                const I = HA.filter(i => A[i].el === el && q[i] < 0), J = HB.filter(j => B[j].el === el && !usedB.has(j));
+                if (!I.length) return;
+                const col = hungarian(I.map(i => J.map(j => (D - depthOf(lab, i, j)) * 2 + d3(pa[i], pbT[j]) * 0.3)));
+                I.forEach((i, k) => { q[i] = J[col[k]]; });
+            });
+            return q;
+        };
+        // explore: the bond-following start, the environment start and many random starts, each brought to its fewest
+        // bond changes and kept
         let seed = 12345; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+        keep(descend(growStart(), true));
         keep(descend(p.slice(), true));
         const t0 = Date.now();
         for (let r = 0; r < 200 && groups.length && Date.now() - t0 < 2500; r++) {
@@ -328,6 +374,6 @@
         };
     }
 
-    Object.assign(JD, { matchAtoms, matchWithMap, guessTS, idpp, hungarian, recFromInput });
+    Object.assign(JD, { MAX_MATCH_ATOMS: 600, matchAtoms, matchWithMap, guessTS, idpp, hungarian, recFromInput });
     if (typeof module !== 'undefined' && module.exports) module.exports = JD;
 })(typeof window !== 'undefined' ? window : globalThis);

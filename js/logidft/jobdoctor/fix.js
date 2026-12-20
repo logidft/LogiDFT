@@ -71,6 +71,8 @@
         return atoms.map((a, i) => ({ el: a.el, x: a.x + s * disp[i][0], y: a.y + s * disp[i][1], z: a.z + s * disp[i][2] }));
     }
     const stem = name => name.replace(/\.[^.]+$/, '');
+    // a file name that is safe in a %chk line, an ORCA block and a zip entry: no control characters, folders or reserved characters
+    const safeBase = n => String(n || '').replace(/[\u0000-\u001f\u007f\\/:*?"<>|]+/g, '_').replace(/^[.\s]+/, '').trim().slice(0, 120) || 'job';
 
     // ------------------------------------------------------------------ original input files (optional)
     /** Sections after the geometry in a Gaussian input (gen basis, ECP, modredundant ...). */
@@ -182,7 +184,7 @@
      */
     function fix(rec, code, opts) {
         opts = opts || {};
-        const last = rec.last, base = opts.base || stem(rec.fileName);
+        const last = rec.last, base = safeBase(opts.base || stem(String(rec.fileName || '')));
         if (!last || !last.length) return { error: 'No geometry in this log to start from.' };
         const ts = rec.isTS;
         let atoms = last, note, name = base + '_fix', route = null, orca = null, mem = null, maxcore = null, more = null, after = null, files = null;
@@ -351,7 +353,7 @@
         const d = new Date(), dosT = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1), dosD = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
         const used = new Set();
         files.forEach(fl => {
-            let nm = fl.name.replace(/[\\/:*?"<>|]+/g, '_'); let k = 2; const s = nm.replace(/(\.[^.]+)?$/, ''), e = (nm.match(/\.[^.]+$/) || [''])[0];
+            let nm = String(fl.name || '').replace(/[\u0000-\u001f\u007f\\/:*?"<>|]+/g, '_').replace(/^[.\s]+/, '') || 'file.txt'; let k = 2; const s = nm.replace(/(\.[^.]+)?$/, ''), e = (nm.match(/\.[^.]+$/) || [''])[0];
             while (used.has(nm)) nm = `${s}_${k++}${e}`; used.add(nm);
             const name = enc.encode(nm), data = enc.encode(fl.text), crc = crc32(data);
             const h = new DataView(new ArrayBuffer(30));
