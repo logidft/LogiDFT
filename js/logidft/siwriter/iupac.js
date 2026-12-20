@@ -270,10 +270,12 @@
         const wedges = [], hpos = Array.from({ length: n }, () => []), isoH = Array.from({ length: n }, () => ({}));
         A.forEach((a, i) => {
             if (!keep[i]) return;
+            if (typeof a.el !== 'string' || !/^[A-Z][a-z]?$/.test(a.el)) fail('The drawing has an atom with an unknown element.');
             if (!(a.el in VAL)) fail(/^(He|Ne|Ar|Kr|Xe|Te|As|Sb|Bi|At|Po)$/.test(a.el) ? `${a.el} is outside what the name generator covers (C, H, N, O, S, Se, P, B, Si, Ge, Sn, F, Cl, Br, I).` : `${a.el}: metal complexes and organometallic compounds are not covered (they are named by coordination nomenclature). Salts of simple metal ions are named when the ions are drawn as separate pieces.`);
             if (a.radical) fail('Radicals are not covered.');
         });
         for (const b of mol.bonds) {
+            if (!(b.a >= 0 && b.a < n0 && b.b >= 0 && b.b < n0) || b.a === b.b || ![1, 2, 3].includes(b.order)) fail('The drawing has a bond that cannot be read.');
             const ia = idx[b.a], ib = idx[b.b];
             if (ia < 0 && ib < 0) continue;
             if (ia < 0 || ib < 0) {
@@ -819,6 +821,9 @@
             const ezAt = u => [...M.ez.keys()].some(k => k.split('-').map(Number).includes(u));
             const more = cyc.some(a => a !== c && a !== d && (wedgedAt(a) || ezAt(a)));
             let extra = more;
+            // stereo in c's own substituents (a chiral side chain): CIP rule 4 decides, not covered
+            { const seenC = new Set(cyc), stc = M.nb[c].filter(x => !seenC.has(x.to)).map(x => x.to);
+              while (stc.length && !extra) { const u = stc.pop(); if (seenC.has(u)) continue; seenC.add(u); if (wedgedAt(u) || ezAt(u)) extra = true; M.nb[u].forEach(x => { if (!seenC.has(x.to)) stc.push(x.to); }); } }
             while (st.length && !extra) { const u = st.pop(); if (seen.has(u)) continue; seen.add(u); if (wedgedAt(u) || ezAt(u)) extra = true; M.nb[u].forEach(x => { if (!seen.has(x.to)) st.push(x.to); }); }
             if (extra) return false;
             const [a1, b1] = [T.L[tc].to, T.L[tc + 1].to], [p1, p2] = ringNb(d);
@@ -924,6 +929,7 @@
         }
         const okHetero = new Set(['B', 'Si', 'Ge', 'Sn', 'P']);
         const nNeutral = j => el[j] === 'N' && !M.charge[j] && !azide.has(j) && !nitroso.has(j);
+        const x1Single = (p, q) => M.ord(p, q) === 1 && !M.nb[q].some(y => y.o > 1);
         for (let i = 0; i < n; i++) {
             const e = el[i];
             if (e === 'S' && (sulfonyl.has(i) || sulfinyl.has(i) || sulfX.has(i))) continue;
@@ -937,7 +943,8 @@
                 }
                 if (nb[i].some(x => x.o > 1 && !(M.inRing[i] && M.inRing[x.to])) || M.deg(i) + h[i] !== 2) fail(`This ${e === 'S' ? 'sulfur' : 'selenium'} group is not covered.`);
                 const disulf = x => e === 'S' && el[x.to] === 'S' && x.o === 1 && !M.inRing[i] && !M.inRing[x.to] && M.deg(x.to) === 2 && !h[x.to] && nb[x.to].every(y => y.to === i || el[y.to] === 'C') && nb[i].every(y => y.to === x.to || el[y.to] === 'C');
-                if (nb[i].some(x => el[x.to] !== 'C' && !(M.inRing[i] && M.inRing[x.to] && ringBond(M, i, x.to)) && !(e === 'S' && el[x.to] === 'C') && !disulf(x))) fail(`${e} bonded to N, O, S or halogen outside a ring is not covered.`);
+                const badX = nb[i].find(x => el[x.to] !== 'C' && !(M.inRing[i] && M.inRing[x.to] && ringBond(M, i, x.to)) && !(e === 'S' && el[x.to] === 'C') && !disulf(x));
+                if (badX) fail(el[badX.to] === 'N' ? 'Sulfenamides (S-N single bonds) are not covered.' : `${e} bonded to N, O, S or halogen outside a ring is not covered.`);
             }
             if (okHetero.has(e)) {
                 if (M.charge[i] && !(e === 'P' && M.charge[i] === 1) && !(e === 'B' && M.charge[i] === -1)) fail('Charged B, Si, Ge or Sn atoms are not covered.');
@@ -951,7 +958,8 @@
                 const sameRing = j => M.inRing[i] && M.inRing[j] && M.sysOf[i] === M.sysOf[j] && ringBond(M, i, j);
                 // N-O: alkoxyamines, oximes, Weinreb amides, hydroxamic acids (single bonds only)
                 const nO = j => el[j] === 'O' && !M.charge[j] && !M.inRing[j] && M.ord(i, j) === 1 && nb[j].every(y => y.to === i || el[y.to] === 'C');
-                if (nb[i].some(x => ((el[x.to] === 'N' && !nNeutral(x.to) && !nitroso.has(x.to)) || (el[x.to] === 'O' && !nO(x.to)) || (el[x.to] === 'S' && !sulfonyl.has(x.to) && !sulfinyl.has(x.to) && !sulfX.has(x.to)) || (HALO[el[x.to]] && x.o !== 1)) && !sameRing(x.to))) fail('N-halogen, N-nitroso, N-S and these N-O / N-N groups outside a ring are not covered.');
+                const badN = nb[i].find(x => ((el[x.to] === 'N' && !nNeutral(x.to) && !nitroso.has(x.to)) || (el[x.to] === 'O' && !nO(x.to)) || (el[x.to] === 'S' && !sulfonyl.has(x.to) && !sulfinyl.has(x.to) && !sulfX.has(x.to)) || (HALO[el[x.to]] && x.o !== 1)) && !sameRing(x.to));
+                if (badN) fail(el[badN.to] === 'S' && x1Single(i, badN.to) ? 'Sulfenamides (S-N single bonds) are not covered.' : 'N-halogen, N-nitroso, N-S and these N-O / N-N groups outside a ring are not covered.');
                 if (nb[i].some(x => el[x.to] === 'N' && x.o === 2 && (M.inRing[i] || M.inRing[x.to]) && !sameRing(x.to))) fail('Ring N=N bonds to an outside N are not covered.');
             }
             if (e === 'O' && nb[i].some(x => el[x.to] === 'O' && x.o !== 1)) fail('This O-O group is not covered.');
@@ -2971,6 +2979,9 @@
     function name(mol, opts) {
         CD = !!(opts && opts.style === 'chemdraw');
         try {
+            if (!mol || !Array.isArray(mol.atoms) || !Array.isArray(mol.bonds)) fail('Nothing is drawn.');
+            const na = mol.atoms.length;
+            if (mol.bonds.some(b => !b || !(Number.isInteger(b.a) && Number.isInteger(b.b) && b.a >= 0 && b.b >= 0 && b.a < na && b.b < na) || b.a === b.b || ![1, 2, 3].includes(b.order))) fail('The drawing has a bond that cannot be read.');
             const ps = pieces(mol);
             if (ps.length <= 1) { const r = nameOne(mol); return { ok: true, name: r.name, notes: r.notes }; }
             // salts and hydrates: each piece named on its own
