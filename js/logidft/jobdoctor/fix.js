@@ -182,7 +182,7 @@
      */
     function fix(rec, code, opts) {
         opts = opts || {};
-        const last = rec.last, base = stem(rec.fileName);
+        const last = rec.last, base = opts.base || stem(rec.fileName);
         if (!last || !last.length) return { error: 'No geometry in this log to start from.' };
         const ts = rec.isTS;
         let atoms = last, note, name = base + '_fix', route = null, orca = null, mem = null, maxcore = null, more = null, after = null, files = null;
@@ -299,9 +299,17 @@
                     break;
                 }
                 name = base + '_' + code;
-                atoms = R.last; more = [{ title: `product ${P.fileName}`, atoms: P.last }].concat(code === 'qst3' ? [{ title: `TS guess ${rec.fileName}`, atoms: last }] : []);
+                atoms = R.last; more = [{ title: `product ${P.fileName}`, atoms: P.last }].concat(code === 'qst3' ? [{ title: opts.guess ? 'TS guess (interpolated)' : `TS guess ${rec.fileName}`, atoms: opts.guess || last }] : []);
                 note = code === 'qst3' ? `QST3 from ${R.fileName}, ${P.fileName} and this structure as the TS guess` : `QST2 between ${R.fileName} and ${P.fileName}`;
                 route = r => { r.drop('irc'); r.set('opt', [code, 'calcfc']); keepFreq(r); };
+                break;
+            }
+            case 'ts-from-geom': {
+                if (!opts.atoms || opts.atoms.length !== last.length) return { error: 'No TS guess geometry.' };
+                atoms = opts.atoms; name = base + '_tsguess';
+                note = opts.note || 'TS search from the guess structure with computed force constants';
+                route = r => { r.drop('irc'); r.drop('geom'); r.set('opt', ['ts', 'calcfc', 'noeigentest']); r.set('freq', (r.get('freq') || { opts: [] }).opts); };
+                orca = k2 => { k2.drop(...ORCA_OPT, 'IRC', 'NEB-TS', 'NEB').add('OptTS'); if (!k2.has('Freq') && !k2.has('NumFreq')) k2.add('Freq'); k2.block('geom', ['Calc_Hess true', 'Recalc_Hess 5']); };
                 break;
             }
             case 'ts-from-scan': {
@@ -330,7 +338,7 @@
         'imag-min': 'Push Along the Mode and Re-optimise', 'ts-none': 'Search the TS Again', 'ts-many': 'Remove the Extra Imaginary Mode',
         steps: 'Restart the Optimisation', scf: 'Restart with a Robust SCF', formbx: 'Restart in Cartesian Coordinates', restart: 'Restart from the Last Structure',
         memory: 'Same Job with More Memory', noguess: 'Without guess=read', freq: 'Write the Frequency Job', 'qrc-f': 'QRC Forward', 'qrc-r': 'QRC Backward', irc: 'IRC Input',
-        'freq-noconv': 'Re-optimise with Small Steps', linear: 'Set the Linear Point Group', scan: 'Relaxed Scan Input', qst2: 'QST2 Input', qst3: 'QST3 Input', nebts: 'NEB-TS Input', 'ts-from-scan': 'TS Input from the Highest Point'
+        'ts-from-geom': 'TS Guess Input', 'freq-noconv': 'Re-optimise with Small Steps', linear: 'Set the Linear Point Group', scan: 'Relaxed Scan Input', qst2: 'QST2 Input', qst3: 'QST3 Input', nebts: 'NEB-TS Input', 'ts-from-scan': 'TS Input from the Highest Point'
     };
 
     // ------------------------------------------------------------------ a zip file (stored, no compression)

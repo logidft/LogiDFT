@@ -16,7 +16,7 @@
     const esc = s => String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const MODE = 'jobdoctor';
     const MAX_BYTES = 300 * 1024 * 1024;
-    const S = { recs: [], originals: new Map(), sel: null, filter: 'all', built: false, viewer: null, pick: [], fixOpen: null, busy: false };
+    const S = { recs: [], originals: new Map(), inputs: [], sel: null, filter: 'all', built: false, viewer: null, pick: [], fixOpen: null, busy: false, ts2: { a: '', b: '', m: null, locks: {} } };
     const isOn = () => { const a = $('#app'); return !!a && a.dataset.mode === MODE; };
     const ic = d => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
     const SEV = { bad: ['Problem', 'jd-bad'], warn: ['Check', 'jd-warn'], info: ['Note', 'jd-info'], ok: ['OK', 'jd-ok'] };
@@ -44,6 +44,7 @@
   <button type="button" class="jd-b" data-jd="example" title="Load the example logs (Dowd–Beckwith / Ni)">Load Example</button>
   <span class="jd-sep"></span>
   <button type="button" class="jd-b" data-jd="zip" title="Every suggested fix as a ready-to-run input, in one .zip">${ic('M12 3v12M7 10l5 5 5-5M5 21h14')} Download All Fixes</button>
+  <button type="button" class="jd-b" data-jd="ts2" title="Two structures (Int1 and Int2, logs or input files) in, a TS guess input out: atoms matched automatically">TS Guess from Two Structures</button>
   <button type="button" class="jd-b" data-jd="report" title="The table and every message as a text report">Save Report</button>
   <button type="button" class="jd-b" data-jd="analyse" title="Open the logs without problems in the Analyse workspace">Send OK Logs to Analyse</button>
   <span class="jd-grow"></span>
@@ -74,7 +75,7 @@
     function addTexts(list) {
         let n = 0, skipped = 0;
         list.forEach(({ name, text }) => {
-            if (isInput(name)) { S.originals.set(stemOf(name), text); return; }
+            if (isInput(name)) { S.originals.set(stemOf(name), text); S.inputs = S.inputs.filter(x => x.name !== name).concat([{ name, text }]); n++; return; }
             try {
                 const r = JD.check(name, text);
                 const old = S.recs.findIndex(x => x.fileName === name);
@@ -83,7 +84,7 @@
             } catch (e) { skipped++; }
         });
         JD.checkSet(S.recs, S.originals);
-        if (!S.sel || !S.recs.some(r => r.id === S.sel)) S.sel = (S.recs.find(r => r.status === 'bad') || S.recs[0] || {}).id || null;
+        if (S.sel !== 'ts2' && (!S.sel || !S.recs.some(r => r.id === S.sel))) S.sel = (S.recs.find(r => r.status === 'bad') || S.recs[0] || {}).id || null;
         render();
         if (n) toast(`Checked ${n} log${n === 1 ? '' : 's'}` + (skipped ? `, ${skipped} could not be read` : ''), 'success');
         else if (skipped) toast('Could not read these files as Gaussian or ORCA output.', 'error');
@@ -135,6 +136,7 @@
     const rec = id => S.recs.find(r => r.id === id);
     function renderDetail() {
         const box = $('#jdDetail');
+        if (S.sel === 'ts2') { dropViewer(); box.innerHTML = ts2Panel(); if (S.ts2.m && S.ts2.m.ok) drawGuess(); return; }
         const r = rec(S.sel);
         dropViewer();
         if (!r) { box.innerHTML = `<div class="jd-hint"><b>How it works</b><ol><li>Add the output files of a project (all of them).</li><li>Each job is checked: finished, converged, imaginary frequencies for its type, bonds changed, spin, duplicates, mixed levels of theory, missing frequency or IRC jobs.</li><li>Pick a job to see what is wrong and download a corrected input.</li></ol></div>`; return; }
@@ -171,6 +173,11 @@ ${fixable.length ? '' : ''}`;
     function showFix(r, code, extra) {
         const out = JD.fix(r, code, Object.assign({ original: S.originals.get(stemOf(r.fileName)) || '' }, extra || {}));
         S.fixOpen = { id: r.id, code, opts: extra };
+        const box = $('#jdFix'); if (!box) return;
+        if (out.error) { box.innerHTML = `<div class="jd-fixbox"><p class="jd-n">${esc(out.error)}</p></div>`; return; }
+        showOut(out);
+    }
+    function showOut(out) {
         const box = $('#jdFix'); if (!box) return;
         if (out.error) { box.innerHTML = `<div class="jd-fixbox"><p class="jd-n">${esc(out.error)}</p></div>`; return; }
         S.lastFix = out;
@@ -240,6 +247,87 @@ ${out.warn ? `<p class="jd-warnline">${esc(out.warn)}</p>` : ''}
         out.textContent = res.ok
             ? `Yes: ${lab(i)}–${lab(j)} is ${res.rank === 1 ? 'the pair the mode moves most' : 'among the pairs the mode moves most (#' + res.rank + ')'}. The imaginary mode belongs to this bond.`
             : `No: ${lab(i)}–${lab(j)} ${res.rank ? 'moves only a little (#' + res.rank + ')' : 'is hardly moved by the mode'}. The mode mainly moves ${lab(res.list[0].i)}–${lab(res.list[0].j)}: this TS may belong to another step (often a rotation or a different bond).`;
+    }
+
+    // ------------------------------------------------------------------ TS guess from two structures
+    let inputRecs = new Map();
+    /** Structures to choose from: logs with a geometry (not property jobs) and the input files added. */
+    function structures() {
+        const list = S.recs.filter(r => r.last.length && ['min', 'freq', 'ts', 'sp', 'irc', 'scan'].includes(r.kind));
+        S.inputs.forEach(f => {
+            if (!inputRecs.has(f.name) || inputRecs.get(f.name).text !== f.text) { const r = JD.recFromInput(f.name, f.text); if (r) inputRecs.set(f.name, r); }
+            const r = inputRecs.get(f.name); if (r) list.push(r);
+        });
+        return list;
+    }
+    const srec = id => structures().find(r => r.id === id);
+    function ts2Panel() {
+        const list = structures(), T = S.ts2;
+        // a structure that is gone (files reloaded or removed): start the choice again
+        if ((T.a && !list.some(r => r.id === T.a)) || (T.b && !list.some(r => r.id === T.b))) { T.a = ''; T.b = ''; T.m = null; T.g = null; T.locks = {}; T.mine = new Set(); }
+        if (!T.a && list[0]) T.a = list[0].id;
+        if (!T.b && list[1]) T.b = list[1].id;
+        const opt = (id) => list.map(r => `<option value="${esc(r.id)}"${r.id === id ? ' selected' : ''}>${esc(r.fileName)}${r.kind === 'input' ? ' (input file)' : ''}</option>`).join('');
+        let h = `<div class="jd-dh"><b>TS guess from two structures</b></div>
+<p class="jd-small">Pick the structure before (Int1) and after (Int2) the step: optimised logs or input files (.gjf, .com, .inp). They may list their atoms in any order: the atoms are matched automatically, by the pairing that changes the fewest bonds, then the smallest movement.</p>
+${list.length < 2 ? '<p class="jd-small jd-n">Add at least two structures (logs or input files) of the same molecule.</p>' : `<div class="jd-guess">
+  <div class="jd-row jd-expect"><label>Int1 <select id="jdT2a">${opt(T.a)}</select></label><label>Int2 <select id="jdT2b">${opt(T.b)}</select></label></div>
+  <div class="jd-row"><button type="button" class="jd-b pri sm" data-jd="t2match">Match Atoms</button>${Object.keys(T.locks).length ? `<button type="button" class="jd-b sm" data-jd="t2reset">Forget My Changes</button>` : ''}</div>
+</div>`}`;
+        const m = T.m;
+        if (m && !m.ok) h += `<p class="jd-small jd-n">${esc(m.reason)}</p>`;
+        if (m && m.ok) {
+            const A = srec(T.a).last, lab = i => esc(A[i].el + (i + 1));
+            const bond = ([i, j]) => `${lab(i)}–${lab(j)}`;
+            const flagged = m.rows.filter(r => r.flag && r.flag !== 'reacting');
+            h += `<h4>Atom matching</h4>
+<p class="jd-small">${m.sameOrder ? 'Both structures list their atoms in the same order.' : '<b>Int2 lists its atoms in a different order:</b> matched automatically; the inputs below use Int1\'s order.'} ${A.length} atoms, RMSD after superposition ${m.rmsd.toFixed(2)} Å.</p>
+<p class="jd-small"><b>Forms:</b> ${m.formed.map(bond).join(', ') || 'nothing'} · <b>Breaks:</b> ${m.broken.map(bond).join(', ') || 'nothing'}</p>
+${m.formed.length + m.broken.length === 0 ? '<p class="jd-small jd-warnline">No bond changes between the two: are these two conformers rather than two steps?</p>' : ''}
+${(m.alternatives || []).length ? `<div class="jd-alt"><p class="jd-small"><b>Other pairings change just as few bonds.</b> Pick the one that is your reaction (for pericyclic steps, the fewest changes is not always the real path):</p>${m.alternatives.map((a, k) => `<div class="jd-row"><span class="jd-small">forms ${a.formed.map(bond).join(', ') || '–'}; breaks ${a.broken.map(bond).join(', ') || '–'}</span><button type="button" class="jd-b sm" data-jd="t2alt" data-k="${k}">Use This Pairing</button></div>`).join('')}</div>` : ''}
+<h4>TS guess</h4>
+<p class="jd-small">An interpolated structure (IDPP) at ${Math.round(T.g.t * 100)}% of the way from Int1 to Int2, where the reacting bonds are closest to typical TS lengths: ${T.g.bonds.map(b => `${lab(b.i)}–${lab(b.j)} ${b.d.toFixed(2)} Å (typical ${b.target})`).join(', ') || '—'}.</p>
+<div class="jd-vwrap"><div class="jd-viewer" id="jdViewer" aria-label="The TS guess"></div><span class="jd-vcap">The TS guess, Publication style, Int1's numbering.</span></div>
+<div class="jd-row">
+  <button type="button" class="jd-b pri sm" data-jd="t2out" data-code="ts-from-geom">TS Guess Input</button>
+  ${srec(T.a).p.program === 'ORCA' ? '<button type="button" class="jd-b sm" data-jd="t2out" data-code="nebts">NEB-TS Input</button>' : '<button type="button" class="jd-b sm" data-jd="t2out" data-code="qst2">QST2 Input</button><button type="button" class="jd-b sm" data-jd="t2out" data-code="qst3">QST3 Input</button>'}
+  ${m.formed.length || m.broken.length ? '<button type="button" class="jd-b sm" data-jd="t2out" data-code="scan">Relaxed Scan from Int1</button>' : ''}
+</div>
+<p class="jd-small jd-dim">TS Guess Input: a TS search from the interpolated structure (opt=(ts,calcfc,noeigentest) freq, Int1's level of theory). ${srec(T.a).p.program === 'ORCA' ? 'NEB-TS: the path between Int1 and Int2 with the TS on it.' : 'QST2: Int1 and Int2; QST3: also the interpolated guess.'} Relaxed scan: the first ${m.formed.length ? 'forming' : 'breaking'} bond from Int1 to a typical TS length.</p>
+<div id="jdFix"></div>
+<h4>Matched atoms</h4>
+${flagged.length ? `<p class="jd-small jd-warnline">${flagged.length} atom${flagged.length === 1 ? '' : 's'} to check (moving far or set by you): highlighted below.</p>` : ''}
+<details class="jd-map"${(T.mine && T.mine.size) ? ' open' : ''}><summary>Matched atoms (Int1 → Int2) — change any Int2 number and press Apply</summary>
+<table class="jd-modes"><thead><tr><th>Int1</th><th>Int2</th><th>Moves</th><th></th></tr></thead><tbody>${m.rows.map(r => `<tr class="${r.flag && r.flag !== 'reacting' ? 'jd-flag' : r.flag === 'reacting' ? 'jd-top' : ''}"><td>${lab(r.i)}</td><td><input type="number" class="jd-mapin" data-i="${r.i}" min="1" max="${A.length}" value="${r.j + 1}" aria-label="Int2 atom for ${lab(r.i)}"></td><td>${r.moved.toFixed(2)} Å</td><td>${esc(r.flag)}</td></tr>`).join('')}</tbody></table>
+<div class="jd-row"><button type="button" class="jd-b sm" data-jd="t2apply">Apply</button></div></details>`;
+        }
+        return h + (m && m.ok ? '' : '<div id="jdFix"></div>');
+    }
+    function runMatch() {
+        const T = S.ts2, a = srec(T.a), b = srec(T.b);
+        if (!a || !b) return;
+        if (a === b) { T.m = { ok: false, reason: 'Int1 and Int2 are the same file: choose two different structures.' }; return; }
+        T.m = Object.keys(T.locks).length ? JD.matchAtoms(a.last, b.last, T.locks, T.mine) : JD.matchAtoms(a.last, b.last);
+        if (T.m.ok) T.g = JD.guessTS(a.last, T.m);
+    }
+    function drawGuess() {
+        const el = $('#jdViewer'); const T = S.ts2;
+        if (!el || !root.$3Dmol || !NS.MolViewer || !T.g) return;
+        VIEW.bg = doc.documentElement.getAttribute('data-theme') === 'light' ? 'blenderlight' : 'blender';
+        const atoms = T.g.atoms.map(a => ({ symbol: a.el, x: a.x, y: a.y, z: a.z }));
+        try { S.viewer = new NS.MolViewer({ title: 'TS guess', atoms, imaginaryModes: [] }, el, Object.assign({}, VIEW, { style: 'pub', labels: 'symnum' }), {}); } catch (e) { /* no 3D */ }
+    }
+    function t2Output(code) {
+        const T = S.ts2, a = srec(T.a), b = srec(T.b), m = T.m;
+        if (!a || !b || !m || !m.ok) return;
+        const base = `${stemOf(a.fileName)}_${stemOf(b.fileName)}`;
+        const prod = { id: 'p', fileName: b.fileName, last: m.B2 };
+        const o = { base, original: S.originals.get(stemOf(a.fileName)) || (a.kind === 'input' ? a.text : '') };
+        if (code === 'ts-from-geom') Object.assign(o, { atoms: T.g.atoms, note: `TS search from the structure interpolated ${Math.round(T.g.t * 100)}% of the way from ${a.fileName} to ${b.fileName} (atoms matched)` });
+        else if (code === 'scan') { const [i, j] = m.formed[0] || m.broken[0]; Object.assign(o, { i, j, n: 10 }); }
+        else Object.assign(o, { react: a, prod, guess: code === 'qst3' ? T.g.atoms : null });
+        showOut(JD.fix(a, code, o));
+        const bx = $('#jdFix'); if (bx && bx.scrollIntoView) bx.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     }
 
     // ------------------------------------------------------------------ TS guess
@@ -334,7 +422,7 @@ ${ends ? `<ul class="jd-ends">${ends}</ul>` : ''}`;
     const ACT = {
         add: () => $('#jdFile').click(),
         example: () => { if (NS.buildSampleLogs) addTexts(NS.buildSampleLogs().map(l => ({ name: l.fileName, text: l.text }))); },
-        clear: () => { if (S.recs.length && !root.confirm(`Remove all ${S.recs.length} logs from the Job Doctor?`)) return; S.recs = []; S.originals.clear(); S.sel = null; S.fixOpen = null; render(); },
+        clear: () => { if (S.recs.length && !root.confirm(`Remove all ${S.recs.length} logs from the Job Doctor?`)) return; S.recs = []; S.originals.clear(); S.inputs = []; S.ts2 = { a: '', b: '', m: null, locks: {} }; S.sel = null; S.fixOpen = null; render(); },
         zip: () => { const f = allFixes(); if (!f.length) { toast('No fixes to download: nothing that needs a new input.', 'info'); return; } download(`job-doctor-fixes-${new Date().toISOString().slice(0, 10)}.zip`, new Blob([JD.zip(f)], { type: 'application/zip' })); toast(`${f.length} corrected input${f.length === 1 ? '' : 's'} in the .zip`, 'success'); },
         report: () => { if (!S.recs.length) return; download(`job-doctor-report-${new Date().toISOString().slice(0, 10)}.txt`, report()); },
         analyse: sendToAnalyse,
@@ -352,6 +440,21 @@ ${ends ? `<ul class="jd-ends">${ends}</ul>` : ''}`;
         'copy-fix': () => { if (!S.lastFix) return; const ta = $('#jdFix textarea'); try { root.navigator.clipboard.writeText(S.lastFix.text).then(() => toast('Copied', 'success'), () => { ta.select(); doc.execCommand('copy'); }); } catch (e) { ta.select(); doc.execCommand('copy'); } },
         'close-fix': () => { S.fixOpen = null; $('#jdFix').innerHTML = ''; },
         verify: () => { const r = rec(S.sel); if (r) verify(r); },
+        ts2: () => { S.sel = 'ts2'; S.fixOpen = null; render(); },
+        t2match: () => { S.ts2.a = $('#jdT2a').value; S.ts2.b = $('#jdT2b').value; S.ts2.locks = {}; S.ts2.mine = new Set(); runMatch(); renderDetail(); },
+        t2reset: () => { S.ts2.locks = {}; S.ts2.mine = new Set(); runMatch(); renderDetail(); },
+        t2alt: t => { const T = S.ts2, alt = T.m && T.m.alternatives[+t.dataset.k]; if (!alt) return; T.locks = {}; T.mine = new Set(); alt.map.forEach((j, i) => { T.locks[i] = j; }); runMatch(); renderDetail(); },
+        t2apply: () => {
+            const T = S.ts2; if (!T.m || !T.m.ok) return;
+            const locks = {}; let bad = '';
+            const used = new Map();
+            const mine = new Set(T.mine || []);
+            $$('.jd-mapin').forEach(inp => { const i = +inp.dataset.i, j = parseInt(inp.value, 10) - 1; if (j !== T.m.map[i]) mine.add(i); if (j !== T.m.map[i] || T.locks[i] !== undefined) locks[i] = j; if (used.has(j)) bad = `Int2 atom ${j + 1} is used twice.`; used.set(j, i); });
+            if (bad) { toast(bad, 'error'); return; }
+            T.locks = locks; T.mine = mine; runMatch(); renderDetail();
+            if (T.m && !T.m.ok) toast(T.m.reason, 'error');
+        },
+        t2out: t => t2Output(t.dataset.code),
         vib: () => { if (S.viewer) S.viewer.toggleVibration(); }
     };
     function bind() {

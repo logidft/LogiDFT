@@ -70,9 +70,21 @@ For any transition-state job (and above all one that failed, found no imaginary 
 1. **Relaxed scan along the reacting bond.** The bond is filled in from the imaginary mode, or from the bonds that changed, or typed in; the current distance is shown and the target is a typical TS length (about 1.45 × the single-bond length, 1.25 × with hydrogen: 2.2 Å for C–C, 2.06 Å for C–O, 1.34 Å for C–H). **Relaxed Scan Input** writes an `opt=(modredundant,calcfc)` scan (ORCA: a `%geom Scan` block). Add the finished scan log to the Job Doctor: it marks the highest point and **TS Input from the Highest Point** writes the TS search from it.
 2. **From the reactant and the product.** Choose two optimised minima with the same atoms in the same order: **QST2 Input** (reactant and product) or **QST3 Input** (also this structure as the TS guess) for Gaussian, **NEB-TS Input** for ORCA (the product is written as an .xyz next to the input; both download in a .zip).
 
+## TS guess from two structures
+
+**TS Guess from Two Structures** (toolbar) needs no TS job at all: pick the structure before the step (Int1) and after it (Int2), as optimised logs or input files (`.gjf`, `.com`, `.inp`), and press **Match Atoms**.
+
+- **Automatic atom matching.** Gaussian QST2/QST3, ORCA NEB-TS and any interpolation pair atom *k* of one structure with atom *k* of the other. Built separately, two structures rarely list their atoms in the same order, so the Job Doctor finds which atom is which: the pairing that changes the fewest bonds (the principle of minimum chemical distance), then the one in which the atoms move least after superposition. Hydrogens stay on their atom unless the counts say one moved. Every input it writes uses Int1's atom order.
+- **What it shows.** The bonds that form and break, and every pair (Int1 → Int2) with how far it moves. Change any Int2 number and press **Apply** to correct a pairing; your changes are kept and marked. **Forget My Changes** goes back to the automatic matching.
+- **When there is more than one answer.** For some steps, above all pericyclic ones (Claisen, Cope), another pairing changes just as few bonds — a [1,3] shift instead of the [3,3] one, for example. The Job Doctor then lists these under *Other pairings change just as few bonds*; **Use This Pairing** picks yours. With two structures from the same reaction path (Int2 optimised from the TS or an IRC end) the movement in 3D usually settles it.
+- **The TS guess.** A structure interpolated between Int1 and Int2 (IDPP, the image-dependent pair potential used to start NEB paths), with the forming and breaking bonds held at typical TS lengths, shown in 3D.
+- **The inputs.** **TS Guess Input** (a TS search from that structure, with Int1's level of theory, Link 0 lines, charge and multiplicity), **QST2 Input** and **QST3 Input** (Gaussian), **NEB-TS Input** (ORCA), and **Relaxed Scan from Int1** along the first forming bond. Files are named after both structures, e.g. `Int1_Int2_tsguess.gjf`.
+
+The two structures need the same atoms (the same formula, charge aside); two different molecules are refused.
+
 ## Credits
 
-Many checks and fixes follow **QCORR** from [AQME](https://github.com/jvalegre/aqme) (Alegre-Requena et al., MIT licence); the push along a normal mode is that of [pyQRC](https://github.com/patonlab/pyQRC) (Paton lab, MIT licence). The Job Doctor re-implements their rules in JavaScript, so nothing needs to be installed.
+The interpolated TS guess uses IDPP (Smidstrup et al., *J. Chem. Phys.* **2014**, *140*, 214106). Many checks and fixes follow **QCORR** from [AQME](https://github.com/jvalegre/aqme) (Alegre-Requena et al., MIT licence); the push along a normal mode is that of [pyQRC](https://github.com/patonlab/pyQRC) (Paton lab, MIT licence). The Job Doctor re-implements their rules in JavaScript, so nothing needs to be installed.
 
 For an IRC log, the details plot the energy along the path, name the TS it starts from, and say whether each end has the same bonds as one of the loaded minima.
 
