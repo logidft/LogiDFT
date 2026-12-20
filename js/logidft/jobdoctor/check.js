@@ -586,6 +586,6 @@
         return { ok: k >= 0 && k < 3 && Math.abs(list[k].change) > 0.35 * top, rank: k < 0 ? null : k + 1, list };
     }
 
-    Object.assign(JD, { check, checkSet, modeBonds, verifyBond, rmsd, composition, bondSet, aqmeBonds, parseInput, levelText, KIND_LABEL, energyOf, stemOf, _gaussianInput: gaussianInput, _orcaInput: orcaInput, _firstGeometry: firstGeometry });
+    Object.assign(JD, { check, checkSet, modeBonds, verifyBond, rmsd, composition, bondSet, aqmeBonds, parseInput, levelText, KIND_LABEL, energyOf, stemOf, _gaussianInput: gaussianInput, _orcaInput: orcaInput, _firstGeometry: firstGeometry, _levelOf: levelOf, _jobKind: jobKind });
     if (typeof module !== 'undefined' && module.exports) module.exports = JD;
 })(typeof window !== 'undefined' ? window : globalThis);

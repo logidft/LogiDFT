@@ -5,7 +5,7 @@ The **Job Doctor** workspace (clipboard icon in the top bar, between Analyse and
 ## Adding jobs
 
 - Drop the output files (`.log`, `.out`) anywhere on the window, or click the upload area or **Add Logs…** in the top header (<kbd>Ctrl</kbd>+<kbd>O</kbd>). A whole project at once is best: some checks compare jobs with each other.
-- The top header also holds **Download All Fixes**, **Save Report** and **Clear**; the row below holds **TS Guess from Two Structures**, **Send OK Logs to Analyse** and the filters.
+- The top header also holds **Download All Fixes**, **Save Report** and **Clear**; the row below holds **TS Guess from Two Structures**, **Send OK Logs to Analyse**, the filters and **Write For**.
 - If your jobs use a gen basis set, ECPs or a modredundant section, add the original input files (`.gjf`, `.com`) too. These sections are not in the log, and the corrected inputs copy them from the original.
 
 ## The table
@@ -50,6 +50,15 @@ Pick a job to see its checks. A check with a fix has a button that writes the co
 | Linear molecule | `symmetry=(PG=Cinfv)`, so it gets 3N−5 vibrations. |
 
 The corrected input keeps your Link 0 lines, route, charge and multiplicity; only the geometry and the keywords of the fix change. The checkpoint file gets the new job's name, and `geom=check` and `guess=read` are removed because the geometry is written out. For ORCA, the input printed at the top of the output is the starting point, with all its `%` blocks.
+
+### Gaussian or ORCA
+
+**Write For** (in the row below the header) chooses the program every corrected input and TS guess is written for:
+
+- **Same as Log** (the default): a Gaussian log gives a Gaussian input (`.gjf`), an ORCA output gives an ORCA input (`.inp`).
+- **Gaussian (.gjf)** or **ORCA (.inp)**: every input is written for that program, whichever program the log came from. The method, basis set, dispersion correction, solvent model, number of cores and memory are carried across (for example `M062X/def2TZVP empiricaldispersion=gd3bj scrf=(smd,solvent=toluene)` becomes `M06-2X def2-TZVP D3BJ CPCM(toluene)` with an SMD block). A converted file says so above the text: check its keywords before you run it. A general basis (gen/genecp) cannot be carried across and is replaced by def2-SVP, with a note.
+
+With ORCA chosen, the TS guesses offer NEB-TS instead of QST2/QST3; with Gaussian, QST2/QST3 instead of NEB-TS.
 
 **Download All Fixes** saves one corrected input for every job that needs one, in a `.zip`. **Save Report** writes the table and every message as a text file.
 

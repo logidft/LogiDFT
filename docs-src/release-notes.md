@@ -2,6 +2,7 @@
 
 ## Site
 
+- New logo colours: a deeper midnight-blue tile and a gold-to-amber energy profile.
 - The app's **About** button (ⓘ, top right) links to this guide and to the source code on GitHub.
 - A **Developer** page (person icon, next to GitHub).
 
@@ -9,6 +10,8 @@
 
 ### Job Doctor
 
+- **Write For: Gaussian or ORCA**: corrected inputs and TS guesses can be written for either program, whichever program the log came from (method, basis, dispersion, solvent, cores and memory carried across).
+- The **Clear** button turns red on hover, as in the other workspaces.
 - **TS guess from two structures**: Int1 and Int2 (logs or input files, atoms in any order) are matched atom by atom automatically (fewest bond changes, then least movement), with the equally short alternatives listed and every pair editable; then a TS guess interpolated between them (IDPP) with the reacting bonds at typical TS lengths, as a TS search, QST2/QST3 or NEB-TS input, or a relaxed scan.
 - **AQME QCORR checks and fixes**: restart from the lowest-RMS-force step, scf=xqc then qc, frequency jobs not at a stationary point, linear molecules, missing basis functions, spin contamination after annihilation, duplicates by E/H/G and rotational constants, isomerization against the original input, input-file mismatches, and the QCORR type of every job.
 - **Build a TS guess** for failed TS jobs: a relaxed scan along the reacting bond (then a TS search from the highest point), or QST2/QST3 (Gaussian) and NEB-TS (ORCA) from the reactant and product.

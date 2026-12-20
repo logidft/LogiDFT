@@ -155,6 +155,71 @@
         return { name: o.name + '.inp', text, warn: '', route: '! ' + kw.join(' ') };
     }
 
+
+    // ------------------------------------------------------------------ the other program
+    // A copy of the record as if it had come from the other program: the same level of theory (method, basis,
+    // dispersion, solvent), job type, cores and memory, written in that program's keywords. Each fix then adds
+    // its own job keywords as usual. Returns { rec, notes }.
+    const M_G2O = { PBE1PBE: 'PBE0', M062X: 'M06-2X', M06L: 'M06L', M06: 'M06', WB97XD: 'wB97X-D3', WB97X: 'wB97X', CAMB3LYP: 'CAM-B3LYP', B3PW91: 'B3PW91', TPSSTPSS: 'TPSS', TPSSH: 'TPSSh', BP86: 'BP86', B97D3: 'B97-D3', B2PLYPD3: 'B2PLYP', HF: 'HF', MP2: 'MP2' };
+    const M_O2G = { PBE0: 'PBE1PBE', 'M06-2X': 'M062X', 'WB97X-D3': 'wB97XD', 'WB97X-D': 'wB97XD', 'CAM-B3LYP': 'CAM-B3LYP', TPSS: 'TPSSTPSS', 'B97-D3': 'B97D3', R2SCAN: 'r2SCAN', 'R2SCAN-3C': 'B3LYP', 'B97-3C': 'B3LYP', 'PBEH-3C': 'B3LYP' };
+    function asProgram(rec, prog) {
+        const JD = NS.JD, notes = [];
+        const L = rec.level && (rec.level.method || rec.level.basis) ? rec.level : (JD._levelOf ? JD._levelOf(rec.p, rec.raw, rec.text || '') : {});
+        const kind = rec.kind || 'sp';
+        const route0 = String(rec.raw.route || rec.p.route || '');
+        const wantFreq = /\b(freq|numfreq|anfreq)\b/i.test(route0) || kind === 'freq';
+        const solv = /^(SMD|CPCM|PCM)\((.+)\)$/i.exec(String(L.solvent || '').trim()) || /^(CPCM|SMD)\s*\(?([\w,-]*)\)?/i.exec(String(L.solvent || '').trim());
+        let nproc = 0, memMB = 0;
+        (rec.raw.link0 || []).forEach(l => {
+            let m = /^%nproc\w*=\s*(\d+)/i.exec(l); if (m) nproc = +m[1];
+            m = /^%mem=\s*(\d+(?:\.\d+)?)\s*(gb|mb|gw|mw)?/i.exec(l); if (m) memMB = parseFloat(m[1]) * (/g/i.test(m[2] || 'mb') ? 1024 : 1) * (/w/i.test(m[2] || '') ? 8 : 1);
+        });
+        const inp = (rec.raw.input || []).join('\n');
+        let m = /%pal\s+nprocs\s+(\d+)/i.exec(inp) || /\bPAL(\d+)\b/i.exec((rec.raw.keywords || []).join(' ')); if (m && !nproc) nproc = +m[1];
+        m = /%maxcore\s+(\d+)/i.exec(inp); const maxcore = m ? +m[1] : 0;
+        const c = Object.assign({}, rec, { p: Object.assign({}, rec.p, { program: prog }) });
+        if (prog === 'ORCA') {
+            const mU = String(L.method || 'B3LYP').toUpperCase();
+            const method = M_G2O[mU] || L.method || 'B3LYP';
+            let basis = String(L.basis || '').replace(/^DEF2/i, 'def2-').replace(/^def2--/, 'def2-').replace(/^def2-(\w+)/i, (x, b) => 'def2-' + b.toUpperCase()).replace(/\(([^)]*)\)/, (x, b) => '(' + b.toLowerCase() + ')');
+            if (!basis || /^GEN/i.test(basis)) { basis = 'def2-SVP'; notes.push('the Gaussian job used a general basis (gen/genecp): def2-SVP is written here, change it to your basis'); }
+            const kw = [method, basis];
+            const d = String(L.disp || '').toUpperCase();
+            if (/GD3BJ/.test(d)) kw.push('D3BJ'); else if (/GD3/.test(d)) kw.push('D3ZERO'); else if (/GD2/.test(d)) kw.push('D2');
+            if (/WB97XD/i.test(mU) && !d) notes.push('ωB97X-D is written as wB97X-D3');
+            if (kind === 'ts') kw.push('OptTS'); else if (kind === 'min') kw.push('Opt');
+            if (wantFreq) kw.push('Freq');
+            const lines = ['! ' + kw.join(' ')];
+            if (nproc > 1) lines.push(`%pal nprocs ${nproc} end`);
+            if (memMB) lines.push(`%maxcore ${Math.max(500, Math.floor(memMB * 0.75 / Math.max(1, nproc)))}`);
+            if (solv) {
+                const model = solv[1].toUpperCase(), sol = (solv[2] || 'water').replace(/,.*$/, '').toLowerCase();
+                lines[0] += ` CPCM(${sol})`;
+                if (model === 'SMD') lines.push('%cpcm', '  smd true', `  SMDsolvent "${sol}"`, 'end');
+                if (model === 'PCM') notes.push('Gaussian PCM is written as CPCM');
+            }
+            c.raw = { route: lines[0].slice(2), link0: [], title: rec.raw.title || '', input: lines, keywords: [lines[0].slice(2)] };
+        } else {
+            const mU = String(L.method || 'B3LYP').toUpperCase();
+            const method = M_O2G[mU] || L.method || 'B3LYP';
+            if (/-3C$/i.test(mU)) notes.push(`${L.method} has no Gaussian equivalent: B3LYP is written here, change the method`);
+            let basis = String(L.basis || '').split(/\s+/)[0] || '';
+            basis = basis.replace(/^DEF2-/i, 'def2').replace(/^def2(\w+)/i, (x, b) => 'def2' + b.toUpperCase()).replace(/\(([^)]*)\)/, (x, b) => '(' + b.toLowerCase() + ')');
+            if (!basis) { basis = 'def2SVP'; notes.push('no basis set was found: def2SVP is written here'); }
+            const r = ['#p', method + '/' + basis];
+            if (kind === 'ts') r.push('opt=(ts,calcfc,noeigentest)'); else if (kind === 'min') r.push('opt');
+            if (wantFreq) r.push('freq');
+            const d = String(L.disp || '').toUpperCase();
+            if (/D3BJ/.test(d)) r.push('empiricaldispersion=gd3bj'); else if (/D3/.test(d)) r.push('empiricaldispersion=gd3'); else if (/D4/.test(d)) { r.push('empiricaldispersion=gd3bj'); notes.push('Gaussian has no D4: D3(BJ) is written instead'); }
+            if (solv) r.push(`scrf=(${/SMD/i.test(solv[1]) || /smd\s+true/i.test(inp) ? 'smd' : 'cpcm'},solvent=${(solv[2] || 'water').replace(/,.*$/, '').toLowerCase()})`);
+            const link0 = [];
+            if (nproc > 0) link0.push(`%nprocshared=${nproc}`);
+            if (maxcore) link0.push(`%mem=${Math.max(1, Math.round(maxcore * Math.max(1, nproc) / 1024))}GB`);
+            c.raw = { route: r.join(' '), link0, title: rec.raw.title || stem(String(rec.fileName || 'job')), input: [], keywords: [] };
+        }
+        return { rec: c, notes };
+    }
+
     // ------------------------------------------------------------------ the fixes
     const G = 'Gaussian', isG = rec => rec.p.program === G;
     const memUp = l => l.replace(/(\d+(?:\.\d+)?)\s*(gb|mb|gw|mw)/i, (x, n, u) => `${Math.round(parseFloat(n) * 2)}${u}`);
@@ -184,6 +249,17 @@
      */
     function fix(rec, code, opts) {
         opts = opts || {};
+        if (opts.program && /^(Gaussian|ORCA)$/.test(opts.program) && rec.p && /^(Gaussian|ORCA)$/.test(rec.p.program) && opts.program !== rec.p.program) {
+            const cv = asProgram(rec, opts.program);
+            const conv = x => (x && x.p && x.p.program !== opts.program && x.last ? asProgram(x, opts.program).rec : x);
+            const out = fix(cv.rec, code, Object.assign({}, opts, { program: null, original: '', react: conv(opts.react), prod: conv(opts.prod) }));
+            if (!out.error) {
+                out.note = (out.note || '') + `; written for ${opts.program} from a ${rec.p.program} job`;
+                const w = `Converted from ${rec.p.program}: check the keywords` + (cv.notes.length ? ' (' + cv.notes.join('; ') + ')' : '') + '.';
+                out.warn = out.warn ? out.warn + ' ' + w : w;
+            }
+            return out;
+        }
         const last = rec.last, base = safeBase(opts.base || stem(String(rec.fileName || '')));
         if (!last || !last.length) return { error: 'No geometry in this log to start from.' };
         const ts = rec.isTS;

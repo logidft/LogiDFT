@@ -7,6 +7,7 @@
 .app[data-mode=jobdoctor] .jdhdr{display:flex}
 .jdhdr .tb{border:1px solid transparent}
 .jdhdr .tb:hover{background:var(--bg5)}
+.jdhdr .tb.danger:hover{background:#7f1d1d;color:#fff}
 .jdmain{display:flex;flex-direction:column;min-height:0;min-width:0;background:var(--bg0);color:var(--tx);--jd-line:var(--bg4);--jd-card:var(--bg2);--jd-bad:#e5534b;--jd-warn:#d4a72c;--jd-ok:#3fb950;--jd-info:#58a6ff}
 .jdmain[hidden]{display:none}
 :root[data-theme=light] .jd-left,:root[data-theme=light] .jd-right{background:#f7f7f7}
@@ -104,3 +105,7 @@
 .jd-hint b{color:var(--tx)}
 .jd-hint ol{padding-left:18px}
 @media (max-width:900px){.jd-body{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) minmax(0,1fr)}.jd-left{border-right:0;border-bottom:1px solid var(--ln)}}
+.jd-prog{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--tx2);white-space:nowrap}
+.jd-prog select{height:24px;background:var(--bg3);color:var(--tx);border:1px solid var(--jd-line);border-radius:4px;padding:0 4px;font:inherit;cursor:pointer}
+.jd-prog select:focus-visible{outline:2px solid var(--bl);outline-offset:1px}
+:root[data-theme=light] .jd-prog{color:#4f4f4f}

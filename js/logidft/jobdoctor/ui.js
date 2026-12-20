@@ -16,7 +16,7 @@
     const esc = s => String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const MODE = 'jobdoctor';
     const MAX_BYTES = 300 * 1024 * 1024;
-    const S = { recs: [], originals: new Map(), inputs: [], sel: null, filter: 'all', built: false, viewer: null, pick: [], fixOpen: null, busy: false, ts2: { a: '', b: '', m: null, locks: {} } };
+    const S = { recs: [], originals: new Map(), inputs: [], sel: null, filter: 'all', built: false, viewer: null, pick: [], fixOpen: null, busy: false, prog: '', t2last: null, ts2: { a: '', b: '', m: null, locks: {} } };
     const isOn = () => { const a = $('#app'); return !!a && a.dataset.mode === MODE; };
     const ic = d => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
     const SEV = { bad: ['Problem', 'jd-bad'], warn: ['Check', 'jd-warn'], info: ['Note', 'jd-info'], ok: ['OK', 'jd-ok'] };
@@ -45,6 +45,8 @@
   <div class="jd-filt" role="tablist" aria-label="Show">
     <button type="button" class="on" data-jdf="all" role="tab">All</button><button type="button" data-jdf="bad" role="tab">Problems</button><button type="button" data-jdf="warn" role="tab">To Check</button><button type="button" data-jdf="ok" role="tab">OK</button>
   </div>
+  <span class="jd-sep"></span>
+  <label class="jd-prog" title="The program the corrected inputs and TS guesses are written for. Same as Log keeps each job's own program; Gaussian or ORCA converts the method, basis, dispersion, solvent, cores and memory.">Write For <select id="jdProg" aria-label="Write inputs for"><option value="">Same as Log</option><option value="Gaussian">Gaussian (.gjf)</option><option value="ORCA">ORCA (.inp)</option></select></label>
   <span class="jd-grow"></span>
   <span class="jd-sum" id="jdSum"></span>
   <input type="file" id="jdFile" multiple hidden accept=".log,.out,.txt,.gjf,.com,.inp,.gau">
@@ -169,7 +171,7 @@ ${fixable.length ? '' : ''}`;
 
     // ------------------------------------------------------------------ corrected inputs
     function showFix(r, code, extra) {
-        const out = JD.fix(r, code, Object.assign({ original: S.originals.get(stemOf(r.fileName)) || '' }, extra || {}));
+        const out = JD.fix(r, code, Object.assign({ original: S.originals.get(stemOf(r.fileName)) || '', program: S.prog || null }, extra || {}));
         S.fixOpen = { id: r.id, code, opts: extra };
         const box = $('#jdFix'); if (!box) return;
         if (out.error) { box.innerHTML = `<div class="jd-fixbox"><p class="jd-n">${esc(out.error)}</p></div>`; return; }
@@ -288,10 +290,10 @@ ${(m.alternatives || []).length ? `<div class="jd-alt"><p class="jd-small"><b>Ot
 <div class="jd-vwrap"><div class="jd-viewer" id="jdViewer" aria-label="The TS guess"></div><span class="jd-vcap">The TS guess, Publication style, Int1's numbering.</span></div>
 <div class="jd-row">
   <button type="button" class="jd-b pri sm" data-jd="t2out" data-code="ts-from-geom">TS Guess Input</button>
-  ${srec(T.a).p.program === 'ORCA' ? '<button type="button" class="jd-b sm" data-jd="t2out" data-code="nebts">NEB-TS Input</button>' : '<button type="button" class="jd-b sm" data-jd="t2out" data-code="qst2">QST2 Input</button><button type="button" class="jd-b sm" data-jd="t2out" data-code="qst3">QST3 Input</button>'}
+  ${(S.prog || srec(T.a).p.program) === 'ORCA' ? '<button type="button" class="jd-b sm" data-jd="t2out" data-code="nebts">NEB-TS Input</button>' : '<button type="button" class="jd-b sm" data-jd="t2out" data-code="qst2">QST2 Input</button><button type="button" class="jd-b sm" data-jd="t2out" data-code="qst3">QST3 Input</button>'}
   ${m.formed.length || m.broken.length ? '<button type="button" class="jd-b sm" data-jd="t2out" data-code="scan">Relaxed Scan from Int1</button>' : ''}
 </div>
-<p class="jd-small jd-dim">TS Guess Input: a TS search from the interpolated structure (opt=(ts,calcfc,noeigentest) freq, Int1's level of theory). ${srec(T.a).p.program === 'ORCA' ? 'NEB-TS: the path between Int1 and Int2 with the TS on it.' : 'QST2: Int1 and Int2; QST3: also the interpolated guess.'} Relaxed scan: the first ${m.formed.length ? 'forming' : 'breaking'} bond from Int1 to a typical TS length.</p>
+<p class="jd-small jd-dim">TS Guess Input: a TS search from the interpolated structure (opt=(ts,calcfc,noeigentest) freq, Int1's level of theory). ${(S.prog || srec(T.a).p.program) === 'ORCA' ? 'NEB-TS: the path between Int1 and Int2 with the TS on it.' : 'QST2: Int1 and Int2; QST3: also the interpolated guess.'} Relaxed scan: the first ${m.formed.length ? 'forming' : 'breaking'} bond from Int1 to a typical TS length.</p>
 <div id="jdFix"></div>
 <h4>Matched atoms</h4>
 ${flagged.length ? `<p class="jd-small jd-warnline">${flagged.length} atom${flagged.length === 1 ? '' : 's'} to check (moving far or set by you): highlighted below.</p>` : ''}
@@ -320,7 +322,8 @@ ${flagged.length ? `<p class="jd-small jd-warnline">${flagged.length} atom${flag
         if (!a || !b || !m || !m.ok) return;
         const base = `${stemOf(a.fileName)}_${stemOf(b.fileName)}`;
         const prod = { id: 'p', fileName: b.fileName, last: m.B2 };
-        const o = { base, original: S.originals.get(stemOf(a.fileName)) || (a.kind === 'input' ? a.text : '') };
+        const o = { base, original: S.originals.get(stemOf(a.fileName)) || (a.kind === 'input' ? a.text : ''), program: S.prog || null };
+        T.t2last = code;
         if (code === 'ts-from-geom') Object.assign(o, { atoms: T.g.atoms, note: `TS search from the structure interpolated ${Math.round(T.g.t * 100)}% of the way from ${a.fileName} to ${b.fileName} (atoms matched)` });
         else if (code === 'scan') { const [i, j] = m.formed[0] || m.broken[0]; Object.assign(o, { i, j, n: 10 }); }
         else Object.assign(o, { react: a, prod, guess: code === 'qst3' ? T.g.atoms : null });
@@ -343,7 +346,7 @@ ${flagged.length ? `<p class="jd-small jd-warnline">${flagged.length} atom${flag
         const tgt = i !== null ? JD.tsLength(at[i].el, at[j].el) : '';
         const mins = S.recs.filter(m => m !== r && !m.isTS && (m.kind === 'min' || m.kind === 'freq') && m.last.length === at.length && m.last.every((a, k) => a.el === at[k].el));
         const opts = mins.map(m => `<option value="${m.id}">${esc(m.fileName)}</option>`).join('');
-        const orca = r.p.program === 'ORCA', bad = r.status === 'bad' || r.issues.some(x => /ts-none|ts-many|notconv|err-/.test(x.code));
+        const orca = (S.prog || r.p.program) === 'ORCA', bad = r.status === 'bad' || r.issues.some(x => /ts-none|ts-many|notconv|err-/.test(x.code));
         return `<h4>Build a TS guess</h4>
 <p class="jd-small">${bad ? 'This TS job failed. ' : ''}Two ways to a better starting structure. The reacting bond is filled in from ${i !== null ? (JD.modeBonds(r, 0, 0.3).length ? 'the imaginary mode' : 'the bonds that changed') : 'nothing yet: type it'}.</p>
 <div class="jd-guess">
@@ -391,7 +394,7 @@ ${ends ? `<ul class="jd-ends">${ends}</ul>` : ''}`;
         S.recs.forEach(r => {
             const i = r.issues.find(x => x.fix && (x.sev === 'bad' || x.sev === 'warn'));
             if (!i) return;
-            const f = JD.fix(r, i.fix, { original: S.originals.get(stemOf(r.fileName)) || '' });
+            const f = JD.fix(r, i.fix, { original: S.originals.get(stemOf(r.fileName)) || '', program: S.prog || null });
             if (!f.error) (f.files || [f]).forEach(x => out.push(x));
         });
         return out;
@@ -475,6 +478,14 @@ ${ends ? `<ul class="jd-ends">${ends}</ul>` : ''}`;
         main.addEventListener('change', e => {
             if (e.target.id === 'jdStyle' && S.viewer) { VIEW.style = e.target.value; S.viewer.set('style', VIEW.style); S.viewer.syncPub(); }
             if (e.target.id === 'jdLabels' && S.viewer) { VIEW.labels = e.target.value; S.viewer.set('labels', VIEW.labels); }
+            if (e.target.id === 'jdProg') {
+                S.prog = e.target.value;
+                const open = S.fixOpen, t2 = S.sel === 'ts2' && S.ts2.t2last && $('#jdFix') && $('#jdFix').innerHTML;
+                renderDetail();
+                if (t2) t2Output(S.ts2.t2last);
+                else if (open && open.id === S.sel) { const r = rec(open.id); if (r) showFix(r, open.code, open.opts); }
+                toast(S.prog ? `Inputs are now written for ${S.prog}` : 'Inputs are written for the program of each log', 'info');
+            }
         });
     }
     function step(d) {
