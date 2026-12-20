@@ -416,7 +416,7 @@
             return 'hrms';
         }
         if (/^TLC\b/.test(s)) {
-            // "TLC (EtOAc:hexane, 1:9 v/v): Rf = 0.50, KMnO4"
+            // "TLC (EtOAc/pentane 1:4): Rf = 0.35, UV"
             const el = /^TLC\s*\(([^)]*)\)/.exec(s), rf = /R\s*_?\{?f\}?\s*[=:]?\s*(\d?\.\d+)/.exec(s);
             if (rf) d.tlc.rf = rf[1];
             if (el) {

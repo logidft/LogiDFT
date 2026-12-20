@@ -397,6 +397,7 @@ dialog.sw-draw[open]{display:flex}
 .swd-ptb .ic{width:16px;height:16px;display:block;fill:none;stroke:currentColor;stroke-width:1.6}
 .swd-cant{color:var(--sw-warn);font-size:12px}
 #swdLocal>.swd-empty{margin:-4px 0 10px}
+.swd-ns{display:inline-flex;align-items:center;gap:6px;margin-left:6px;white-space:nowrap}.swd-ns .bsel{font-size:12px;padding:1px 4px}
 
 /* DFT section from Analyse: Analyse's own SI layout (css/logidft2.css .sid-sheet), in points (1px here = 1pt) */
 .sw-flow .blk.dftx{font-family:Arial,Helvetica,sans-serif!important;font-size:11px!important;font-weight:400;font-style:normal!important;color:#000!important;line-height:13px!important;letter-spacing:0!important}
