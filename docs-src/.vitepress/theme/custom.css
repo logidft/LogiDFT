@@ -21,3 +21,6 @@
   .VPHero.has-image { padding-bottom: 16px; }
   .VPHero .image-container { height: 380px; }
 }
+
+/* the filled brand button: white text needs at least 4.5:1 in the light theme */
+:root:not(.dark) { --vp-button-brand-bg: #4f6bcc; --vp-button-brand-border: #4f6bcc; }

@@ -6,7 +6,7 @@
 
 <h1>LogiDFT</h1>
 
-<h3>DFT log parser, Supporting-Information generator and molecule builder for Gaussian and ORCA</h3>
+<h3>Molecule builder, DFT log parser, job checker and Supporting-Information writer for Gaussian and ORCA</h3>
 
 [![Website](https://img.shields.io/badge/launch-LogiDFT-263A67)](https://logidft.github.io/LogiDFT/)
 [![Runs in](https://img.shields.io/badge/runs%20in-your%20browser-1f6feb)](#privacy)
@@ -16,12 +16,13 @@
 
 </div>
 
-**LogiDFT** is a free workspace for computational and synthetic organic chemists. It turns Gaussian and ORCA output files into Supporting-Information text, 3D structures, energy tables and reaction energy profiles, and it builds new input files. It was developed by **Tushar Singha**, Department of Organic Chemistry, IISc Bengaluru.
+**LogiDFT** is a free workspace for computational and synthetic organic chemists. It builds Gaussian and ORCA input files, turns their output files into 3D structures, energy tables, reaction energy profiles and Supporting-Information text, checks finished jobs and writes corrected inputs, and writes the Supporting Information of a synthesis paper. It was developed by **Tushar Singha**, Department of Organic Chemistry, IISc Bengaluru.
 
 ## What It Does
 
-LogiDFT has three workspaces, switched with the icons at the top left. The [guide](https://logidft.github.io/LogiDFT/docs/) explains each one.
+LogiDFT has four workspaces, switched with the icons at the top left in this order: Builder, Analyse, Job Doctor and SI Writer. The [guide](https://logidft.github.io/LogiDFT/docs/) explains each one.
 
+- **Builder workspace:** draws a molecule in 2D (with one-click functional groups such as tBu, CO₂Me, OTf, Bpin and PPh₃) or takes one pasted from ChemDraw (Edit ▸ Copy As ▸ MOL Text, SMILES or CDXML, then Ctrl+V in the drawing), shows it in 3D (including a white Publication style that matches the SI pictures), edits bonds, angles and dihedrals, cleans up the geometry with the MMFF94s force field (with a fallback for metals), and writes Gaussian or ORCA input files: optimisations, TS searches, scans, IRC, NMR and TD-DFT, a separate basis / ECP for metals (genecp or a %basis block), NBO, extra keywords, and a matching *name*_sp single-point file for composite energies.
 - **Analyse workspace:** turns Gaussian and ORCA log files into Supporting-Information text, 3D structures, an energy table and a balanced, branched reaction energy profile. Its tabs are Files, Structures, Energy Table, Energy Profile, Analysis and SI.
   - **Analysis tab:**
     - *Energies:* quasi-harmonic corrections to the free energy (Grimme qRRHO or Truhlar entropy, Head-Gordon enthalpy), frequency scaling, temperature, and the standard-state correction from 1 atm to 1 M (or any concentration, set per structure). Composite energies pair `name.log` (freq) with `name_sp.log` (single point). Conformers are combined by Boltzmann weighting, the lowest member, or the ensemble free energy. The tab also gives the Kozuch–Shaik energetic span (TOF, TDTS/TDI, degree of TOF control) and a job health check (imaginary frequencies, termination, spin contamination, mixed levels of theory).
@@ -29,9 +30,8 @@ LogiDFT has three workspaces, switched with the icons at the top left. The [guid
     - *Properties:* HOMO/LUMO and conceptual-DFT indices (μ, η, S, ω). Mulliken, NBO, Hirshfeld, CM5, APT and Löwdin charges, which can be drawn as labels in the 3D viewer. NMR shieldings converted to δ, with a linear-regression comparison to experiment. TD-DFT UV-Vis and IR spectra with broadening and scaling. ORCA `.hess` files are also read.
     - *Tools:* structure overlay and RMSD (Kabsch/Horn fit), distortion–interaction (activation-strain) analysis, and batch generation of follow-up inputs (IRC forward/reverse, freq, SP) as a .zip.
     - *Exports:* LaTeX (booktabs) and Word tables, .mol/.sdf/.cif/.xyz, and an energy-profile figure at journal column widths (SVG, or PNG at 300/600 dpi).
-- **Builder workspace:** draws a molecule in 2D (with one-click functional groups such as tBu, CO₂Me, OTf, Bpin and PPh₃) or takes one pasted from ChemDraw (Edit ▸ Copy As ▸ MOL Text, SMILES or CDXML, then Ctrl+V in the drawing), shows it in 3D (including a white Publication style that matches the SI pictures), edits bonds, angles and dihedrals, and writes Gaussian or ORCA input files: optimisations, TS searches, scans, IRC, NMR and TD-DFT, a separate basis / ECP for metals (genecp or a %basis block), NBO, extra keywords, and a matching *name*_sp single-point file for composite energies.
+- **Job Doctor workspace:** checks a folder of finished Gaussian and ORCA jobs (termination and error type, convergence, imaginary frequencies against the job type, bonds changed, spin contamination, duplicate conformers, mixed levels of theory, missing frequency or IRC jobs), checks that a transition state's imaginary mode moves the intended bond, and writes corrected inputs (restart, robust SCF, displaced along a mode, QRC, IRC), one at a time or all in a .zip. Many checks and fixes follow AQME's QCORR (MIT licence); for a failed TS it builds a guess: a relaxed scan along the reacting bond, or QST2/QST3 (Gaussian) and NEB-TS (ORCA) inputs. From two structures alone (Int1 and Int2, logs or input files in any atom order) it matches the atoms automatically and writes a TS guess input (interpolated, QST2/QST3, NEB-TS or a relaxed scan). When several pairings change equally few bonds (for example [1,3] and [3,3] shifts) it offers them all, and any atom can be re-paired by hand.
 - **SI Writer workspace:** writes the Supporting Information of a synthesis paper: procedures, characterization data (with HRMS, yield and NMR checks), spectra with "View Spectra" links, tables, figures, references and the DFT section. It imports an existing SI from Word, keeping tables, ChemDraw drawings and spectra (still editable in ChemDraw and MestReNova after export), and exports Word and PDF.
-- **Job Doctor workspace:** checks a folder of finished Gaussian and ORCA jobs (termination and error type, convergence, imaginary frequencies against the job type, bonds changed, spin contamination, duplicate conformers, mixed levels of theory, missing frequency or IRC jobs), checks that a transition state's imaginary mode moves the intended bond, and writes corrected inputs (restart, robust SCF, displaced along a mode, QRC, IRC), one at a time or all in a .zip. Many checks and fixes follow AQME's QCORR (MIT licence); for a failed TS it builds a guess: a relaxed scan along the reacting bond, or QST2/QST3 (Gaussian) and NEB-TS (ORCA) inputs. From two structures alone (Int1 and Int2, logs or input files in any atom order) it matches the atoms automatically and writes a TS guess input (interpolated, QST2/QST3, NEB-TS or a relaxed scan).
 
 ## Guide
 
@@ -43,7 +43,12 @@ Files are parsed locally in your browser. LogiDFT has no upload, no server-side 
 
 ## Technologies
 
-HTML, CSS and vanilla JavaScript, with [3Dmol.js](https://3dmol.csb.pitt.edu/) for the 3D viewer. No build step and no backend.
+HTML, CSS and vanilla JavaScript. No build step and no backend.
+
+- [3Dmol.js](https://3dmol.csb.pitt.edu/) for the 3D viewer.
+- [OpenChemLib](https://github.com/cheminfo/openchemlib-js) (BSD-3-Clause) for MMFF94s geometry clean-up in the Builder.
+- [docx](https://docx.js.org) and [jsPDF](https://github.com/parallax/jsPDF) for Word and PDF export, loaded on demand with integrity checks.
+- Job Doctor checks and fixes follow [AQME](https://github.com/jvalegre/aqme)'s QCORR and [pyQRC](https://github.com/patonlab/pyQRC) (both MIT); the TS guess interpolation uses the image-dependent pair potential (IDPP) of Smidstrup *et al.* (2014).
 
 ## License
 

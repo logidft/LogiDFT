@@ -1,10 +1,10 @@
 /* LogiDFT 2.0 - Builder workspace (draw -> 3D -> edit -> input file) and shared blue buttons */
-:root{--blue:#3b82f6;--blue-h:#5b9bff;--blue-d:#1e40af}
-:root[data-theme=light]{--blue:#2563eb;--blue-h:#3b82f6;--blue-d:#1d4ed8}
+:root{--blue:#2563eb;--blue-h:#5b9bff;--blue-hb:#2f6fed;--blue-d:#1e40af}
+:root[data-theme=light]{--blue:#2563eb;--blue-h:#3b82f6;--blue-hb:#1d4ed8;--blue-d:#1d4ed8}
 
 /* ---- blue buttons used across the app ---- */
 .btn.blue,.mini.blue,.tb.blue,.vf-b.blue,.bt2.blue{background:var(--blue)!important;color:#fff!important;border-color:var(--blue-d)!important;font-weight:600}
-.btn.blue:hover,.mini.blue:hover,.tb.blue:hover,.vf-b.blue:hover,.bt2.blue:hover{background:var(--blue-h)!important}
+.btn.blue:hover,.mini.blue:hover,.tb.blue:hover,.vf-b.blue:hover,.bt2.blue:hover{background:var(--blue-hb)!important}
 .tb.gold,.bt2.gold{background:var(--gold,#facc15)!important;color:#14171c!important;font-weight:700}
 :root[data-theme=light] .tb.gold,:root[data-theme=light] .bt2.gold{background:#a16207!important;color:#fff!important}
 .tb.gold:hover,.bt2.gold:hover{filter:brightness(1.08)}

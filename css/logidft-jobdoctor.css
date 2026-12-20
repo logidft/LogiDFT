@@ -21,7 +21,9 @@
 .jd-grow{flex:1}
 .jd-b{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 10px;border:1px solid var(--jd-line);border-radius:4px;background:var(--bg4);color:var(--tx);cursor:pointer;white-space:nowrap;font-size:12px}
 .jd-b:hover{background:var(--bg5)}
-.jd-b.pri{background:var(--bl);border-color:var(--bl2);color:#fff}
+.jd-b.pri{background:var(--gold,#facc15);border-color:#c9a40a;color:#14171c;font-weight:600}
+:root[data-theme=light] .jd-b.pri{background:#a16207;border-color:#a16207;color:#fff}
+:root[data-accent] .jd-b.pri{background:var(--acc)!important;border-color:var(--acc-bd)!important;color:var(--acc-tx)!important}
 .jd-b.pri:hover{filter:brightness(1.1)}
 .jd-b.sm{height:24px;padding:0 8px;font-size:11.5px}
 .jd-b:focus-visible,.jd-filt button:focus-visible{outline:2px solid var(--bl);outline-offset:1px}

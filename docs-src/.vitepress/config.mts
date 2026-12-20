@@ -61,12 +61,12 @@ export default defineConfig({
         { text: 'Introduction', collapsed: false, items: [{ text: 'Introduction', link: '/guide/' }] },
         {
           text: 'Basic Usage', collapsed: false, items: [
+            { text: 'Building a molecule', link: '/guide/builder' },
             { text: 'Analysing log files', link: '/guide/analyse' },
             { text: 'The energy profile', link: '/guide/profile' },
-            { text: 'Building a molecule', link: '/guide/builder' },
+            { text: 'Checking jobs with Job Doctor', link: '/guide/job-doctor' },
             { text: 'Writing an SI with SI Writer', link: '/guide/si-writer' },
-            { text: 'Importing a Word SI', link: '/guide/word-import' },
-            { text: 'Checking jobs with Job Doctor', link: '/guide/job-doctor' }
+            { text: 'Importing a Word SI', link: '/guide/word-import' }
           ]
         },
         {

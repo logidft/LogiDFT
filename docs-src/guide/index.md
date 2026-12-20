@@ -1,17 +1,17 @@
 # LogiDFT
 
-A browser workspace for DFT analysis and Supporting Information.
+A browser workspace for building molecules, analysing and checking DFT jobs, and writing Supporting Information.
 
 ---
 
-LogiDFT turns Gaussian and ORCA output files into Supporting-Information text, 3D structures, energy tables and reaction energy profiles, builds new input files, and writes the Supporting Information (SI) of a synthesis paper. It has three workspaces, switched with the icons at the top left of the app:
+LogiDFT builds Gaussian and ORCA input files, turns their output files into 3D structures, energy tables, reaction energy profiles and Supporting-Information text, checks finished jobs, and writes the Supporting Information (SI) of a synthesis paper. It has four workspaces, switched with the icons at the top left of the app:
 
 | Workspace | What it does |
 | --- | --- |
-| **Analyse** | Reads log files: energies, thermochemistry, the energy profile, 3D structures, properties and the DFT part of the SI. |
 | **Builder** | Draws a molecule in 2D, edits it directly in 3D (atoms, groups, bonds, symmetry, coordinates) and writes Gaussian or ORCA input files. |
-| **SI Writer** | Writes the whole SI: procedures, characterization data, spectra and references, with checks and Word / PDF export. |
+| **Analyse** | Reads log files: energies, thermochemistry, the energy profile, 3D structures, properties and the DFT part of the SI. |
 | **Job Doctor** | Checks a folder of finished jobs (errors, convergence, imaginary frequencies, transition-state modes, duplicates, mixed levels of theory) and writes corrected inputs. |
+| **SI Writer** | Writes the whole SI: procedures, characterization data, spectra and references, with checks and Word / PDF export. |
 
 ## Requirements
 
@@ -32,7 +32,7 @@ LogiDFT turns Gaussian and ORCA output files into Supporting-Information text, 3
 2. Pick a workspace at the top left.
 3. Drop your files on the page, or use the workspace's open button.
 
-The [Basic Usage](./analyse) pages walk through each workspace. In the app, the **About** button (ⓘ, top right) has a link to this guide and to the source code on GitHub.
+The [Basic Usage](./builder) pages walk through each workspace. In the app, the **About** button (ⓘ, top right) has a link to this guide and to the source code on GitHub.
 
 ## Your data and privacy
 

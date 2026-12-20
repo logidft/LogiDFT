@@ -108,6 +108,7 @@
 .sw-tabs{display:flex;border-bottom:1px solid var(--sw-line);flex:none}
 .sw-tabs button{flex:1 1 auto;min-width:0;padding:9px 2px 8px;white-space:nowrap;color:var(--tx2);font:600 12px Inter,system-ui,sans-serif;border-bottom:2px solid transparent;background:none;cursor:pointer}
 .sw-tabs button.on{color:var(--hi);border-bottom-color:var(--sw-acc)}
+:root[data-theme=light] .sw-tabs button:not(.on){color:#4f4f4f}
 .sw-tabs button:focus-visible{outline:2px solid var(--sw-blue);outline-offset:-2px}
 .sw-tabs .cnt{display:inline-block;min-width:16px;padding:0 4px;margin-left:4px;border-radius:8px;font-size:10px;background:var(--bg5);color:var(--tx)}
 .sw-tabs .cnt.err{background:#b91c1c;color:#fff}
