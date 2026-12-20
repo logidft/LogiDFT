@@ -726,6 +726,37 @@
             if (Math.abs(det) < 1e-6) continue;
             M.axial.push({ a, b, d: det < 0 ? 'Ra' : 'Sa' });
         }
+        // allenes R2C=C=CR2: the same rule along the C=C=C axis, wedges on the bonds at either end
+        for (let m = 0; m < M.n; m++) {
+            if (M.el[m] !== 'C' || M.nb[m].length !== 2 || !M.nb[m].every(x => x.o === 2 && M.el[x.to] === 'C')) continue;
+            const [a, b] = M.nb[m].map(x => x.to);
+            if (b < a) continue;
+            const lig = u => M.nb[u].filter(y => y.to !== m);
+            if ([a, b].some(u => lig(u).length + M.h[u] !== 2 || lig(u).some(y => y.o !== 1) || M.nb[u].length + M.h[u] !== 3)) continue;
+            const zOf = new Map();
+            for (const u of [a, b]) for (const w of M.wedges) {
+                const t = w.c === u && lig(u).some(y => y.to === w.t) ? w.t : w.t === u && lig(u).some(y => y.to === w.c) ? w.c : null;
+                if (t === null) continue;
+                const z = w.c === u ? w.z : -w.z;
+                zOf.set(t, z); const o2 = lig(u).find(y => y.to !== t); if (o2) zOf.set(o2.to, -z); else zOf.set('H' + u, -z);
+            }
+            if (!zOf.size) continue;
+            let Ra, Rb; try { Ra = C.ranked(a, m); Rb = C.ranked(b, m); } catch (er) { continue; }
+            if (!Ra || !Rb) { unexpressed++; continue; }
+            const mx = M.xy[m].x, my = M.xy[m].y, bl = Math.hypot(M.xy[a].x - mx, M.xy[a].y - my) || 1;
+            // an implicit H mirrors the drawn ligand across the axis
+            const P = (u, end) => {
+                if (u >= 0) return [(M.xy[u].x - mx) / bl, -(M.xy[u].y - my) / bl, 0.9 * (zOf.get(u) || 0)];
+                const L = lig(end)[0].to, ax = [M.xy[end].x - mx, M.xy[end].y - my], al = Math.hypot(ax[0], ax[1]) || 1, ex = [ax[0] / al, ax[1] / al];
+                const v = [M.xy[L].x - M.xy[end].x, M.xy[L].y - M.xy[end].y], dp = v[0] * ex[0] + v[1] * ex[1], r = [2 * dp * ex[0] - v[0], 2 * dp * ex[1] - v[1]];
+                return [(M.xy[end].x + r[0] - mx) / bl, -(M.xy[end].y + r[1] - my) / bl, 0.9 * (zOf.get('H' + end) || -(zOf.get(L) || 0))];
+            };
+            const [p1, p2] = Ra.slice(0, 2).map(l => P(l.to, a)), [q1, q2] = Rb.slice(0, 2).map(l => P(l.to, b)), sb = (p, q) => [p[0] - q[0], p[1] - q[1], p[2] - q[2]];
+            const u = sb(p1, q2), v = sb(p2, q2), w = sb(q1, q2);
+            const det = u[0] * (v[1] * w[2] - v[2] * w[1]) - u[1] * (v[0] * w[2] - v[2] * w[0]) + u[2] * (v[0] * w[1] - v[1] * w[0]);
+            if (Math.abs(det) < 1e-6) continue;
+            M.axial.push({ a, b, d: det < 0 ? 'Ra' : 'Sa', allene: true });
+        }
         // sulfoxides, sulfinamides, sulfinates (the lone pair ranks lowest) and P(V) with four different ligands
         M.rsHet = new Map();
         for (let c = 0; c < M.n; c++) {
