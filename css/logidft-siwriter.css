@@ -1,6 +1,6 @@
 /* LogiDFT 2.0 - SI Writer workspace (Supporting Information for synthetic chemistry papers) */
 :root{--sw-line:#262c36;--sw-in:#0f1216;--sw-canvas:#0b0e12;--sw-acc:#facc15;--sw-blue:#60a5fa;--sw-ok:#22c55e;--sw-warn:#f59e0b;--sw-err:#f87171;--sw-sel:rgba(250,204,21,.13)}
-:root[data-theme=light]{--sw-line:#c8ced8;--sw-in:#fff;--sw-canvas:#d9dee6;--sw-acc:#a16207;--sw-blue:#1d4ed8;--sw-ok:#15803d;--sw-warn:#b45309;--sw-err:#b91c1c;--sw-sel:rgba(161,98,7,.12)}
+:root[data-theme=light]{--sw-line:#c8ced8;--sw-in:#fff;--sw-canvas:#d9dee6;--sw-acc:#a16207;--sw-blue:#1d4ed8;--sw-ok:#166534;--sw-warn:#b45309;--sw-err:#b91c1c;--sw-sel:rgba(161,98,7,.12)}
 
 /* header: only the logo, the switch, the SI Writer actions and the shared buttons */
 .app[data-mode=siwriter] .top>*:not(.logo):not(.modesw):not(.keep){display:none!important}
@@ -430,3 +430,4 @@ dialog.sw-draw[open]{display:flex}
 .sw-draw .swd-pal .bsel{height:28px;max-width:150px}
 .sw-draw .swd-pal .bsel{background:var(--bg5);border:1px solid var(--ln);border-radius:2px;padding:3px 6px;font-size:12px}
 .swd-sec{flex-wrap:wrap;row-gap:3px}.swd-badge{white-space:nowrap}
+.sw-bt[aria-pressed=true]{border-color:var(--sw-acc);box-shadow:inset 0 0 0 1px var(--sw-acc);background:var(--sw-sel);font-weight:600}

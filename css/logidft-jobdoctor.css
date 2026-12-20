@@ -12,7 +12,7 @@
 .jdmain[hidden]{display:none}
 :root[data-theme=light] .jd-left,:root[data-theme=light] .jd-right{background:#f7f7f7}
 :root[data-theme=light] .jd-table th,:root[data-theme=light] .jd-bar{background:#ececec}
-:root[data-theme=light] .jdmain{--jd-line:#c9c9c9;--jd-card:#fafafa;--jd-bad:#c62828;--jd-warn:#9a6700;--jd-ok:#1a7f37;--jd-info:#0969da}
+:root[data-theme=light] .jdmain{--jd-line:#c9c9c9;--jd-card:#fafafa;--jd-bad:#c62828;--jd-warn:#7d5300;--jd-ok:#116329;--jd-info:#0969da}
 .jdmain.drag{outline:2px dashed var(--bl);outline-offset:-6px}
 .jdmain .ic{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:-2px}
 
@@ -109,3 +109,4 @@
 .jd-prog select{height:24px;background:var(--bg3);color:var(--tx);border:1px solid var(--jd-line);border-radius:4px;padding:0 4px;font:inherit;cursor:pointer}
 .jd-prog select:focus-visible{outline:2px solid var(--bl);outline-offset:1px}
 :root[data-theme=light] .jd-prog{color:#4f4f4f}
+:root:not([data-theme=light]) .jd-tag{color:#0d1117}
