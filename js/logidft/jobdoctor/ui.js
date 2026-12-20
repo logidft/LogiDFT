@@ -82,7 +82,7 @@
                 n++;
             } catch (e) { skipped++; }
         });
-        JD.checkSet(S.recs);
+        JD.checkSet(S.recs, S.originals);
         if (!S.sel || !S.recs.some(r => r.id === S.sel)) S.sel = (S.recs.find(r => r.status === 'bad') || S.recs[0] || {}).id || null;
         render();
         if (n) toast(`Checked ${n} log${n === 1 ? '' : 's'}` + (skipped ? `, ${skipped} could not be read` : ''), 'success');
@@ -152,22 +152,25 @@
   ${typeof p.elecEnergy === 'number' ? `<dt>E(elec)</dt><dd>${p.elecEnergy.toFixed(6)} Eh</dd>` : ''}
   ${typeof p.sumElecThermalG === 'number' ? `<dt>G</dt><dd>${p.sumElecThermalG.toFixed(6)} Eh</dd>` : ''}
   <dt>Route</dt><dd class="jd-route">${esc(r.raw.route || p.route || '—')}</dd>
+  ${r.qcorr ? `<dt>QCORR type</dt><dd><code>${esc(r.qcorr)}</code> <span class="jd-dim">(AQME)</span></dd>` : ''}
   ${orig ? '<dt>Input</dt><dd>original input added</dd>' : ''}
 </dl>
 <h4>Checks</h4>
 <ul class="jd-issues">${r.issues.map((i, k) => `<li class="${SEV[i.sev][1]}"><span class="jd-tag">${SEV[i.sev][0]}</span><div><b>${esc(i.title)}</b>${i.detail ? `<p>${esc(i.detail)}</p>` : ''}${i.fix ? `<button type="button" class="jd-b sm" data-jd="fix" data-code="${esc(i.fix)}">${esc(JD.FIX_LABEL[i.fix] || 'Write a Fixed Input')}</button>` : ''}</div></li>`).join('') || '<li class="jd-ok"><span class="jd-tag">OK</span><div><b>Nothing to report</b></div></li>'}</ul>
 <div id="jdFix"></div>
 ${r.isTS && (p.imaginaryModes || []).length ? tsSection(r) : ''}
+${r.isTS && r.last.length ? guessSection(r) : ''}
 ${r.kind === 'irc' && p.path && p.path.points && p.path.points.length > 1 ? ircSection(r) : ''}
 ${fixable.length ? '' : ''}`;
-        if (S.fixOpen && S.fixOpen.id === r.id) showFix(r, S.fixOpen.code);
+        if (S.fixOpen && S.fixOpen.id === r.id) showFix(r, S.fixOpen.code, S.fixOpen.opts);
+        if (r.isTS && r.last.length) guessDistance(r);
         if (r.isTS && (p.imaginaryModes || []).length) drawTS(r);
     }
 
     // ------------------------------------------------------------------ corrected inputs
-    function showFix(r, code) {
-        const out = JD.fix(r, code, { original: S.originals.get(stemOf(r.fileName)) || '' });
-        S.fixOpen = { id: r.id, code };
+    function showFix(r, code, extra) {
+        const out = JD.fix(r, code, Object.assign({ original: S.originals.get(stemOf(r.fileName)) || '' }, extra || {}));
+        S.fixOpen = { id: r.id, code, opts: extra };
         const box = $('#jdFix'); if (!box) return;
         if (out.error) { box.innerHTML = `<div class="jd-fixbox"><p class="jd-n">${esc(out.error)}</p></div>`; return; }
         S.lastFix = out;
@@ -239,6 +242,42 @@ ${out.warn ? `<p class="jd-warnline">${esc(out.warn)}</p>` : ''}
             : `No: ${lab(i)}–${lab(j)} ${res.rank ? 'moves only a little (#' + res.rank + ')' : 'is hardly moved by the mode'}. The mode mainly moves ${lab(res.list[0].i)}–${lab(res.list[0].j)}: this TS may belong to another step (often a rotation or a different bond).`;
     }
 
+    // ------------------------------------------------------------------ TS guess
+    /** Which bond is reacting: the pair the imaginary mode moves most, else a bond that changed, else none. */
+    function guessBond(r) {
+        const m = JD.modeBonds(r, 0, 0.3)[0];
+        if (m) return [m.i, m.j];
+        const c = r.bondChange && (r.bondChange.formed[0] || r.bondChange.broken[0]);
+        if (c) return c.split('-').map(Number);
+        const top = JD.modeBonds(Object.assign({}, r, { p: Object.assign({}, r.p, { imaginaryModes: [] }) }), 0, 0.3)[0];
+        return top ? [top.i, top.j] : [null, null];
+    }
+    function guessSection(r) {
+        const [i, j] = guessBond(r), at = r.last;
+        const tgt = i !== null ? JD.tsLength(at[i].el, at[j].el) : '';
+        const mins = S.recs.filter(m => m !== r && !m.isTS && (m.kind === 'min' || m.kind === 'freq') && m.last.length === at.length && m.last.every((a, k) => a.el === at[k].el));
+        const opts = mins.map(m => `<option value="${m.id}">${esc(m.fileName)}</option>`).join('');
+        const orca = r.p.program === 'ORCA', bad = r.status === 'bad' || r.issues.some(x => /ts-none|ts-many|notconv|err-/.test(x.code));
+        return `<h4>Build a TS guess</h4>
+<p class="jd-small">${bad ? 'This TS job failed. ' : ''}Two ways to a better starting structure. The reacting bond is filled in from ${i !== null ? (JD.modeBonds(r, 0, 0.3).length ? 'the imaginary mode' : 'the bonds that changed') : 'nothing yet: type it'}.</p>
+<div class="jd-guess">
+  <b>1. Relaxed scan along the reacting bond</b>
+  <div class="jd-row jd-expect"><label>Atoms <input type="number" id="jdGi" min="1" max="${at.length}" value="${i !== null ? i + 1 : ''}"> – <input type="number" id="jdGj" min="1" max="${at.length}" value="${j !== null ? j + 1 : ''}"></label><span class="jd-small jd-dim" id="jdGd"></span></div>
+  <div class="jd-row jd-expect"><label>Scan to <input type="number" id="jdGt" step="0.05" min="0.8" max="5" value="${tgt}"> Å in <input type="number" id="jdGn" min="2" max="40" value="10"> steps</label><button type="button" class="jd-b sm" data-jd="guess" data-code="scan">Relaxed Scan Input</button></div>
+  <p class="jd-small jd-dim">Each point is optimised with the bond held fixed. The highest point is the TS guess: add the finished scan log here and use <i>TS Input from the Highest Point</i>. The target is a typical TS length (about 1.45 × the single bond, 1.25 × with H).</p>
+  <b>2. From the reactant and the product</b>
+  ${mins.length >= 2 ? `<div class="jd-row jd-expect"><label>Reactant <select id="jdGr">${opts}</select></label><label>Product <select id="jdGp">${mins.map((m, k) => `<option value="${m.id}"${k === 1 ? ' selected' : ''}>${esc(m.fileName)}</option>`).join('')}</select></label></div>
+  <div class="jd-row">${orca ? '<button type="button" class="jd-b sm" data-jd="guess" data-code="nebts">NEB-TS Input</button>' : '<button type="button" class="jd-b sm" data-jd="guess" data-code="qst2">QST2 Input</button><button type="button" class="jd-b sm" data-jd="guess" data-code="qst3">QST3 Input</button>'}</div>
+  <p class="jd-small jd-dim">${orca ? 'NEB-TS finds the path between the two minima and optimises the TS on it (a product .xyz is written with the input).' : 'QST2 interpolates between reactant and product; QST3 also uses this structure as the TS guess.'} The structures need the same atoms in the same order.</p>`
+            : `<p class="jd-small jd-dim">Needs at least two optimised minima here with the same atoms in the same order as this TS (${mins.length} found). Add the reactant and product logs.</p>`}
+</div>`;
+    }
+    function guessDistance(r) {
+        const out = $('#jdGd'); if (!out) return;
+        const i = parseInt(($('#jdGi') || {}).value, 10) - 1, j = parseInt(($('#jdGj') || {}).value, 10) - 1, at = r.last;
+        out.textContent = i >= 0 && j >= 0 && at[i] && at[j] && i !== j ? `now ${at[i].el}${i + 1}–${at[j].el}${j + 1} = ${Math.hypot(at[i].x - at[j].x, at[i].y - at[j].y, at[i].z - at[j].z).toFixed(2)} Å` : '';
+    }
+
     // ------------------------------------------------------------------ IRC
     function ircSection(r) {
         const pts = r.p.path.points, E = pts.map(q => q.energy), xs = pts.map(q => q.x);
@@ -267,14 +306,14 @@ ${ends ? `<ul class="jd-ends">${ends}</ul>` : ''}`;
             const i = r.issues.find(x => x.fix && (x.sev === 'bad' || x.sev === 'warn'));
             if (!i) return;
             const f = JD.fix(r, i.fix, { original: S.originals.get(stemOf(r.fileName)) || '' });
-            if (!f.error) out.push(f);
+            if (!f.error) (f.files || [f]).forEach(x => out.push(x));
         });
         return out;
     }
     function report() {
         const lines = [`LogiDFT Job Doctor report, ${new Date().toISOString().slice(0, 16).replace('T', ' ')}`, ''];
         S.recs.forEach(r => {
-            lines.push(`${r.fileName}  [${SEV[r.status][0]}]  ${JD.KIND_LABEL[r.kind] || r.kind}  ${JD.levelText(r.level || {})}  ${r.level.version || ''}`.trim());
+            lines.push(`${r.fileName}  [${SEV[r.status][0]}]  QCORR: ${r.qcorr || '-'}  ${JD.KIND_LABEL[r.kind] || r.kind}  ${JD.levelText(r.level || {})}  ${r.level.version || ''}`.trim());
             r.issues.forEach(i => lines.push(`  - ${SEV[i.sev][0]}: ${i.title}${i.detail ? ' — ' + i.detail : ''}`));
             lines.push('');
         });
@@ -300,7 +339,16 @@ ${ends ? `<ul class="jd-ends">${ends}</ul>` : ''}`;
         report: () => { if (!S.recs.length) return; download(`job-doctor-report-${new Date().toISOString().slice(0, 10)}.txt`, report()); },
         analyse: sendToAnalyse,
         fix: t => { const r = rec(S.sel); if (r) showFix(r, t.dataset.code); const b = $('#jdFix'); if (b && b.scrollIntoView) b.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); },
-        'dl-fix': () => { if (S.lastFix) download(S.lastFix.name, S.lastFix.text); },
+        'dl-fix': () => { if (!S.lastFix) return; if (S.lastFix.files && S.lastFix.files.length > 1) download(S.lastFix.name.replace(/\.[^.]+$/, '') + '.zip', new Blob([JD.zip(S.lastFix.files)], { type: 'application/zip' })); else download(S.lastFix.name, S.lastFix.text); },
+        guess: t => {
+            const r = rec(S.sel); if (!r) return;
+            const n = id => parseFloat(($('#' + id) || {}).value);
+            const code = t.dataset.code, o = {};
+            if (code === 'scan') { o.i = n('jdGi') - 1; o.j = n('jdGj') - 1; o.target = n('jdGt'); o.n = n('jdGn'); }
+            else { o.react = rec(($('#jdGr') || {}).value); o.prod = rec(($('#jdGp') || {}).value); }
+            showFix(r, code, o);
+            const b = $('#jdFix'); if (b && b.scrollIntoView) b.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        },
         'copy-fix': () => { if (!S.lastFix) return; const ta = $('#jdFix textarea'); try { root.navigator.clipboard.writeText(S.lastFix.text).then(() => toast('Copied', 'success'), () => { ta.select(); doc.execCommand('copy'); }); } catch (e) { ta.select(); doc.execCommand('copy'); } },
         'close-fix': () => { S.fixOpen = null; $('#jdFix').innerHTML = ''; },
         verify: () => { const r = rec(S.sel); if (r) verify(r); },
@@ -314,6 +362,13 @@ ${ends ? `<ul class="jd-ends">${ends}</ul>` : ''}`;
             const tr = e.target.closest('#jdRows tr[data-id]'); if (tr) { S.sel = tr.dataset.id; S.fixOpen = null; render(); }
         });
         $('#jdFile').addEventListener('change', e => { readFiles(e.target.files); e.target.value = ''; });
+        main.addEventListener('input', e => {
+            if (!/^jdG[ij]$/.test(e.target.id)) return;
+            const r = rec(S.sel); if (!r) return;
+            guessDistance(r);
+            const i = parseInt($('#jdGi').value, 10) - 1, j = parseInt($('#jdGj').value, 10) - 1;
+            if (r.last[i] && r.last[j] && i !== j) $('#jdGt').value = JD.tsLength(r.last[i].el, r.last[j].el);
+        });
         main.addEventListener('change', e => {
             if (e.target.id === 'jdStyle' && S.viewer) { VIEW.style = e.target.value; S.viewer.set('style', VIEW.style); S.viewer.syncPub(); }
             if (e.target.id === 'jdLabels' && S.viewer) { VIEW.labels = e.target.value; S.viewer.set('labels', VIEW.labels); }

@@ -6,6 +6,13 @@
  * and the level of theory.  Across the set: duplicate conformers, files computed at different levels,
  * optimisations without a frequency job, transition states without an IRC, IRC ends against the loaded minima.
  * Reads the logs with the Analyse parser (NS.parseDFTLog) without changing it; everything runs in the browser.
+ *
+ * Many checks and fixes follow QCORR from AQME (J. V. Alegre-Requena et al., MIT licence, github.com/jvalegre/aqme):
+ * restart from the step with the lowest RMS force, SCF xqc -> qc, frequency jobs that are not at a stationary point,
+ * linear molecules, basis sets that do not cover an element, spin contamination after annihilation (and the
+ * singlet-diradical rule), duplicates by E, H and G within 0.0001 Eh and rotational constants within 0.1, and
+ * isomerization judged by connectivity (d < 0.5 x sum of van der Waals radii or < 1.1 x sum of covalent radii)
+ * against the original input.
  */
 (function (root) {
     'use strict';
@@ -105,6 +112,100 @@
         return [];
     }
 
+    /** Every optimisation step: [{atoms, rms}] - the geometry before each convergence table and its RMS force. */
+    function optimisationSteps(lines, program) {
+        const Z = NS.ELEMENT_MAP || {}, out = [];
+        let cur = null;
+        for (let i = 0; i < lines.length; i++) {
+            const l = lines[i];
+            if (program === 'Gaussian' && /^\s*(Input|Standard) orientation:/.test(l)) {
+                const atoms = [];
+                for (let j = i + 5; j < lines.length; j++) { const q = lines[j].trim().split(/\s+/); if (q.length < 6 || !/^\d+$/.test(q[0])) break; atoms.push({ el: Z[parseInt(q[1], 10)] || 'X', x: +q[3], y: +q[4], z: +q[5] }); }
+                if (atoms.length) cur = atoms;
+            } else if (program === 'ORCA' && /CARTESIAN COORDINATES \(ANGSTROEM\)/.test(l)) {
+                const atoms = [];
+                for (let j = i + 2; j < lines.length; j++) { const q = lines[j].trim().split(/\s+/); if (q.length !== 4 || !/^[A-Z][a-z]?$/.test(q[0])) break; atoms.push({ el: q[0], x: +q[1], y: +q[2], z: +q[3] }); }
+                if (atoms.length) cur = atoms;
+            } else {
+                const m = program === 'Gaussian' ? /^\s*RMS\s+Force\s+(-?[\d.]+|\*+)\s+[\d.]+\s+(YES|NO)/.exec(l) : /^\s+RMS gradient\s+([\d.Ee+-]+)\s+[\d.Ee+-]+\s+(YES|NO)/.exec(l);
+                if (m && cur) out.push({ atoms: cur, rms: /^\*/.test(m[1]) ? 1e4 : parseFloat(m[1]) });
+            }
+        }
+        return out;
+    }
+    /** The step with the lowest RMS force (AQME QCORR restarts from it): {atoms, rms, step, of} or null. */
+    function bestStep(steps) {
+        if (!steps.length) return null;
+        let k = 0; steps.forEach((s, i) => { if (s.rms <= steps[k].rms) k = i; });
+        return { atoms: steps[k].atoms, rms: steps[k].rms, step: k + 1, of: steps.length };
+    }
+    /** Gaussian prints a convergence table after the frequencies: any NO means the frequency job is not at a stationary point. */
+    function freqNotConverged(text, program) {
+        if (program !== 'Gaussian') return false;
+        const f = text.indexOf(' Frequencies --'); if (f < 0) return false;
+        const t = text.lastIndexOf('Item               Value     Threshold  Converged?');
+        if (t < f) return false;
+        const block = text.slice(t, t + 600).split('\n').slice(1, 5).join('\n');
+        return /\sNO\s*$/m.test(block);
+    }
+    /** Rotational constants in GHz (the last ones printed), or null. */
+    function rotConstants(text, program) {
+        const re = program === 'Gaussian' ? /Rotational constants \(GHZ\):\s+([-\d.*]+)\s+([-\d.*]+)\s+([-\d.*]+)/g : /Rotational constants in MHz\s*:\s+([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)/g;
+        let m, last = null; while ((m = re.exec(text))) last = m;
+        if (!last) return null;
+        const v = [last[1], last[2], last[3]].map(Number).map(x => (program === 'ORCA' ? x / 1000 : x));
+        return v.every(Number.isFinite) ? v : null;
+    }
+    /** Gaussian "S**2 before annihilation x, after y" (last one): {before, after} or null. */
+    function annihilation(text) {
+        const re = /S\*\*2 before annihilation\s+([\d.]+),\s+after\s+([\d.]+)/g;
+        let m, last = null; while ((m = re.exec(text))) last = m;
+        return last ? { before: +last[1], after: +last[2] } : null;
+    }
+    /** AQME QCORR connectivity: bonded when d < 0.5 (vdW_i + vdW_j) or d < 1.1 (cov_i + cov_j). */
+    function aqmeBonds(atoms) {
+        const s = new Set(), c = C();
+        if (!atoms || !c) return s;
+        const vdw = el => (c.vdwR ? c.vdwR(el) : 1.0) || 1.0, cov = el => (c.covR ? c.covR(el) : 1.0) || 1.0;
+        for (let i = 0; i < atoms.length; i++) for (let j = i + 1; j < atoms.length; j++) {
+            const a = atoms[i], b = atoms[j], d = Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+            if (d < 0.5 * (vdw(a.el) + vdw(b.el)) || d < 1.1 * (cov(a.el) + cov(b.el))) s.add(i + '-' + j);
+        }
+        return s;
+    }
+    /** Charge, multiplicity and Cartesian geometry of an input file (.gjf/.com or ORCA .inp). */
+    function parseInput(text) {
+        const t = String(text || '').replace(/\r/g, '');
+        const Z = NS.ELEMENT_MAP || {};
+        const atomLine = l => {
+            const q = l.trim().split(/[\s,]+/); if (q.length < 4) return null;
+            let el = q[0].replace(/[(\-].*$/, ''); if (/^\d+$/.test(el)) el = Z[+el] || el;
+            el = el.charAt(0).toUpperCase() + el.slice(1).toLowerCase();
+            const nums = q.slice(1).map(Number); const xyz = nums.length >= 4 && [-1, 0].includes(nums[0]) && Number.isInteger(nums[0]) ? nums.slice(1, 4) : nums.slice(0, 3);
+            return /^[A-Z][a-z]?$/.test(el) && xyz.length === 3 && xyz.every(Number.isFinite) ? { el, x: xyz[0], y: xyz[1], z: xyz[2] } : null;
+        };
+        const orca = /^\s*\*\s*xyz\s+(-?\d+)\s+(\d+)\s*$/im.exec(t);
+        if (orca) {
+            const rest = t.slice(orca.index + orca[0].length).split('\n'), atoms = [];
+            for (const l of rest) { if (/^\s*\*/.test(l)) break; const a = atomLine(l); if (a) atoms.push(a); }
+            return { charge: +orca[1], mult: +orca[2], atoms };
+        }
+        const blocks = t.split(/\n\s*\n/), r = blocks.findIndex(b => /^\s*#/m.test(b));
+        if (r < 0 || !blocks[r + 2]) return null;
+        const g = blocks[r + 2].split('\n').filter(l => l.trim());
+        const cm = /^\s*(-?\d+)[\s,]+(\d+)/.exec(g[0] || '');
+        if (!cm) return null;
+        const atoms = g.slice(1).map(atomLine);
+        return { charge: +cm[1], mult: +cm[2], atoms: atoms.every(Boolean) ? atoms : [] };
+    }
+    /** 3 or 4 atoms in (nearly) a straight line. */
+    function isLinear(atoms) {
+        if (!atoms || atoms.length < 3 || atoms.length > 4) return false;
+        const a = atoms[0], b = atoms.reduce((m, p) => (Math.hypot(p.x - a.x, p.y - a.y, p.z - a.z) > Math.hypot(m.x - a.x, m.y - a.y, m.z - a.z) ? p : m), a);
+        const u = [b.x - a.x, b.y - a.y, b.z - a.z], L = Math.hypot(...u) || 1;
+        return atoms.every(p => { const v = [p.x - a.x, p.y - a.y, p.z - a.z]; const c = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]; return Math.hypot(...c) / L < 0.05; });
+    }
+
     // ------------------------------------------------------------------ job type and level of theory
     function jobKind(p, raw) {
         const r = lc(raw.route || p.route);
@@ -182,6 +283,7 @@
     };
     function errorOf(text, program, kind) {
         const tail = text.length > 400000 ? text.slice(-400000) : text;
+        if (/Atomic number out of range|basis sets are only available|There are no basis functions for|No basis set for element|BASIS SET NOT AVAILABLE/i.test(tail)) return { code: 'basis', text: 'The basis set (or ECP) has no functions for an element in this molecule. Choose one that covers every element, or add an ECP for the heavy atoms.' };
         if (program === 'Gaussian') {
             const jobs = (text.match(/Initial command:/g) || []).length || 1;
             const normal = (tail.match(/Normal termination of Gaussian/g) || []).length;
@@ -270,6 +372,10 @@
         }
         // optimisation convergence
         rec.conv = optConverged(text, p.program, kind);
+        rec.steps = (kind === 'min' || kind === 'ts') ? optimisationSteps(lines, p.program) : [];
+        rec.best = bestStep(rec.steps);
+        rec.rot = rotConstants(text, p.program);
+        rec.s2 = p.program === 'Gaussian' ? annihilation(text) : null;
         if (rec.conv === false && !(rec.err && rec.err.code === 'steps')) add('bad', 'notconv', 'Optimisation not converged', 'The geometry did not reach the convergence criteria.', 'steps');
         if ((kind === 'min' || kind === 'ts') && rec.conv !== false && oscillating(p.optSteps)) add('warn', 'osc', 'Energy oscillating in the last steps', 'The optimiser is going back and forth on a flat surface. A restart with a smaller step and computed force constants usually helps.', 'steps');
         else if (rec.conv === false && oscillating(p.optSteps)) rec.osc = true;
@@ -297,21 +403,20 @@
                 } else add('ok', 'min-ok', 'No imaginary frequencies', 'As expected for a minimum.');
             }
         }
-        // bonds formed or broken during the optimisation
-        if ((kind === 'min' || kind === 'ts') && rec.first.length === rec.last.length && rec.first.length) {
-            const a = bondSet(rec.first), b = bondSet(rec.last);
-            const formed = [...b].filter(k => !a.has(k)), broken = [...a].filter(k => !b.has(k));
-            rec.bondChange = { formed, broken };
-            if (formed.length || broken.length) {
-                const txt = [formed.length ? 'formed ' + formed.map(k => pairText(rec.last, k)).join(', ') : '', broken.length ? 'broken ' + broken.map(k => pairText(rec.first, k)).join(', ') : ''].filter(Boolean).join('; ');
-                if (kind === 'ts') add('info', 'bonds-ts', 'Bonds changed from the starting guess', txt + '. Normal for a TS guess if these are the reacting bonds.');
-                else add('warn', 'bonds', 'Bonds changed during the optimisation', txt + '. The structure may have rearranged into a different species.');
-            }
+        // spin contamination (AQME QCORR: more than 10% off; singlets: after-annihilation value above 10% of the value before)
+        if (p.spin && typeof p.spin.value === 'number' && typeof p.spin.ideal === 'number' && p.multiplicity) {
+            const after = rec.s2 ? rec.s2.after : p.spin.value, ideal = p.spin.ideal;
+            const bad = p.multiplicity === 1 ? (rec.s2 ? rec.s2.after > 0.1 * rec.s2.before && rec.s2.before > 0.05 : p.spin.value > 0.1) : Math.abs(after - ideal) > 0.1 * ideal;
+            if (bad) add('warn', 'spin', `Spin contamination: ⟨S²⟩ = ${after.toFixed(4)}${rec.s2 ? ' after annihilation' : ''} (ideal ${ideal.toFixed(4)})`, p.multiplicity === 1 ? 'A singlet with spin density: a broken-symmetry (diradical) solution. Check whether a closed-shell or a triplet description is meant.' : 'More than 10% away from the pure-spin value: the energy may be unreliable. Compare with a restricted-open-shell calculation or another functional.');
         }
-        // spin contamination
-        if (p.spin && typeof p.spin.value === 'number' && typeof p.spin.ideal === 'number') {
-            const d = p.spin.value - p.spin.ideal;
-            if (d > Math.max(0.1, 0.1 * p.spin.ideal)) add('warn', 'spin', `Spin contamination: ⟨S²⟩ = ${p.spin.value.toFixed(4)} (ideal ${p.spin.ideal.toFixed(4)})`, 'More than 10% above the pure-spin value: the energy may be unreliable. Compare with a restricted-open-shell or another functional.');
+        // frequency job not at a stationary point (Gaussian prints NO in the table after the frequencies)
+        if (rec.hasFreq && freqNotConverged(text, p.program)) add('warn', 'freq-noconv', 'Frequency job not at a stationary point', 'The convergence table after the frequencies has a NO: the geometry is not a true stationary point at this level (often a looser optimisation or a different grid). Re-optimise with computed force constants and smaller steps.', 'freq-noconv');
+        // linear molecules need 3N-5 frequencies
+        if (rec.hasFreq && (p.freqs || []).length && isLinear(rec.last) && (p.freqs || []).length === 3 * rec.last.length - 6) add('warn', 'linear', 'Linear molecule with the wrong number of frequencies', `A linear ${rec.last.length}-atom molecule has 3N-5 = ${3 * rec.last.length - 5} vibrations, but ${(p.freqs || []).length} were computed: the symmetry was not recognised.`, 'linear');
+        if (kind === 'scan' && p.path && p.path.points && p.path.points.length > 2) {
+            const e = p.path.points.map(q => q.energy), top = e.indexOf(Math.max(...e));
+            if (top > 0 && top < e.length - 1 && p.path.points[top].atoms) add('info', 'scan-top', `Highest point: ${top + 1} of ${e.length}`, `${((e[top] - Math.min(...e)) * HARTREE_KCAL).toFixed(1)} kcal/mol above the lowest point: a TS guess. Write a TS search from it.`, 'ts-from-scan');
+            else add('warn', 'scan-edge', 'The energy is highest at an end of the scan', 'There is no maximum inside the scan: extend it further to find the TS region.');
         }
         if (kind === 'irc' && p.path && p.path.points && p.path.points.length) {
             const e = p.path.points.map(q => q.energy);
@@ -329,15 +434,55 @@
     // ------------------------------------------------------------------ the whole set
     const energyOf = r => (typeof r.p.sumElecThermalG === 'number' ? r.p.sumElecThermalG : r.p.elecEnergy);
     /** Adds the issues that need several logs; returns the records. */
-    function checkSet(recs) {
-        recs.forEach(r => { r.issues = r.issues.filter(i => !i.set); r.dupOf = null; r.ircOf = null; r.tsIrc = null; });
+    const stemOf = n => String(n || '').replace(/\.[^.]+$/, '').replace(/_(fix|freq|qrcF|qrcR|irc|scan|qst2|qst3|nebts|tsguess)$/, '');
+    /** originals: optional Map of file stem -> original input text (.gjf/.com/.inp) */
+    function checkSet(recs, originals) {
+        recs.forEach(r => { r.issues = r.issues.filter(i => !i.set); r.dupOf = null; r.ircOf = null; r.tsIrc = null; r.input = null; });
         const add = (r, sev, code, title, detail, fix) => r.issues.push({ sev, code, title, detail: detail || '', fix: fix || null, set: true });
+        // the original input, when it was added: does it match the log, and did the structure isomerize from it?
+        recs.forEach(r => {
+            const txt = originals && originals.get && originals.get(stemOf(r.fileName));
+            const inp = txt ? parseInput(txt) : null;
+            if (inp) {
+                r.input = inp;
+                const diff = [];
+                if (r.p.charge !== null && r.p.charge !== undefined && inp.charge !== r.p.charge) diff.push(`charge ${inp.charge} in the input, ${r.p.charge} in the log`);
+                if (r.p.multiplicity && inp.mult !== r.p.multiplicity) diff.push(`multiplicity ${inp.mult} in the input, ${r.p.multiplicity} in the log`);
+                if (inp.atoms.length && r.last.length && (inp.atoms.length !== r.last.length || inp.atoms.some((a, i) => a.el !== r.last[i].el))) diff.push(inp.atoms.length !== r.last.length ? `${inp.atoms.length} atoms in the input, ${r.last.length} in the log` : 'the atoms are in a different order');
+                if (diff.length) add(r, 'warn', 'input-mismatch', 'The log does not match its input file', diff.join('; ') + '. Check that the right input was added.');
+            }
+            // isomerization (AQME QCORR): bonds of the final structure against the input (or the first step)
+            if ((r.kind === 'min' || r.kind === 'ts') && r.last.length) {
+                const ref = inp && inp.atoms.length === r.last.length && inp.atoms.every((a, i) => a.el === r.last[i].el) ? inp.atoms : r.first;
+                if (ref && ref.length === r.last.length) {
+                    const a = aqmeBonds(ref), b = aqmeBonds(r.last);
+                    let formed = [...b].filter(k => !a.has(k)), broken = [...a].filter(k => !b.has(k));
+                    if (r.isTS) {   // the bonds the TS mode moves are allowed to change
+                        const moving = new Set(modeBonds(r, 0, 0.3).slice(0, 3).map(o => o.i + '-' + o.j));
+                        formed = formed.filter(k => !moving.has(k)); broken = broken.filter(k => !moving.has(k));
+                    }
+                    r.bondChange = { formed, broken, from: ref === r.first ? 'first step' : 'input' };
+                    if (formed.length || broken.length) {
+                        const txt = [formed.length ? 'formed ' + formed.map(k => pairText(r.last, k)).join(', ') : '', broken.length ? 'broken ' + broken.map(k => pairText(ref, k)).join(', ') : ''].filter(Boolean).join('; ');
+                        add(r, r.isTS ? 'info' : 'warn', 'isomerized', r.isTS ? 'Bonds changed from the starting guess (besides the reacting bonds)' : 'Isomerized: bonds changed during the optimisation', `Compared with the ${r.bondChange.from}: ${txt}. The structure may have become a different species.`);
+                    }
+                }
+            }
+        });
         const geo = recs.filter(r => ['min', 'ts', 'freq'].includes(r.kind) && r.last.length && !(r.err && r.err.code !== 'incomplete'));
         // duplicates among minima: same atoms, energy within 0.25 kcal/mol, RMSD below 0.25 A
         const mins = geo.filter(r => !r.isTS && !r.err && typeof energyOf(r) === 'number');
+        const EHG = r => [r.p.elecEnergy, r.p.sumElecThermalH, r.p.sumElecThermalG];
         for (let i = 0; i < mins.length; i++) for (let j = 0; j < i; j++) {
             const a = mins[i], b = mins[j];
             if (a.dupOf || composition(a.last) !== composition(b.last)) continue;
+            // AQME QCORR: E, H and G all within 0.0001 Eh and rotational constants within 0.1 GHz
+            const ea = EHG(a), eb = EHG(b);
+            if (a.rot && b.rot && ea.every(Number.isFinite) && eb.every(Number.isFinite)) {
+                const dmax = Math.max(...ea.map((v, k) => Math.abs(v - eb[k]))), dro = Math.hypot(...a.rot.map((v, k) => v - b.rot[k]));
+                if (dmax < 1e-4 && dro < 0.1) { a.dupOf = b.id; add(a, 'warn', 'dup', `Duplicate of ${b.fileName}`, `E, H and G within ${(dmax * 1e4).toFixed(1)}×10⁻⁴ Eh and rotational constants within ${dro.toFixed(3)} GHz of the other file: the same conformer twice.`); }
+                continue;
+            }
             const dE = Math.abs(energyOf(a) - energyOf(b)) * HARTREE_KCAL;
             if (dE > 0.25) continue;
             const d = rmsd(a.last, b.last);
@@ -387,8 +532,27 @@
                 list.filter(r => !major.includes(r)).forEach(r => add(r, 'warn', 'mixed-' + k, `Different ${txt} from the other ${name} jobs`, `This file: ${(r.level && r.level[k]) || '(none)'}; most others: ${majorVal}. Energies from different levels should not be compared in one profile.`));
             });
         });
-        recs.forEach(finish);
+        recs.forEach(r => { r.qcorr = qcorrType(r); finish(r); });
         return recs;
+    }
+    /** The AQME QCORR error type of a job (the name QCORR would sort it under). */
+    function qcorrType(r) {
+        const has = c => r.issues.some(i => i.code === c || i.code === 'err-' + c);
+        if (r.p.program === 'Unknown' || has('format') || has('nogeom')) return 'no_data';
+        if (has('basis')) return 'atomicbasiserror';
+        if (has('scf')) return 'SCFerror';
+        if (r.err) return 'not_specified';
+        if (has('notconv')) return 'not_specified';
+        if (r.kind === 'sp' || r.kind === 'prop') return has('spin') ? 'spin_contaminated' : 'sp_calc';
+        if ((r.kind === 'min' || r.kind === 'ts') && !r.hasFreq) return 'no_freq';
+        if (has('spin')) return 'spin_contaminated';
+        if (has('dup')) return 'duplicate_calc';
+        if (has('imag-min') || has('ts-many')) return 'extra_imag_freq';
+        if (has('ts-none')) return 'ts_no_imag_freq';
+        if (has('freq-noconv')) return 'freq_no_conv';
+        if (has('linear')) return 'linear_mol_wrong';
+        if (has('isomerized') && !r.isTS) return 'isomerization';
+        return 'none';
     }
 
     // ------------------------------------------------------------------ transition-state check
@@ -422,6 +586,6 @@
         return { ok: k >= 0 && k < 3 && Math.abs(list[k].change) > 0.35 * top, rank: k < 0 ? null : k + 1, list };
     }
 
-    Object.assign(JD, { check, checkSet, modeBonds, verifyBond, rmsd, composition, bondSet, levelText, KIND_LABEL, energyOf, _gaussianInput: gaussianInput, _orcaInput: orcaInput, _firstGeometry: firstGeometry });
+    Object.assign(JD, { check, checkSet, modeBonds, verifyBond, rmsd, composition, bondSet, aqmeBonds, parseInput, levelText, KIND_LABEL, energyOf, stemOf, _gaussianInput: gaussianInput, _orcaInput: orcaInput, _firstGeometry: firstGeometry });
     if (typeof module !== 'undefined' && module.exports) module.exports = JD;
 })(typeof window !== 'undefined' ? window : globalThis);

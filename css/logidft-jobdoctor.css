@@ -83,6 +83,9 @@
 .jd-plot .g{stroke:var(--jd-line);stroke-width:.6}
 .jd-plot .c{fill:none;stroke:var(--or);stroke-width:2}
 .jd-ends{margin:6px 0 0;padding-left:18px;font-size:11.5px}
+.jd-guess{display:flex;flex-direction:column;gap:4px;padding:10px;border:1px solid var(--jd-line);border-radius:6px;background:var(--jd-card)}
+.jd-guess b{font-size:12px;margin-top:4px}
+.jd-guess select{height:24px;max-width:170px;margin-left:4px;background:var(--bg0);color:var(--tx);border:1px solid var(--jd-line);border-radius:4px}
 .jd-hint{color:var(--tx2);font-size:12px;line-height:1.5}
 .jd-hint b{color:var(--tx)}
 .jd-hint ol{padding-left:18px}

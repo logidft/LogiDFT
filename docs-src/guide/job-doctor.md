@@ -17,13 +17,19 @@ Each job gets a row with a coloured mark (green: OK, amber: to check, red: probl
 | Finished | Normal termination, or the error: SCF not converged, optimisation out of steps, linear angle in internal coordinates, impossible charge/multiplicity, atoms too close, out of memory or disk, input errors, or a job that was stopped part-way. |
 | Converged | Whether the optimisation met its criteria; an energy that oscillates in the last steps is flagged too. |
 | Imaginary frequencies | Counted against the job type: none for a minimum, exactly one for a transition state. Small ones (below 50 cm⁻¹) on a minimum are told apart from real saddle points; a TS frequency below 100 cm⁻¹ is flagged for checking. |
-| Bonds changed | Bonds formed or broken between the first and the last structure of an optimisation (the molecule may have rearranged). |
-| Spin | ⟨S²⟩ more than 10% above the pure-spin value. |
-| Duplicates | Minima with the same atoms, energies within 0.25 kcal/mol and RMSD below 0.25 Å. |
+| Isomerized | Bonds formed or broken between the original input (or, without it, the first step) and the optimised structure, by AQME's rule: bonded when the distance is below 0.5 × the sum of van der Waals radii or 1.1 × the sum of covalent radii. For a TS, the bonds its imaginary mode moves are allowed to change. |
+| Input file | When the original input is added: the same charge, multiplicity and atoms (in the same order) as the log. |
+| Frequency job | Gaussian's table after the frequencies says NO: the structure is not a stationary point at this level. |
+| Linear molecules | A linear 3- or 4-atom molecule with 3N−6 instead of 3N−5 vibrations. |
+| Basis set | A basis set or ECP that has no functions for an element in the molecule. |
+| Spin | ⟨S²⟩ (after annihilation, for Gaussian) more than 10% away from the pure-spin value; for a singlet, more than 10% of the value before annihilation (a broken-symmetry diradical). |
+| Duplicates | AQME's rule: E, H and G all within 0.0001 Eh and rotational constants within 0.1 GHz; without rotational constants, energies within 0.25 kcal/mol and RMSD below 0.25 Å. |
 | Level of theory | Functional, basis set, dispersion, solvent model, integration grid and program version, compared among the geometry jobs and among the single points. |
 | Missing jobs | Optimisations without a frequency calculation, and transition states without an IRC. |
 
 Property jobs (NMR, TD-DFT) are listed but not compared with the single points.
+
+Each job's details also give its **QCORR type**, the category AQME's QCORR would sort it under (`none`, `extra_imag_freq`, `ts_no_imag_freq`, `SCFerror`, `no_freq`, `freq_no_conv`, `spin_contaminated`, `duplicate_calc`, `isomerization`, `linear_mol_wrong`, `atomicbasiserror`, `not_specified` …); **Save Report** lists it for every job.
 
 ## Corrected inputs
 
@@ -31,15 +37,17 @@ Pick a job to see its checks. A check with a fix has a button that writes the co
 
 | Problem | Corrected input |
 | --- | --- |
-| Imaginary frequency on a minimum | The structure pushed 0.2 Å along the mode and optimised again (`opt=(calcfc,tight)`, plus `int=ultrafine` for Gaussian 09). |
+| Imaginary frequency on a minimum | Every imaginary mode pushed 0.2 × its displacement and optimised again with `opt=(calcfc,maxstep=5)` (ORCA: `Calc_Hess true`, `MaxStep 0.05`). |
 | TS without an imaginary frequency | TS search again from the last structure, `opt=(ts,calcfc,noeigentest)`. |
-| TS with two or more | Pushed along the second mode, then the TS search again. |
-| Optimisation out of steps | Restart from the last structure with `opt=(calcfc,maxcycles=200)`, and `maxstep=10` if it was oscillating. |
-| SCF not converged | `scf=(xqc,maxcycle=512)` (ORCA: `SlowConv`, `TightSCF`, `MaxIter 500`). |
+| TS with two or more | The extra modes pushed the same way, then `opt=(ts,noeigentest,calcfc,maxstep=5)`. |
+| Optimisation out of steps | Restart from the step with the **lowest RMS force** (not simply the last one) with `opt=(calcfc,maxcycles=200)`, and `maxstep=5` if it was oscillating. |
+| SCF not converged | `scf=(xqc,maxcycle=512)`; if the job already used `xqc`, `scf=(qc,maxcycle=512)` (ORCA: `SlowConv`, `TightSCF`, `MaxIter 500`). Restarted from the lowest-RMS-force step. |
 | Linear angle | `opt=cartesian` (ORCA: `COpt`). |
 | Stopped part-way | Restart from the last structure. |
 | Out of memory | The same job with twice the `%mem` (ORCA: 1.5 × `%maxcore`). |
-| No frequency job | A frequency job on the optimised structure. |
+| No frequency job | A frequency job on the optimised structure (`opt` removed). |
+| Frequency job not at a stationary point | Re-optimised from the frequency geometry with `opt=(calcfc,maxstep=5)`, then frequencies. |
+| Linear molecule | `symmetry=(PG=Cinfv)`, so it gets 3N−5 vibrations. |
 
 The corrected input keeps your Link 0 lines, route, charge and multiplicity; only the geometry and the keywords of the fix change. The checkpoint file gets the new job's name, and `geom=check` and `guess=read` are removed because the geometry is written out. For ORCA, the input printed at the top of the output is the starting point, with all its `%` blocks.
 
@@ -54,6 +62,17 @@ For a TS with its imaginary mode in the log, the details show:
 - **Intended bond**: type two atom numbers (or click two atoms in 3D) and **Check** says whether the mode belongs to that bond;
 - **QRC Forward** / **QRC Backward**: the TS pushed 0.3 Å each way along the mode and optimised to the minimum it falls into, a quick alternative to an IRC;
 - **IRC Input**: an IRC in both directions from the TS.
+
+## Building a TS guess
+
+For any transition-state job (and above all one that failed, found no imaginary frequency or more than one), **Build a TS guess** offers two ways to a better starting structure:
+
+1. **Relaxed scan along the reacting bond.** The bond is filled in from the imaginary mode, or from the bonds that changed, or typed in; the current distance is shown and the target is a typical TS length (about 1.45 × the single-bond length, 1.25 × with hydrogen: 2.2 Å for C–C, 2.06 Å for C–O, 1.34 Å for C–H). **Relaxed Scan Input** writes an `opt=(modredundant,calcfc)` scan (ORCA: a `%geom Scan` block). Add the finished scan log to the Job Doctor: it marks the highest point and **TS Input from the Highest Point** writes the TS search from it.
+2. **From the reactant and the product.** Choose two optimised minima with the same atoms in the same order: **QST2 Input** (reactant and product) or **QST3 Input** (also this structure as the TS guess) for Gaussian, **NEB-TS Input** for ORCA (the product is written as an .xyz next to the input; both download in a .zip).
+
+## Credits
+
+Many checks and fixes follow **QCORR** from [AQME](https://github.com/jvalegre/aqme) (Alegre-Requena et al., MIT licence); the push along a normal mode is that of [pyQRC](https://github.com/patonlab/pyQRC) (Paton lab, MIT licence). The Job Doctor re-implements their rules in JavaScript, so nothing needs to be installed.
 
 For an IRC log, the details plot the energy along the path, name the TS it starts from, and say whether each end has the same bonds as one of the loaded minima.
 

@@ -6,6 +6,13 @@
  * (last structure, or pushed along a normal mode as in pyQRC) and a few keywords.  Gaussian sections after the
  * geometry (gen basis, ECP, modredundant) are not in the log: they are copied from the original input file when it
  * was added, otherwise the result says so.
+ *
+ * The recipes follow QCORR from AQME (MIT licence, github.com/jvalegre/aqme): restart from the step with the lowest RMS
+ * force, scf=xqc then scf=qc (ORCA SlowConv), every extra imaginary mode pushed 0.2 x its displacement with
+ * opt=(calcfc,maxstep=5) (ORCA Calc_Hess true, MaxStep 0.05), freq without opt for a missing frequency job, and
+ * symmetry=(PG=Cinfv) for linear molecules.  The displacement along a mode is that of pyQRC (MIT licence, Paton lab).
+ * TS guesses: a relaxed scan along the reacting bond, QST2/QST3 (Gaussian) or NEB-TS (ORCA) from the reactant and
+ * product, and a TS search from the highest point of a finished scan.
  */
 (function (root) {
     'use strict';
@@ -88,8 +95,10 @@
         const title = (rec.raw.title || name) + ' - ' + o.note;
         const q = rec.p.charge ?? 0, m = rec.p.multiplicity ?? 1;
         let text = [...link0, r.text(), '', title, '', `${q} ${m}`, ...xyzLines(o.atoms), ''].join('\n');
+        (o.more || []).forEach(x => { text += [x.title, '', `${q} ${m}`, ...xyzLines(x.atoms), ''].join('\n') + '\n'; });
+        if (o.after) text += o.after.join('\n') + '\n';
         let warn = '';
-        if (needsTail(r.text())) {
+        if (needsTail(r.text()) && !(o.after && /\bmodr/i.test(r.text()) && !/\bgen|pseudo/i.test(r.text()))) {
             if (o.original) { const t = gaussianTail(o.original); text += t ? t + '\n\n' : '\n'; }
             else warn = 'This job reads sections after the geometry (gen basis, ECP or modredundant), which are not in the log. Add the original input file (.gjf/.com) to copy them, or paste them at the end of this file.';
         } else text += '\n';
@@ -124,6 +133,7 @@
         const api = {
             has: t => kw.some(k => k.toLowerCase() === t.toLowerCase()),
             add: t => { if (!api.has(t)) kw.push(t); return api; },
+            raw: lines => { blocks.push(lines); return api; },
             drop: (...ts) => { kw = kw.filter(k => !ts.map(x => x.toLowerCase()).includes(k.toLowerCase())); return api; },
             block(name, lines) {
                 const b = blocks.find(x => new RegExp('^\\s*%' + name + '\\b', 'i').test(x[0]));
@@ -147,54 +157,81 @@
     const G = 'Gaussian', isG = rec => rec.p.program === G;
     const memUp = l => l.replace(/(\d+(?:\.\d+)?)\s*(gb|mb|gw|mw)/i, (x, n, u) => `${Math.round(parseFloat(n) * 2)}${u}`);
     const coreUp = l => l.replace(/(\d+)/, n => String(Math.round(parseInt(n, 10) * 1.5)));
+    /** Typical length of a forming/breaking bond at a TS: about 1.45x the single-bond length (1.25x with hydrogen). */
+    function tsLength(a, b) {
+        const C = NS.chem, r = el => (C && C.covR ? C.covR(el) : 0.76);
+        return Math.round((r(a) + r(b)) * (a === 'H' || b === 'H' ? 1.25 : 1.45) * 100) / 100;
+    }
+    const dist = (at, i, j) => Math.hypot(at[i].x - at[j].x, at[i].y - at[j].y, at[i].z - at[j].z);
+    const sameAtoms = (a, b) => a && b && a.length === b.length && a.every((p, i) => p.el === b[i].el);
+    /** Pushes along every extra imaginary mode (all but the TS mode), 0.2 x the printed displacement (AQME QCORR, pyQRC). */
+    function pushExtra(rec) {
+        const modes = (rec.p.imaginaryModes || []).filter(m => m && m.disp && m.disp.length === rec.last.length);
+        const use = rec.isTS ? modes.slice(1) : modes;
+        if (!use.length) return null;
+        return rec.last.map((a, i) => use.reduce((p, m) => ({ el: p.el, x: p.x + 0.2 * m.disp[i][0], y: p.y + 0.2 * m.disp[i][1], z: p.z + 0.2 * m.disp[i][2] }), { el: a.el, x: a.x, y: a.y, z: a.z }));
+    }
+    const restartFrom = rec => (rec.best && (rec.err || rec.conv === false) ? rec.best : null);
+    const keepFreq = r => r.set('freq', (r.get('freq') || { opts: [] }).opts);
+    const ORCA_OPT = ['Opt', 'OptTS', 'TightOpt', 'LooseOpt', 'VeryTightOpt', 'COpt', 'ZOpt'];
     /**
-     * fix(rec, code, opts) -> {name, text, warn, note} or {error}.  Codes: imag-min, ts-none, ts-many, steps, scf,
-     * formbx, restart, memory, noguess, freq, qrc-f, qrc-r, irc.  opts.original: text of the original input file.
+     * fix(rec, code, opts) -> {name, text, warn, note, files?} or {error}.  Codes: imag-min, ts-none, ts-many, steps,
+     * scf, formbx, restart, memory, noguess, freq, freq-noconv, linear, qrc-f, qrc-r, irc, and the TS guesses scan
+     * (opts.i, opts.j 0-based, opts.target A, opts.n steps), qst2 / qst3 / nebts (opts.react, opts.prod: records),
+     * ts-from-scan.  opts.original: text of the original input file.
      */
     function fix(rec, code, opts) {
         opts = opts || {};
-        const last = rec.last, modes = rec.p.imaginaryModes || [], base = stem(rec.fileName);
+        const last = rec.last, base = stem(rec.fileName);
         if (!last || !last.length) return { error: 'No geometry in this log to start from.' };
         const ts = rec.isTS;
-        let atoms = last, note, name = base + '_fix', route = null, orca = null, mem = null, maxcore = null;
-        const mode = k => (modes[k] && modes[k].disp && modes[k].disp.length === last.length ? modes[k].disp : null);
+        let atoms = last, note, name = base + '_fix', route = null, orca = null, mem = null, maxcore = null, more = null, after = null, files = null;
+        const from = restartFrom(rec);
+        const fromNote = from ? ` (step ${from.step} of ${from.of}, the lowest RMS force)` : ' (last structure)';
+        const optTs = ['ts', 'noeigentest', 'noeigen', 'qst2', 'qst3', 'calcall', 'readfc', 'tight'];
         switch (code) {
             case 'imag-min': {
-                const v = mode(0); if (!v) return { error: 'The normal mode of the imaginary frequency is not in the log (Gaussian prints it with freq; ORCA in the frequency section).' };
-                atoms = displace(last, v, 0.2); note = 'pushed 0.2 A along the imaginary mode, re-optimised as a minimum';
-                route = r => { r.opt(['calcfc', 'tight'], ['ts', 'noeigentest', 'noeigen', 'qst2', 'qst3', 'calcall', 'readfc']); r.set('freq', (r.get('freq') || { opts: [] }).opts); if (/09/.test(rec.level.version || '') && !r.get('int') && !r.get('integral')) r.set('int', ['ultrafine']); };
-                orca = k => { k.drop('OptTS').add(k.has('TightOpt') ? 'TightOpt' : 'TightOpt').drop('Opt'); if (!k.has('Freq') && !k.has('NumFreq')) k.add('Freq'); k.block('geom', ['Calc_Hess true']); };
+                const v = pushExtra(Object.assign({}, rec, { isTS: false })); if (!v) return { error: 'The normal mode of the imaginary frequency is not in the log (Gaussian prints it with freq; ORCA in the frequency section).' };
+                atoms = v; note = 'every imaginary mode pushed 0.2 x its displacement, re-optimised as a minimum with computed force constants and small steps (AQME QCORR)';
+                route = r => { r.opt(['calcfc', 'maxstep=5'], optTs); keepFreq(r); };
+                orca = k => { k.drop(...ORCA_OPT).add('Opt'); if (!k.has('Freq') && !k.has('NumFreq')) k.add('Freq'); k.block('geom', ['Calc_Hess true', 'MaxStep 0.05']); };
                 break;
             }
             case 'ts-none':
-                note = 'TS search again from the last structure with computed force constants';
-                route = r => { r.opt(['ts', 'calcfc', 'noeigentest'], ['qst2', 'qst3', 'tight']); r.set('freq', (r.get('freq') || { opts: [] }).opts); };
-                orca = k => { k.drop('Opt', 'TightOpt', 'LooseOpt').add('OptTS'); if (!k.has('Freq') && !k.has('NumFreq')) k.add('Freq'); k.block('geom', ['Calc_Hess true', 'Recalc_Hess 5']); };
+                note = 'TS search again from the last structure with computed force constants. If it finds no imaginary mode again, the guess is wrong: build a TS guess below';
+                route = r => { r.opt(['ts', 'calcfc', 'noeigentest'], ['qst2', 'qst3', 'tight']); keepFreq(r); };
+                orca = k => { k.drop(...ORCA_OPT).add('OptTS'); if (!k.has('Freq') && !k.has('NumFreq')) k.add('Freq'); k.block('geom', ['Calc_Hess true', 'Recalc_Hess 5']); };
                 break;
             case 'ts-many': {
-                const v = mode(1); if (!v) return { error: 'The second imaginary mode is not in the log.' };
-                atoms = displace(last, v, 0.2); note = 'pushed 0.2 A along the second imaginary mode, TS search again';
-                route = r => { r.opt(['ts', 'calcfc', 'noeigentest'], ['qst2', 'qst3']); r.set('freq', (r.get('freq') || { opts: [] }).opts); };
-                orca = k => { k.drop('Opt', 'TightOpt', 'LooseOpt').add('OptTS'); if (!k.has('Freq') && !k.has('NumFreq')) k.add('Freq'); k.block('geom', ['Calc_Hess true', 'Recalc_Hess 5']); };
+                const v = pushExtra(rec); if (!v) return { error: 'The extra imaginary mode is not in the log.' };
+                atoms = v; note = 'the extra imaginary mode(s) pushed 0.2 x their displacement, TS search again with small steps (AQME QCORR)';
+                route = r => { r.opt(['ts', 'noeigentest', 'calcfc', 'maxstep=5'], ['qst2', 'qst3', 'tight']); keepFreq(r); };
+                orca = k => { k.drop(...ORCA_OPT).add('OptTS'); if (!k.has('Freq') && !k.has('NumFreq')) k.add('Freq'); k.block('geom', ['Calc_Hess true', 'MaxStep 0.05']); };
                 break;
             }
             case 'steps':
-                note = rec.osc ? 'restart from the last structure, smaller steps' : 'restart from the last structure with computed force constants';
-                route = r => r.opt(['calcfc', 'maxcycles=200'].concat(rec.osc ? ['maxstep=10'] : []), ['readfc']);
-                orca = k => k.block('geom', ['MaxIter 200', 'Calc_Hess true'].concat(rec.osc ? ['Trust -0.1'] : []));
+                if (from) atoms = from.atoms;
+                note = (rec.osc ? 'restart with smaller steps' : 'restart with computed force constants') + fromNote;
+                route = r => r.opt(['calcfc', 'maxcycles=200'].concat(rec.osc ? ['maxstep=5'] : []), ['readfc']);
+                orca = k => k.block('geom', ['MaxIter 200', 'Calc_Hess true'].concat(rec.osc ? ['MaxStep 0.05'] : []));
                 break;
-            case 'scf':
-                note = 'restart with a more robust SCF';
-                route = r => { r.drop('scf'); r.set('scf', ['xqc', 'maxcycle=512']); };
+            case 'scf': {
+                if (from) atoms = from.atoms;
+                const had = rec.p.program === 'Gaussian' ? (/scf\s*=\s*\(?[^\s)]*\bxqc\b/i.test(rec.raw.route) ? 'xqc' : /scf\s*=\s*\(?[^\s)]*\bqc\b/i.test(rec.raw.route) ? 'qc' : '') : '';
+                note = (had ? `scf=${had} was not enough: scf=qc (AQME QCORR)` : 'restart with scf=xqc (AQME QCORR)') + fromNote;
+                route = r => { r.drop('scf'); r.set('scf', had ? ['qc', 'maxcycle=512'] : ['xqc', 'maxcycle=512']); };
                 orca = k => { k.drop('NormalSCF', 'LooseSCF').add('SlowConv'); if (!k.has('TightSCF') && !k.has('VeryTightSCF')) k.add('TightSCF'); k.block('scf', ['MaxIter 500']); };
                 break;
+            }
             case 'formbx':
-                note = 'restart in Cartesian coordinates (linear angle)';
+                if (from) atoms = from.atoms;
+                note = 'restart in Cartesian coordinates (linear angle)' + fromNote;
                 route = r => r.opt(['cartesian', 'calcfc'], ['redundant', 'z-matrix']);
                 orca = k => k.add('COpt');
                 break;
             case 'restart':
-                note = 'restart from the last structure';
+                if (from) atoms = from.atoms;
+                note = 'restart' + fromNote;
                 route = r => { if (r.get('opt')) r.opt(['calcfc'], ['readfc', 'restart']); };
                 break;
             case 'memory':
@@ -205,37 +242,95 @@
                 note = 'without guess=read (the checkpoint guess failed)';
                 break;
             case 'freq':
-                note = 'frequencies on the optimised structure'; name = base + '_freq';
+                note = 'frequencies on the optimised structure (opt removed, AQME QCORR)'; name = base + '_freq';
                 route = r => { r.drop('opt'); r.set('freq', []); };
-                orca = k => { k.drop('Opt', 'OptTS', 'TightOpt', 'LooseOpt', 'VeryTightOpt', 'COpt'); k.add('Freq'); };
+                orca = k => { k.drop(...ORCA_OPT); k.add('Freq'); };
+                break;
+            case 'freq-noconv':
+                note = 're-optimised from the frequency geometry with computed force constants and small steps (AQME QCORR)';
+                route = r => { r.opt(ts ? ['ts', 'noeigentest', 'calcfc', 'maxstep=5'] : ['calcfc', 'maxstep=5'], ts ? ['tight'] : optTs); keepFreq(r); };
+                orca = k => { if (!ORCA_OPT.some(t => k.has(t))) k.add(ts ? 'OptTS' : 'Opt'); if (!k.has('Freq') && !k.has('NumFreq')) k.add('Freq'); k.block('geom', ['Calc_Hess true', 'MaxStep 0.05']); };
+                break;
+            case 'linear':
+                note = 'linear molecule: point group set to C∞v so it gets 3N-5 vibrations (AQME QCORR)';
+                route = r => { r.set('symmetry', ['PG=Cinfv']); if (!r.get('opt')) r.set('opt', []); keepFreq(r); };
+                orca = k => { if (!k.has('Freq') && !k.has('NumFreq')) k.add('Freq'); };
                 break;
             case 'qrc-f': case 'qrc-r': {
-                const v = mode(0); if (!v) return { error: 'The imaginary mode is not in the log.' };
+                const m = (rec.p.imaginaryModes || [])[0]; if (!m || !m.disp || m.disp.length !== last.length) return { error: 'The imaginary mode is not in the log.' };
                 const sgn = code === 'qrc-f' ? 1 : -1;
-                atoms = displace(last, v, 0.3 * sgn); name = base + (sgn > 0 ? '_qrcF' : '_qrcR');
+                atoms = displace(last, m.disp, 0.3 * sgn); name = base + (sgn > 0 ? '_qrcF' : '_qrcR');
                 note = `QRC: TS pushed 0.3 A ${sgn > 0 ? 'forward' : 'backward'} along the imaginary mode, optimised to the minimum it falls into`;
-                route = r => { r.opt(['calcfc'], ['ts', 'noeigentest', 'noeigen', 'qst2', 'qst3', 'calcall', 'readfc']); r.set('freq', (r.get('freq') || { opts: [] }).opts); };
-                orca = k => { k.drop('OptTS').add('Opt'); if (!k.has('Freq') && !k.has('NumFreq')) k.add('Freq'); k.block('geom', ['Calc_Hess true']); };
+                route = r => { r.opt(['calcfc'], optTs); keepFreq(r); };
+                orca = k => { k.drop(...ORCA_OPT).add('Opt'); if (!k.has('Freq') && !k.has('NumFreq')) k.add('Freq'); k.block('geom', ['Calc_Hess true']); };
                 break;
             }
             case 'irc':
                 name = base + '_irc'; note = 'IRC in both directions from the TS';
                 route = r => { r.drop('opt'); r.drop('freq'); r.set('irc', ['calcfc', 'maxpoints=50', 'stepsize=10']); };
-                orca = k => { k.drop('Opt', 'OptTS', 'TightOpt', 'LooseOpt', 'Freq', 'NumFreq').add('IRC'); k.block('irc', ['MaxIter 60', 'InitHess calc_anfreq']); };
+                orca = k => { k.drop(...ORCA_OPT, 'Freq', 'NumFreq').add('IRC'); k.block('irc', ['MaxIter 60', 'InitHess calc_anfreq']); };
                 break;
+            // ---------------------------------------------------------- TS guesses
+            case 'scan': {
+                const i = opts.i, j = opts.j, n = Math.max(2, Math.min(40, Math.round(opts.n || 10)));
+                if (!(i >= 0 && j >= 0 && i < last.length && j < last.length) || i === j) return { error: 'Choose two different atoms for the reacting bond.' };
+                const d0 = dist(last, i, j), target = Number.isFinite(opts.target) && opts.target > 0.5 ? opts.target : tsLength(last[i].el, last[j].el);
+                const step = (target - d0) / n;
+                if (Math.abs(step) < 0.005) return { error: `The ${last[i].el}${i + 1}–${last[j].el}${j + 1} distance is already ${d0.toFixed(2)} Å: choose another target.` };
+                name = base + '_scan';
+                note = `relaxed scan of ${last[i].el}${i + 1}–${last[j].el}${j + 1} from ${d0.toFixed(2)} to ${target.toFixed(2)} A in ${n} steps; the highest point is the TS guess (then use "TS Input from the Highest Point" on the scan log)`;
+                route = r => { r.drop('opt'); r.drop('freq'); r.drop('irc'); r.set('opt', ['modredundant', 'calcfc']); };
+                after = [`B ${i + 1} ${j + 1} S ${n} ${step.toFixed(4)}`, ''];
+                orca = k => { k.drop(...ORCA_OPT, 'Freq', 'NumFreq', 'IRC').add('Opt'); k.raw(['%geom Scan', `  B ${i} ${j} = ${d0.toFixed(3)}, ${target.toFixed(3)}, ${n + 1}`, '  end', 'end']); };
+                break;
+            }
+            case 'qst2': case 'qst3': case 'nebts': {
+                const R = opts.react, P = opts.prod;
+                if (!R || !P) return { error: 'Choose the reactant and the product (optimised minima of the same atoms, in the same order).' };
+                if (R === P || R.id === P.id) return { error: 'The reactant and the product are the same file: choose two different minima.' };
+                if (!sameAtoms(R.last, P.last) || !sameAtoms(R.last, last)) return { error: 'The reactant, the product and this structure must have the same atoms in the same order (build them from one another).' };
+                if (code === 'nebts' || rec.p.program === 'ORCA') {
+                    name = base + '_nebts';
+                    const xyz = `${P.last.length}\nproduct ${P.fileName}\n` + xyzLines(P.last).join('\n') + '\n';
+                    atoms = R.last; note = `NEB-TS between ${R.fileName} and ${P.fileName}: finds the path and the TS on it (ORCA)`;
+                    orca = k => { k.drop(...ORCA_OPT, 'Freq', 'NumFreq', 'IRC').add('NEB-TS').add('Freq'); k.block('neb', [`NEB_End_XYZFile "${base}_product.xyz"`, 'Nimages 8']); };
+                    files = [{ name: base + '_product.xyz', text: xyz }];
+                    if (rec.p.program !== 'ORCA') return { error: 'NEB-TS is an ORCA job; this log is from Gaussian (use QST2 or QST3).' };
+                    break;
+                }
+                name = base + '_' + code;
+                atoms = R.last; more = [{ title: `product ${P.fileName}`, atoms: P.last }].concat(code === 'qst3' ? [{ title: `TS guess ${rec.fileName}`, atoms: last }] : []);
+                note = code === 'qst3' ? `QST3 from ${R.fileName}, ${P.fileName} and this structure as the TS guess` : `QST2 between ${R.fileName} and ${P.fileName}`;
+                route = r => { r.drop('irc'); r.set('opt', [code, 'calcfc']); keepFreq(r); };
+                break;
+            }
+            case 'ts-from-scan': {
+                const pts = rec.p.path && rec.p.path.points ? rec.p.path.points.filter(q => q.atoms && q.atoms.length) : [];
+                if (pts.length < 3) return { error: 'This scan has fewer than three points with a geometry.' };
+                let k = 0; pts.forEach((q, t) => { if (q.energy > pts[k].energy) k = t; });
+                const top = pts[k].atoms.map(a => ({ el: a.symbol || a.el, x: a.x, y: a.y, z: a.z }));
+                if (k === 0 || k === pts.length - 1) return { error: 'The energy is highest at an end of the scan: there is no maximum to start from. Extend the scan further.' };
+                atoms = top; name = base + '_tsguess';
+                note = `TS search from the highest point of the scan (point ${k + 1} of ${pts.length})`;
+                route = r => { r.drop('irc'); r.set('opt', ['ts', 'calcfc', 'noeigentest']); r.set('freq', []); };
+                orca = k2 => { k2.drop(...ORCA_OPT).add('OptTS'); if (!k2.has('Freq')) k2.add('Freq'); k2.block('geom', ['Calc_Hess true', 'Recalc_Hess 5']); };
+                break;
+            }
             default: return { error: 'No automatic fix for this problem.' };
         }
-        const o = { atoms, note, name, route, orca, mem, maxcore, original: opts.original || '' };
+        const o = { atoms, note, name, route, orca, mem, maxcore, more, after, original: opts.original || '' };
         const out = isG(rec) ? gaussianInputText(rec, o) : rec.p.program === 'ORCA' ? orcaInputText(rec, o) : null;
         if (!out) return { error: 'Only Gaussian and ORCA inputs can be written.' };
         out.note = note;
+        if (files) out.files = [{ name: out.name, text: out.text }].concat(files);
         if (ts && code === 'imag-min') out.warn = (out.warn ? out.warn + ' ' : '') + 'This is a TS file: are you sure it should become a minimum?';
         return out;
     }
     const FIX_LABEL = {
         'imag-min': 'Push Along the Mode and Re-optimise', 'ts-none': 'Search the TS Again', 'ts-many': 'Remove the Extra Imaginary Mode',
         steps: 'Restart the Optimisation', scf: 'Restart with a Robust SCF', formbx: 'Restart in Cartesian Coordinates', restart: 'Restart from the Last Structure',
-        memory: 'Same Job with More Memory', noguess: 'Without guess=read', freq: 'Write the Frequency Job', 'qrc-f': 'QRC Forward', 'qrc-r': 'QRC Backward', irc: 'IRC Input'
+        memory: 'Same Job with More Memory', noguess: 'Without guess=read', freq: 'Write the Frequency Job', 'qrc-f': 'QRC Forward', 'qrc-r': 'QRC Backward', irc: 'IRC Input',
+        'freq-noconv': 'Re-optimise with Small Steps', linear: 'Set the Linear Point Group', scan: 'Relaxed Scan Input', qst2: 'QST2 Input', qst3: 'QST3 Input', nebts: 'NEB-TS Input', 'ts-from-scan': 'TS Input from the Highest Point'
     };
 
     // ------------------------------------------------------------------ a zip file (stored, no compression)
@@ -272,6 +367,6 @@
         return out;
     }
 
-    Object.assign(JD, { fix, FIX_LABEL, zip, Route, displace, gaussianTail, needsTail });
+    Object.assign(JD, { fix, FIX_LABEL, zip, Route, displace, gaussianTail, needsTail, tsLength });
     if (typeof module !== 'undefined' && module.exports) module.exports = JD;
 })(typeof window !== 'undefined' ? window : globalThis);
