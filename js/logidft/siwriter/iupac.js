@@ -40,8 +40,16 @@
  * pivalate, acrylate, malonate, indoline, chromane, benzo[d]thiazole, triphenylphosphine oxide, ketone oximes, -d3 labels,
  * one stereodescriptor in front). Also hydroxylamines, NHPI
  * esters, disulfanes, sulfates / sulfamates, imidates, acyl azides, peptides, benzo[7]annulene, cubane.
+ * Also: onium ions (sulfanium / sulfonium, oxidanium, iodanium, sulfoxonium), diazonium, nitrilium, iminium, amidinium
+ * and guanidinium ions, pyrylium, ylides, carbocations and carbanions (ylium / ide), thiolates, betaines (azaniumyl /
+ * ammonio); hypervalent λ names (diacetoxy(phenyl)-λ3-iodane, triphenyl-λ5-phosphanylidene, sulfoximines, IBX / DMP);
+ * sulfenamides, sulfenyl halides, polysulfanes and diselanes; selenocyanates, selones and selenoesters; thio- and mixed
+ * carboxylic-sulfonic anhydrides, diacyl peroxides, thiosulfonates, sulfonyl azides, sulfites; thiocarbonates,
+ * xanthates, trithiocarbonates and (di)thiocarbamates (also as carbonothioyl prefixes); ketenes, ketenimines,
+ * carbodiimides, cyanamides, triazenes, azoxy compounds, nitramines, nitrile oxides, nitronates, hydroximoyl halides,
+ * amidrazones, azidoformates, carbamoyl azides, diphosphates, carbonic monoesters, amine-boranes.
  * Not covered (the result says so instead of guessing): other fused systems and ring systems of six or more rings,
- * metal complexes and organometallics, polymers, zwitterions, imidates and imidoyl halides, acyl azides, sulfamides and sulfates.
+ * metal complexes and organometallics, polymers, sulfamides.
  *
  * name(mol) -> { ok: true, name, notes: [] } | { ok: false, reason }
  * mol: { atoms: [{ el, charge?, radical? }], bonds: [{ a, b, order (1-3), stereo? }] } (hydrogens implicit or drawn).
@@ -207,8 +215,8 @@
         return '(' + s + ')';
     }
     // a substituent needs brackets when it holds locants, is substituted, or starts with something that could be read on
-    const SIMPLE = /^(methyl|ethyl|propyl|butyl|pentyl|hexyl|heptyl|octyl|nonyl|decyl|isopropyl|isobutyl|sec-butyl|tert-butyl|vinyl|allyl|ethynyl|phenyl|benzyl|cyclo\w+yl|methoxy|ethoxy|propoxy|isopropoxy|butoxy|tert-butoxy|phenoxy|benzyloxy|hydroxy|amino|nitro|cyano|formyl|carboxy|carbamoyl|acetyl|benzoyl|acetoxy|oxo|fluoro|chloro|bromo|iodo|sulfanyl|sulfamoyl|azido|diazo|isocyano|nitroso|hydroperoxy|formamido|formyloxy|carboxylato|sulfonato|oxido|isocyanato|isothiocyanato|cyanato|thiocyanato|sulfino|borono|phosphono|sulfo|selanyl|methylidene|acetamido|benzamido|methoxycarbonyl|ethoxycarbonyl)$/;
-    const SIMPLE_CD = /^(methyl|ethyl|propyl|butyl|pentyl|hexyl|heptyl|octyl|nonyl|decyl|isopropyl|isobutyl|isopentyl|neopentyl|vinyl|allyl|ethynyl|phenyl|benzyl|phenethyl|benzhydryl|trityl|mesityl|cyclo\w+yl|methoxy|ethoxy|propoxy|isopropoxy|butoxy|phenoxy|hydroxy|amino|nitro|cyano|formyl|carboxy|carbamoyl|acetyl|benzoyl|acetoxy|oxo|thioxo|fluoro|chloro|bromo|iodo|mercapto|sulfamoyl|azido|diazo|isocyano|nitroso|hydroperoxy|formamido|formyloxy|carboxylato|sulfonato|oxido|isocyanato|isothiocyanato|cyanato|thiocyanato|sulfino|borono|phosphono|sulfo|selanyl|methylidene|acetamido|benzamido|styryl|guanidino|ureido|tosyl|propionyl|butyryl|isobutyryl|pivaloyl|acryloyl|methacryloyl|propionamido|butyramido|isobutyramido|pivalamido|acrylamido|imino|hydrazinyl|carbamimidoyl|carbamothioyl)$/;
+    const SIMPLE = /^(methyl|ethyl|propyl|butyl|pentyl|hexyl|heptyl|octyl|nonyl|decyl|isopropyl|isobutyl|sec-butyl|tert-butyl|vinyl|allyl|ethynyl|phenyl|benzyl|cyclo\w+yl|methoxy|ethoxy|propoxy|isopropoxy|butoxy|tert-butoxy|phenoxy|benzyloxy|hydroxy|amino|nitro|cyano|formyl|carboxy|carbamoyl|acetyl|benzoyl|acetoxy|oxo|fluoro|chloro|bromo|iodo|sulfanyl|sulfamoyl|azido|diazo|isocyano|nitroso|hydroperoxy|formamido|formyloxy|imino|azaniumyl|carboxylato|sulfonato|oxido|sulfido|isocyanato|isothiocyanato|cyanato|thiocyanato|selenocyanato|isoselenocyanato|sulfino|borono|phosphono|sulfo|selanyl|methylidene|acetamido|benzamido|methoxycarbonyl|ethoxycarbonyl)$/;
+    const SIMPLE_CD = /^(methyl|ethyl|propyl|butyl|pentyl|hexyl|heptyl|octyl|nonyl|decyl|isopropyl|isobutyl|isopentyl|neopentyl|vinyl|allyl|ethynyl|phenyl|benzyl|phenethyl|benzhydryl|trityl|mesityl|cyclo\w+yl|methoxy|ethoxy|propoxy|isopropoxy|butoxy|phenoxy|hydroxy|amino|nitro|cyano|formyl|carboxy|carbamoyl|acetyl|benzoyl|acetoxy|oxo|thioxo|fluoro|chloro|bromo|iodo|mercapto|sulfamoyl|azido|diazo|isocyano|nitroso|hydroperoxy|formamido|formyloxy|carboxylato|sulfonato|oxido|sulfido|isocyanato|isothiocyanato|cyanato|thiocyanato|selenocyanato|isoselenocyanato|sulfino|borono|phosphono|sulfo|selanyl|methylidene|acetamido|benzamido|styryl|ammonio|guanidino|ureido|tosyl|propionyl|butyryl|isobutyryl|pivaloyl|acryloyl|methacryloyl|propionamido|butyramido|isobutyramido|pivalamido|acrylamido|imino|hydrazinyl|carbamimidoyl|carbamothioyl)$/;
     const isSimple = s => { const t = String(s).replace(ISO_DESC, ''); if (CD && t !== String(s)) return false; return CD ? SIMPLE_CD.test(t) || /^(methyl|ethyl|propyl|butyl|benzyl|isopropyl|cyclo[a-z]+)idene$/.test(t) : SIMPLE.test(t); };
     // tert-butyl is bracketed on its own in ChemDraw names, but multiplied without brackets: 4-(tert-butyl)phenol, 2,6-di-tert-butylphenol
     const isSimpleMult = s => isSimple(s) || (CD && /^(tert|sec)-(butyl|butoxy|pentyl)$/.test(s));
@@ -294,7 +302,13 @@
         const sumO = i => nb[i].reduce((s, x) => s + x.o, 0);
         const h = el.map((e, i) => {
             let v = VAL[e] + (e === 'N' && charge[i] === 1 ? 1 : 0) - ((e === 'O' || e === 'N') && charge[i] === -1 ? 1 : 0);
-            if (e === 'S' && sumO(i) > 2) v = sumO(i) <= 4 ? 4 : 6;          // S(IV) / S(VI): sorted out with the groups
+            if ((e === 'S' || e === 'Se') && !charge[i] && sumO(i) > 2) v = sumO(i) <= 4 ? 4 : 6;          // S(IV) / S(VI): sorted out with the groups
+            if ((e === 'S' || e === 'Se') && charge[i] === 1) v = sumO(i) > 3 ? 5 : 3;                       // sulfonium, sulfoxonium
+            if ((e === 'S' || e === 'Se') && charge[i] === -1) v = 1;                                        // thiolate
+            if (e === 'I' && !charge[i] && sumO(i) > 1) v = sumO(i) <= 3 ? 3 : sumO(i) <= 5 ? 5 : 7;         // λ3- and λ5-iodanes
+            if (e === 'I' && charge[i] === 1) v = 2;                                                         // iodonium
+            if (e === 'O' && charge[i] === 1) v = 3;                                                         // oxonium, pyrylium
+            if (e === 'C' && charge[i]) v = 3;                                                               // carbocations and carbanions
             if (e === 'P' && sumO(i) > 3) v = 5;                              // P(V): phosphoryl, phosphonates
             if ((e === 'P' && charge[i] === 1) || (e === 'B' && charge[i] === -1)) v = 4;   // phosphonium, borate
             const left = v - sumO(i) - hx[i];
@@ -318,12 +332,21 @@
             const onium = (el[i] === 'P' && q === 1 || el[i] === 'B' && q === -1) && nb[i].every(x => x.o === 1);
             const isocy = (el[i] === 'N' && q === 1 && nb[i].length === 2 && nb[i].some(x => x.o === 3 && el[x.to] === 'C' && charge[x.to] === -1 && nb[x.to].length === 1)) || (el[i] === 'C' && q === -1 && nb[i].length === 1 && nb[i][0].o === 3 && el[nb[i][0].to] === 'N' && charge[nb[i][0].to] === 1);
             const oxide = el[i] === 'O' && q === -1 && nb[i].length === 1 && nb[i][0].o === 1 && /^(C|S|P)$/.test(el[nb[i][0].to]);   // carboxylate, alkoxide, sulfonate, phosphate
-            if (!nitroN && !nitroO && !azN && !diazoN && !diazoT && !ammonium && !onium && !oxide && !isocy) fail('These charged atoms are not covered (covered: nitro, azido, diazo, ammonium, pyridinium-type, phosphonium, borate, carboxylate, sulfonate, alkoxide).');
+            const chalc = /^(S|Se)$/.test(el[i]) && ((q === 1 && nb[i].length >= 3) || (q === -1 && nb[i].length === 1 && el[nb[i][0].to] === 'C'));   // sulfonium, sulfoxonium, thiolate
+            const oxon = el[i] === 'O' && q === 1 && nb[i].reduce((t, x) => t + x.o, 0) === 3;                     // oxonium, pyrylium
+            const iodon = el[i] === 'I' && q === 1 && nb[i].length === 2 && nb[i].every(x => x.o === 1 && el[x.to] === 'C');
+            const carb = el[i] === 'C' && (q === 1 || q === -1) && nb[i].every(x => !charge[x.to] || (el[x.to] === 'N' && charge[x.to] === 1));   // carbenium, carbanion, pyridinium ylide
+            const diazon = el[i] === 'N' && q === 1 && nb[i].length === 2 && nb[i].some(x => x.o === 3 && el[x.to] === 'N' && nb[x.to].length === 1) && nb[i].some(x => x.o === 1 && el[x.to] === 'C');
+            const nitril = el[i] === 'N' && q === 1 && nb[i].some(x => x.o === 3 && el[x.to] === 'C') && !nb[i].some(x => charge[x.to]);
+            const ylN = el[i] === 'N' && q === 1 && nb[i].some(x => el[x.to] === 'C' && charge[x.to] === -1);
+            const nitron = el[i] === 'N' && q === 1 && nb[i].length === 3 && nb[i].filter(x => el[x.to] === 'O' && charge[x.to] === -1).length >= 1 && nb[i].some(x => x.o === 2);   // nitronate, azoxy, nitrone
+            if (!nitroN && !nitroO && !azN && !diazoN && !diazoT && !ammonium && !onium && !oxide && !isocy && !chalc && !oxon && !iodon && !carb && !diazon && !nitril && !nitron && !ylN) fail('These charged atoms are not covered (covered: nitro, azido, diazo, ammonium, pyridinium-type, phosphonium, borate, carboxylate, sulfonate, alkoxide).');
         });
         {   // a zwitterion (inner salt) is not named here
             const pos = charge.some((q, i) => q > 0 && !(el[i] === 'N' && nb[i].some(x => charge[x.to] < 0))), neg = charge.some((q, i) => q < 0 && !nb[i].some(x => charge[x.to] > 0));   // isonitriles pair up too
             // phosphate inner salts with a quaternary ammonium (phosphocholine) are named; other zwitterions are not
-            const pz = charge.every((q, i) => !q || (q < 0 && el[i] === 'O' && el[nb[i][0].to] === 'P') || (q > 0 && el[i] === 'N' && nb[i].length === 4 && nb[i].every(x => x.o === 1 && el[x.to] === 'C')) || (el[i] === 'N' && nb[i].some(x => charge[x.to] < 0)) || (q < 0 && nb[i].some(x => charge[x.to] > 0)));
+            // inner salts named here: ammonium with a carboxylate, sulfonate or phosphate (betaines, amino acids, taurine, phosphocholine)
+            const pz = charge.every((q, i) => !q || (q < 0 && el[i] === 'O' && nb[i].length === 1 && /^(C|S|P)$/.test(el[nb[i][0].to])) || (q > 0 && el[i] === 'N' && nb[i].every(x => x.o === 1 && el[x.to] === 'C')) || (q > 0 && nb[i].some(x => charge[x.to] < 0)) || (q < 0 && nb[i].some(x => charge[x.to] > 0)));
             if (pos && neg && !pz) fail('Zwitterions (inner salts) are not covered.');
         }
         const M = { n, el, h, nb, charge, stereo: stereo.length > 0, xy, hasXY, wedges, hpos };
@@ -860,11 +883,11 @@
 
     // ------------------------------------------------------------------ characteristic groups
     // seniority of the principal group (lower = more senior)
-    const SEN = { carboxylate: 0.1, sulfanion: 0.2, olate: 0.3, ium: 0.6, aminium: 0.7, acid: 1, peracid: 1.05, perester: 2.02, sulfacid: 1.5, sulfinacid: 1.55, sulfinester: 2.25, thioacidS: 1.02, thioacidO: 1.03, dithioacid: 1.04, thionoester: 2.06, dithioester: 2.07, thial: 5.02, ester: 2, imidate: 2.08, thioester: 2.05, imidoylhalide: 2.55, sulfester: 2.2, acidhalide: 2.5, sulfhalide: 2.6, amide: 3, thioamide: 3.05, hydrazide: 3.1, amidine: 3.15, sulfonamide: 3.5, sulfonohydrazide: 3.55, sulfinamide: 3.6, nitrile: 4, thione: 6.1, imine: 9.5, aldehyde: 5, ketone: 6, alcohol: 7, thiol: 8, amine: 9 };
+    const SEN = { carboxylate: 0.1, sulfanion: 0.2, olate: 0.3, ium: 0.6, aminium: 0.7, acid: 1, peracid: 1.05, perester: 2.02, thioacylhalide: 2.56, selone: 6.15, selenoester: 2.055, sulfthio: 2.21, ide: 0.15, thiolate: 0.31, ylium: 0.58, diazonium: 0.6, nitrilium: 0.62, iminium: 0.63, amidinium: 0.64, sulfacid: 1.5, sulfinacid: 1.55, sulfinester: 2.25, thioacidS: 1.02, thioacidO: 1.03, dithioacid: 1.04, thionoester: 2.06, dithioester: 2.07, thial: 5.02, ester: 2, imidate: 2.08, thioester: 2.05, imidoylhalide: 2.55, sulfester: 2.2, acidhalide: 2.5, sulfhalide: 2.6, amide: 3, thioamide: 3.05, hydrazide: 3.1, amidine: 3.15, sulfonamide: 3.5, sulfonohydrazide: 3.55, sulfinamide: 3.6, nitrile: 4, thione: 6.1, imine: 9.5, aldehyde: 5, ketone: 6, alcohol: 7, thiol: 8, amine: 9 };
     function groups(M) {
         const { n, el, h, nb } = M, fg = [], role = new Array(n).fill(null);
         const exoO2 = c => nb[c].find(x => x.o === 2 && el[x.to] === 'O' && M.deg(x.to) === 1);
-        M.cyan = new Map(); M.nitrateO = new Set();
+        M.cyan = new Map(); M.nitrateO = new Set(); M.onium = []; M.azanium = []; M.perox = []; M.cx = []; M.cdi = []; M.cyanC = new Map(); M.nitronate = [];
         M.anh = []; M.carb = []; M.ureas = []; M.guan = []; M.cfx = []; M.carbamic = []; M.semi = [];
         const ureas = M.ureas, guan = M.guan;
         for (let i = 0; i < n; i++) if (el[i] === 'N' && M.charge[i] === 1 && nb[i].length === 3 && nb[i].every(x => el[x.to] === 'O')) {   // R-O-NO2: nitrooxy
@@ -876,15 +899,24 @@
         const sulfonyl = M.sulfonyl = new Set(), sulfinyl = M.sulfinyl = new Set(), sfg = [];
         const sulfX = M.sulfX = new Map();          // S(=O)2 with two hetero atoms: sulfates, sulfamates, sulfamides, sulfamoyl chlorides
         for (let i = 0; i < n; i++) {
-            if (el[i] !== 'S' || M.inRing[i]) continue;
+            if (el[i] !== 'S' || M.inRing[i] || M.charge[i]) continue;
             const dbl = nb[i].filter(x => x.o === 2), sgl = nb[i].filter(x => x.o === 1);
             if (!dbl.length || dbl.some(x => el[x.to] !== 'O')) continue;          // S=C: thioketones, isothiocyanates (below)
             if (!dbl.every(x => M.deg(x.to) === 1) || dbl.length > 2 || sgl.length !== 2 || h[i]) fail('This S(IV)/S(VI) group is not covered.');
             const kind = dbl.length === 2 ? 'sulfon' : 'sulfin';
-            if (sgl.some(x => el[x.to] === 'S')) fail('S-S bonded sulfonyl groups are not covered.');
+            const sS = sgl.find(x => el[x.to] === 'S');
+            if (sS) {                                                       // thiosulfonates: S-methyl benzenesulfonothioate
+                const Cx = sgl.find(x => el[x.to] === 'C'), Rs = nb[sS.to].find(x => x.to !== i);
+                if (kind !== 'sulfon' || !Cx || !Rs || el[Rs.to] !== 'C' || M.inRing[sS.to] || nb[sS.to].length !== 2) fail('S-S bonded sulfonyl groups are not covered.');
+                sulfonyl.add(i); dbl.forEach(x => { role[x.to] = 'fg'; });
+                sfg.push({ type: 'sulfthio', C: i, X: Cx.to, O2: sS.to, R: Rs.to, atoms: dbl.map(x => x.to).concat([sS.to]) }); role[sS.to] = 'fg';
+                continue;
+            }
             const het = sgl.filter(x => el[x.to] !== 'C');
             if (het.length === 2) {
-                if (kind !== 'sulfon' || !het.every(x => /^(N|O|F|Cl|Br|I)$/.test(el[x.to]) && !M.inRing[x.to] && !M.charge[x.to])) fail('Sulfamides, sulfates, sulfuric and sulfamic acid derivatives are not covered.');
+                if (kind !== 'sulfon' && !het.every(x => el[x.to] === 'O')) fail('Sulfamides, sulfates, sulfuric and sulfamic acid derivatives are not covered.');
+                if (kind !== 'sulfon') M.sulfite = true;
+                if (!het.every(x => /^(N|O|F|Cl|Br|I)$/.test(el[x.to]) && !M.inRing[x.to] && !M.charge[x.to])) fail('Sulfamides, sulfates, sulfuric and sulfamic acid derivatives are not covered.');
                 sulfX.set(i, het.map(x => x.to)); role[i] = 'sulfX'; dbl.forEach(x => { role[x.to] = 'fg'; }); het.forEach(x => { if (HALO[el[x.to]]) role[x.to] = 'fg'; });
                 continue;
             }
@@ -893,6 +925,12 @@
             (kind === 'sulfon' ? sulfonyl : sulfinyl).add(i); dbl.forEach(x => { role[x.to] = 'fg'; });
             if (Y === null) continue;
             const atoms = dbl.map(x => x.to);
+            const azY = el[Y] === 'N' && nb[Y].length === 2 && nb[Y].some(z => z.o === 2 && el[z.to] === 'N' && M.charge[z.to] === 1);
+            if (azY && kind === 'sulfon') {                                 // sulfonyl azides: 4-methylbenzene-1-sulfonyl azide
+                const Nm = nb[Y].find(z => z.to !== i).to, Nt = nb[Nm].find(z => z.to !== Y).to;
+                sfg.push({ type: 'sulfhalide', C: i, X, hal: Y, azide: true, atoms: atoms.concat([Y, Nm, Nt]) }); role[Y] = role[Nm] = role[Nt] = 'fg'; role[i] = 'acylS';
+                continue;
+            }
             if (HALO[el[Y]]) {
                 if (kind !== 'sulfon') fail('Sulfinyl halides are not covered.');
                 sfg.push({ type: 'sulfhalide', C: i, X, hal: Y, atoms: atoms.concat([Y]) }); role[Y] = 'fg'; role[i] = 'acylS';
@@ -906,19 +944,32 @@
                 }
                 if (M.charge[Y] === -1) { sfg.push({ type: 'sulfanion', C: i, X, atoms: atoms.concat([Y]) }); role[Y] = 'fg'; role[i] = 'acylS'; }
                 else if (!R) { sfg.push({ type: 'sulfacid', C: i, X, atoms: atoms.concat([Y]) }); role[Y] = 'fg'; role[i] = 'acylS'; }
+                else if (el[R.to] === 'C' && nb[R.to].some(z => z.o === 2 && el[z.to] === 'O' && M.deg(z.to) === 1) && !M.inRing[R.to]) { if (!M.anh.some(a => a.O === Y)) M.anh.push({ O: Y, A: R.to, B: i, mixed: true }); role[Y] = 'fg'; role[i] = 'anhS'; }
                 else if (el[R.to] === 'C' || el[R.to] === 'Si') sfg.push({ type: 'sulfester', C: i, X, O2: Y, R: R.to, atoms: atoms.concat([Y]) });   // trimethylsilyl triflate too
                 else if (el[R.to] === 'S') { if (!M.anh.some(a => a.O === Y)) M.anh.push({ O: Y, A: i, B: R.to, sulf: true }); role[Y] = 'fg'; role[i] = 'anhS'; }
                 else fail('This sulfonate is not covered.');
             }
         }
         const sulfonylNb = i => nb[i].some(x => sulfonyl.has(x.to) || sulfinyl.has(x.to));
+        // hypervalent S, Se, I and P (λ convention): imino(methyl)oxo(phenyl)-λ6-sulfane, diacetoxy(phenyl)-λ3-iodane,
+        // methylidene(triphenyl)-λ5-phosphane, methyl(oxo)phenyl-λ4-selane
+        const lam = M.lam = [];
+        for (let i = 0; i < n; i++) {
+            if (M.charge[i] || M.inRing[i] || sulfonyl.has(i) || sulfinyl.has(i) || sulfX.has(i)) continue;
+            const e = el[i], sum = nb[i].reduce((t, x) => t + x.o, 0) + h[i];
+            const hv = ((e === 'S' || e === 'Se') && sum > 2) || (e === 'I' && sum > 1) || (e === 'P' && nb[i].some(x => x.o === 2 && el[x.to] !== 'O'));
+            if (!hv) continue;
+            if (nb[i].some(x => x.o === 3 || M.charge[x.to]) || h[i]) fail('This hypervalent group is not covered.');
+            lam.push(i); role[i] = 'lamE';
+            nb[i].forEach(x => { if (x.o === 2 && (el[x.to] === 'O' || el[x.to] === 'S') && M.deg(x.to) === 1) role[x.to] = 'fg'; });
+        }
         // isocyanates and isothiocyanates R-N=C=O / R-N=C=S
         const iso = M.iso = new Map();
         for (let c = 0; c < n; c++) {
             if (el[c] !== 'C' || M.inRing[c] || nb[c].length !== 2 || !nb[c].every(x => x.o === 2)) continue;
-            const N = nb[c].find(x => el[x.to] === 'N'), Z = nb[c].find(x => (el[x.to] === 'O' || el[x.to] === 'S') && M.deg(x.to) === 1);
+            const N = nb[c].find(x => el[x.to] === 'N'), Z = nb[c].find(x => (el[x.to] === 'O' || el[x.to] === 'S' || el[x.to] === 'Se') && M.deg(x.to) === 1);
             if (!N || !Z || M.inRing[N.to]) continue;
-            iso.set(N.to, el[Z.to] === 'O' ? 'isocyanato' : 'isothiocyanato'); role[c] = 'isoC'; role[Z.to] = 'fg';
+            iso.set(N.to, el[Z.to] === 'O' ? 'isocyanato' : el[Z.to] === 'S' ? 'isothiocyanato' : 'isoselenocyanato'); role[c] = 'isoC'; role[Z.to] = 'fg';
         }
         // azides R-N=[N+]=[N-]
         const azide = M.azide = new Set();
@@ -945,8 +996,15 @@
         for (let i = 0; i < n; i++) {
             const e = el[i];
             if (e === 'S' && (sulfonyl.has(i) || sulfinyl.has(i) || sulfX.has(i))) continue;
-            if (e === 'S' && role[i] === 'fg') continue;                       // isothiocyanate S
+            if ((e === 'S' || e === 'Se') && role[i] === 'fg') continue;       // isothiocyanate S, isoselenocyanate Se
+            if (e === 'Se' && nb[i].length === 1 && nb[i][0].o === 2 && el[nb[i][0].to] === 'C') continue;   // C=Se: selones
             if (e === 'S' && nb[i].length === 1 && nb[i][0].o === 2 && el[nb[i][0].to] === 'C') continue;   // C=S: thiones, thioamides, thioureas
+            if ((e === 'S' || e === 'Se') && M.charge[i]) continue;              // sulfonium, sulfoxonium, thiolate: named with the ions
+            if (e === 'I' && M.inRing[i]) {                                   // λ5-iodane ring atom (IBX, DMP)
+                nb[i].filter(x => x.o === 2 && el[x.to] === 'O').forEach(x => { fg.push({ type: 'ketone', C: i, X: i, atoms: [x.to] }); role[x.to] = 'fg'; });
+                continue;
+            }
+            if (lam.includes(i)) continue;
             if (e === 'S' || e === 'Se') {
                 const exo = nb[i].filter(x => x.o === 2 && el[x.to] === 'O' && M.deg(x.to) === 1);
                 if (e === 'S' && M.inRing[i] && exo.length && M.systems[M.sysOf[i]].type === 'mono' && nb[i].filter(x => x.o === 1).length === 2) {
@@ -954,43 +1012,51 @@
                     continue;
                 }
                 if (nb[i].some(x => x.o > 1 && !(M.inRing[i] && M.inRing[x.to])) || M.deg(i) + h[i] !== 2) fail(`This ${e === 'S' ? 'sulfur' : 'selenium'} group is not covered.`);
-                const disulf = x => e === 'S' && el[x.to] === 'S' && x.o === 1 && !M.inRing[i] && !M.inRing[x.to] && M.deg(x.to) === 2 && !h[x.to] && nb[x.to].every(y => y.to === i || el[y.to] === 'C') && nb[i].every(y => y.to === x.to || el[y.to] === 'C');
+                // sulfenyl halides, sulfenic acids and esters, sulfenamides, polysulfanes, diselanes, selenenyl halides
+                const disulf = x => x.o === 1 && !M.inRing[i] && !M.charge[x.to] && /^(N|O|S|Se|F|Cl|Br|I)$/.test(el[x.to]) && !sulfonyl.has(x.to) && !sulfinyl.has(x.to) && !lam.includes(x.to) && !sulfX.has(x.to);
                 const badX = nb[i].find(x => el[x.to] !== 'C' && !(M.inRing[i] && M.inRing[x.to] && ringBond(M, i, x.to)) && !(e === 'S' && el[x.to] === 'C') && !disulf(x));
                 if (badX) fail(el[badX.to] === 'N' ? 'Sulfenamides (S-N single bonds) are not covered.' : `${e} bonded to N, O, S or halogen outside a ring is not covered.`);
             }
             if (okHetero.has(e)) {
                 if (M.charge[i] && !(e === 'P' && M.charge[i] === 1) && !(e === 'B' && M.charge[i] === -1)) fail('Charged B, Si, Ge or Sn atoms are not covered.');
                 if (e !== 'P' && nb[i].some(x => x.o > 1)) fail('Double bonds to B, Si, Ge or Sn are not covered.');
-                if (e === 'P' && nb[i].some(x => x.o > 1 && !(el[x.to] === 'O' && M.deg(x.to) === 1 && x.o === 2))) fail('P=S, P=N and P=C groups are not covered.');
+                if (e === 'P' && !lam.includes(i) && nb[i].some(x => x.o > 1 && !(el[x.to] === 'O' && M.deg(x.to) === 1 && x.o === 2))) fail('P=S, P=N and P=C groups are not covered.');
                 if (M.inRing[i] && M.systems[M.sysOf[i]].type !== 'mono') fail('Fused, spiro and bridged rings containing B, Si, Ge, Sn or P are not covered.');
                 nb[i].forEach(x => { if (x.o === 2) role[x.to] = 'fg'; });
             }
-            if (e === 'N' && M.charge[i] === 1 && !azide.has(i) && !diazo.has(i) && !nb[i].some(x => M.charge[x.to] === -1) && nb[i].some(x => x.o === 2) && !M.inRing[i]) fail('Iminium ions are not covered.');
             if (e === 'N' && !M.charge[i] && !azide.has(i) && !nitroso.has(i)) {
                 const sameRing = j => M.inRing[i] && M.inRing[j] && M.sysOf[i] === M.sysOf[j] && ringBond(M, i, j);
                 // N-O: alkoxyamines, oximes, Weinreb amides, hydroxamic acids (single bonds only)
                 const nO = j => el[j] === 'O' && !M.charge[j] && !M.inRing[j] && M.ord(i, j) === 1 && nb[j].every(y => y.to === i || el[y.to] === 'C');
-                const badN = nb[i].find(x => ((el[x.to] === 'N' && !nNeutral(x.to) && !nitroso.has(x.to)) || (el[x.to] === 'O' && !nO(x.to)) || (el[x.to] === 'S' && !sulfonyl.has(x.to) && !sulfinyl.has(x.to) && !sulfX.has(x.to)) || (HALO[el[x.to]] && x.o !== 1)) && !sameRing(x.to));
+                const okNp = j => el[j] === 'N' && M.charge[j] === 1 && (nb[j].every(y => y.o === 1 && !M.charge[y.to]) || nb[j].some(y => y.o === 3 && y.to === i) || (nb[j].filter(y => el[y.to] === 'O').length === 2 && nb[j].length === 3));   // azanium, diazonium, nitro (nitramines)
+                const badN = nb[i].find(x => ((el[x.to] === 'N' && !nNeutral(x.to) && !nitroso.has(x.to) && !okNp(x.to)) || (el[x.to] === 'O' && !nO(x.to)) || (el[x.to] === 'S' && !sulfonyl.has(x.to) && !sulfinyl.has(x.to) && !sulfX.has(x.to) && !lam.includes(x.to) && !(nb[x.to].length === 2 && nb[x.to].every(y => y.o === 1) && !M.inRing[x.to] && !M.charge[x.to])) || (HALO[el[x.to]] && x.o !== 1)) && !sameRing(x.to));
                 if (badN) fail(el[badN.to] === 'S' && x1Single(i, badN.to) ? 'Sulfenamides (S-N single bonds) are not covered.' : 'N-halogen, N-nitroso, N-S and these N-O / N-N groups outside a ring are not covered.');
                 if (nb[i].some(x => el[x.to] === 'N' && x.o === 2 && (M.inRing[i] || M.inRing[x.to]) && !sameRing(x.to))) fail('Ring N=N bonds to an outside N are not covered.');
             }
             if (e === 'O' && nb[i].some(x => el[x.to] === 'O' && x.o !== 1)) fail('This O-O group is not covered.');
-            if (e === 'O' && !M.charge[i] && nb[i].some(x => el[x.to] !== 'C' && el[x.to] !== 'O' && !(el[x.to] === 'N' && nitroso.has(x.to)) && !sulfonyl.has(x.to) && !sulfX.has(x.to) && !(el[x.to] === 'S' && x.o === 2 && M.inRing[x.to]) && !sulfinyl.has(x.to) && !okHetero.has(el[x.to]) && !(el[x.to] === 'N' && (M.charge[x.to] === 1 || (!M.charge[x.to] && M.ord(i, x.to) === 1 && nb[i].every(y => y.to === x.to || el[y.to] === 'C')))) && !(M.inRing[i] && M.inRing[x.to] && M.sysOf[i] === M.sysOf[x.to] && ringBond(M, i, x.to)))) fail('N-acyloxy, ring N-O and other O-N or O-S groups outside a ring are not covered.');
+            if (e === 'O' && !M.charge[i] && !(nb[i].length === 1 && nb[i][0].o === 2 && /^(S|Se|I|P)$/.test(el[nb[i][0].to])) && nb[i].some(x => el[x.to] !== 'C' && el[x.to] !== 'O' && !(el[x.to] === 'N' && nitroso.has(x.to)) && !sulfonyl.has(x.to) && !sulfX.has(x.to) && !lam.includes(x.to) && !(el[x.to] === 'I' && M.inRing[x.to]) && !(/^(S|Se)$/.test(el[x.to]) && x.o === 1 && !M.charge[x.to] && nb[x.to].every(y => y.o === 1) && !M.inRing[x.to]) && !(HALO[el[x.to]] && x.o === 1) && !(el[x.to] === 'S' && x.o === 2 && M.inRing[x.to]) && !sulfinyl.has(x.to) && !okHetero.has(el[x.to]) && !(el[x.to] === 'N' && (M.charge[x.to] === 1 || (!M.charge[x.to] && M.ord(i, x.to) === 1 && nb[i].every(y => y.to === x.to || el[y.to] === 'C')))) && !(M.inRing[i] && M.inRing[x.to] && M.sysOf[i] === M.sysOf[x.to] && ringBond(M, i, x.to)))) fail('N-acyloxy, ring N-O and other O-N or O-S groups outside a ring are not covered.');
         }
         const isAcylC = a => el[a] === 'C' && !M.inRing[a] && nb[a].some(y => y.o === 2 && (el[y.to] === 'O' || el[y.to] === 'S') && M.deg(y.to) === 1);
         for (let c = 0; c < n; c++) {
             if (el[c] !== 'C' || role[c] === 'isoC' || role[c] === 'fg') continue;
             const trip = nb[c].find(x => x.o === 3 && el[x.to] === 'N');
             if (trip) {
+                if (M.charge[trip.to] === 1 && M.deg(trip.to) === 2 && !nb[trip.to].some(x => M.charge[x.to])) {           // nitrilium: N-methylacetonitrilium
+                    const other = nb[c].filter(x => x.to !== trip.to);
+                    if (other.length !== 1 || el[other[0].to] !== 'C') fail('This nitrilium ion is not covered.');
+                    fg.push({ type: 'nitrilium', C: c, X: other[0].to, N: trip.to, atoms: [] }); role[c] = 'acylC'; role[trip.to] = 'amideN';
+                    continue;
+                }
                 if (M.deg(trip.to) !== 1) fail('Isocyanides and similar groups are not covered.');
                 const other = nb[c].filter(x => x.to !== trip.to);
                 if (other.length !== 1) fail('HCN is not covered.');
                 const Y0 = other[0].to;
-                if ((el[Y0] === 'O' || el[Y0] === 'S') && !M.inRing[Y0] && other[0].o === 1) {          // cyanates and thiocyanates: cyanato-, thiocyanato-
+                if ((el[Y0] === 'O' || el[Y0] === 'S' || el[Y0] === 'Se') && !M.inRing[Y0] && other[0].o === 1) {          // cyanates, thiocyanates, selenocyanates
                     if (nb[Y0].length !== 2 || M.charge[Y0]) fail('This cyanate is not covered.');
-                    M.cyan.set(Y0, el[Y0] === 'O' ? 'cyanato' : 'thiocyanato'); role[c] = 'isoC'; role[trip.to] = 'fg'; role[Y0] = 'fg';
+                    M.cyan.set(Y0, el[Y0] === 'O' ? 'cyanato' : el[Y0] === 'S' ? 'thiocyanato' : 'selenocyanato'); role[c] = 'isoC'; role[trip.to] = 'fg'; role[Y0] = 'fg';
                     continue;
                 }
+                if (el[Y0] === 'N' && !M.inRing[Y0] && !M.charge[Y0] && nb[Y0].every(x => x.o === 1)) { M.cyanC.set(c, Y0); role[c] = 'isoC'; role[trip.to] = 'fg'; continue; }   // cyanamides
                 fg.push({ type: 'nitrile', C: c, X: other[0].to, atoms: [trip.to] }); role[c] = 'nitrileC'; role[trip.to] = 'fg';
                 continue;
             }
@@ -998,12 +1064,27 @@
             const dO = exoO2(c);
             const dS = nb[c].find(x => x.o === 2 && el[x.to] === 'S' && M.deg(x.to) === 1);
             const dN = nb[c].find(x => x.o === 2 && el[x.to] === 'N' && !M.inRing[x.to] && !M.charge[x.to] && !iso.has(x.to));
+            const dSe = nb[c].find(x => x.o === 2 && el[x.to] === 'Se' && M.deg(x.to) === 1);
+            if (dSe && !dO && !dS) {                                       // selones: propane-2-selone
+                const others = nb[c].filter(x => x.to !== dSe.to);
+                if (others.length !== 2 || others.some(x => x.o !== 1 || el[x.to] !== 'C')) fail('This selenocarbonyl group is not covered.');
+                fg.push({ type: 'selone', C: c, X: c, atoms: [dSe.to] }); role[dSe.to] = 'fg'; continue;
+            }
             if (dS && !dO) {
                 // thiones, thioamides, thioureas
                 const S = dS.to, others = nb[c].filter(x => x.to !== S);
                 role[S] = 'fg';
                 if (M.inRing[c]) { fg.push({ type: 'thione', C: c, X: c, atoms: [S] }); continue; }
                 if (others.some(x => x.o !== 1)) fail('Thioketenes are not covered.');
+                const het2 = others.filter(x => /^(O|S|N|F|Cl|Br|I)$/.test(el[x.to]) && x.o === 1 && !M.inRing[x.to] && !M.charge[x.to]);
+                if (others.length === 2 && het2.length === 2 && !het2.every(x => el[x.to] === 'N')) {   // xanthates, dithiocarbamates, thiocarbonates, thiophosgene
+                    M.cx.push({ C: c, D: S, Y: het2.map(x => x.to) }); role[c] = 'carbC';
+                    het2.forEach(x => { role[x.to] = el[x.to] === 'N' ? 'ureaN' : 'fg'; }); continue;
+                }
+                if (others.length === 2 && others.some(x => HALO[el[x.to]]) && others.some(x => el[x.to] === 'C')) {   // benzenecarbothioyl chloride
+                    const hal = others.find(x => HALO[el[x.to]]).to, X = others.find(x => el[x.to] === 'C').to;
+                    fg.push({ type: 'thioacylhalide', C: c, X, hal, atoms: [S, hal] }); role[hal] = 'fg'; role[c] = 'acylC'; continue;
+                }
                 const oS = others.filter(x => (el[x.to] === 'O' || el[x.to] === 'S') && !M.inRing[x.to] && !M.charge[x.to]);
                 if (oS.length === 1 && others.length === 2 && el[others.find(x => x !== oS[0]).to] === 'C') {
                     // thioic O-acids, thionoesters, dithioic acids, dithioates: ethanethioic O-acid, O-methyl ethanethioate, methyl ethanedithioate
@@ -1026,7 +1107,7 @@
                     ureas.push({ C: c, O: S, N: ns, thio: true }); role[c] = 'ureaC'; ns.forEach(a => { role[a] = 'ureaN'; }); continue;
                 }
                 if (ns.length === 1) {
-                    if (!cs.length) fail('Thioformamides are not covered.');
+                    if (!cs.length) { fg.push({ type: 'thioamide', C: c, X: undefined, N: ns[0], atoms: [S] }); role[c] = 'acylC'; role[ns[0]] = 'amideN'; continue; }   // methanethioamide
                     if (M.inRing[ns[0]]) { fg.push({ type: 'thione', C: c, X: c, atoms: [S] }); continue; }
                     fg.push({ type: 'thioamide', C: c, X: cs[0], N: ns[0], atoms: [S] }); role[c] = 'acylC'; role[ns[0]] = 'amideN'; continue;
                 }
@@ -1034,28 +1115,47 @@
                 if (cs.length <= 1) { fg.push({ type: 'thial', C: c, X: cs.length ? cs[0] : undefined, atoms: [S] }); role[c] = 'acylC'; continue; }   // ethanethial, methanethial
                 fail('This thiocarbonyl group is not covered.');
             }
+            const dNp = nb[c].find(x => x.o === 2 && el[x.to] === 'N' && !M.inRing[x.to] && M.charge[x.to] === 1 && nb[x.to].every(y => !M.charge[y.to] && el[y.to] !== 'O'));
+            if (dNp && !dO && !dS) {
+                // iminium (N,N-dimethylethaniminium), amidinium (ethanimidamidium), guanidinium
+                const N = dNp.to, others = nb[c].filter(x => x.to !== N);
+                if (others.some(x => x.o !== 1) || nb[N].some(x => x.to !== c && el[x.to] !== 'C')) fail('This iminium ion is not covered.');
+                const ns = others.filter(x => el[x.to] === 'N').map(x => x.to), cs = others.filter(x => el[x.to] === 'C').map(x => x.to);
+                if (ns.length + cs.length !== others.length || ns.some(a => M.inRing[a] || nb[a].some(x => x.to !== c && (el[x.to] !== 'C' || isAcylC(x.to))))) fail('This iminium ion is not covered.');
+                if (M.inRing[c] && ns.length) fail('This iminium ion is not covered.');
+                if (ns.length === 2) { guan.push({ C: c, Ni: N, Na: ns, ium: true }); role[c] = 'guanC'; [N, ...ns].forEach(a => { role[a] = 'guanN'; }); continue; }
+                if (ns.length === 1 && cs.length === 1) { fg.push({ type: 'amidinium', C: c, X: cs[0], N: ns[0], Ni: N, atoms: [] }); role[c] = 'acylC'; role[ns[0]] = role[N] = 'amideN'; continue; }
+                if (!ns.length) { fg.push({ type: 'iminium', C: c, X: c, N, atoms: [N] }); role[N] = 'imineN'; continue; }
+                fail('This iminium ion is not covered.');
+            }
             if (dN && !dO && !dS) {
                 // imines, oximes (C=N-OH), amidines, guanidines; a hydrazone C=N-N is named on the hydrazine
                 const N = dN.to, others = nb[c].filter(x => x.to !== N);
+                if (others.length === 1 && others[0].o === 2 && el[others[0].to] === 'N' && !M.inRing[others[0].to] && !M.charge[others[0].to] && !M.inRing[c]) {   // carbodiimides
+                    M.cdi.push({ C: c, N1: N, N2: others[0].to }); role[c] = 'isoC'; role[N] = role[others[0].to] = 'fg'; continue;
+                }
+                if (others.length === 1 && others[0].o === 2 && el[others[0].to] === 'C' && !M.inRing[c] && !nb[N].some(x => x.to !== c && el[x.to] !== 'C')) { fg.push({ type: 'imine', C: c, X: c, N, atoms: [N] }); role[N] = 'imineN'; continue; }   // ketenimines
                 if (others.some(x => x.o !== 1)) fail('Ketenimines and similar groups are not covered.');
                 const oX = others.filter(x => el[x.to] === 'O' || HALO[el[x.to]]);
                 if (oX.length) {                                          // imidates C(=NR)OR' (methyl benzimidate), imidoyl halides (N-phenylbenzimidoyl chloride)
                     const Y = oX[0].to, Xo = others.find(x => x.to !== Y);
-                    if (oX.length !== 1 || !Xo || el[Xo.to] !== 'C' || M.inRing[c] || nb[N].some(x => x.to !== c && el[x.to] !== 'C')) fail('Imidates, imidoyl halides and similar C=N groups are not covered.');
+                    if (oX.length !== 1 || !Xo || el[Xo.to] !== 'C' || M.inRing[c] || nb[N].some(x => x.to !== c && el[x.to] !== 'C' && !(el[x.to] === 'O' && x.o === 1 && HALO[el[Y]]))) fail('Imidates, imidoyl halides and similar C=N groups are not covered.');
                     if (HALO[el[Y]]) { fg.push({ type: 'imidoylhalide', C: c, X: Xo.to, N, hal: Y, atoms: [Y] }); role[Y] = 'fg'; role[c] = 'acylC'; role[N] = 'amideN'; continue; }
                     const R = nb[Y].find(x => x.to !== c);
                     if (!R || el[R.to] !== 'C' || M.inRing[Y] || isAcylC(R.to)) fail('Imidates, imidoyl halides and similar C=N groups are not covered.');
                     fg.push({ type: 'imidate', C: c, X: Xo.to, N, O2: Y, R: R.to, atoms: [Y] }); role[Y] = 'fg'; role[c] = 'acylC'; role[N] = 'amideN'; continue;
                 }
                 if (others.some(x => el[x.to] !== 'N' && el[x.to] !== 'C')) fail('Imidates, imidoyl halides and similar C=N groups are not covered.');
-                const ns = others.filter(x => el[x.to] === 'N').map(x => x.to), cs = others.filter(x => el[x.to] === 'C').map(x => x.to);
+                const ns = others.filter(x => el[x.to] === 'N' && !M.charge[x.to]).map(x => x.to), cs = others.filter(x => el[x.to] === 'C').map(x => x.to);
                 if (ns.length && M.inRing[c]) fail('Exocyclic C=N on a ring carbon next to N is not covered.');
                 if (ns.some(a => M.inRing[a]) && ns.length) fail('Amidines and guanidines with a ring N are not covered.');
-                if (nb[N].some(x => x.to !== c && (el[x.to] === 'N' || role[x.to] === 'acylC' || isAcylC(x.to))) && ns.length) fail('N-acyl, N-amino amidines and guanidines are not covered.');
+                if (nb[N].some(x => x.to !== c && (role[x.to] === 'acylC' || isAcylC(x.to))) && ns.length) continue;   // N-acyl amidines: named on the amide (N-(1-iminoethyl)acetamide)
+                if (nb[N].some(x => x.to !== c && el[x.to] === 'N' && (M.charge[x.to] || nb[x.to].some(y => y.to !== N && (y.o !== 1 || el[y.to] !== 'C')))) && ns.length) fail('N-acyl, N-amino amidines and guanidines are not covered.');
                 if (ns.length === 2) { guan.push({ C: c, Ni: N, Na: ns }); role[c] = 'guanC'; [N, ...ns].forEach(a => { role[a] = 'guanN'; }); continue; }
                 if (ns.length === 1) {
-                    if (!cs.length) fail('Formamidines are not covered.');
-                    if (nb[ns[0]].some(x => x.to !== c && (el[x.to] === 'N' || isAcylC(x.to)))) fail('N-acyl and N-amino amidines are not covered.');
+                    if (nb[ns[0]].some(x => x.to !== c && isAcylC(x.to))) continue;              // N-acyl amidine: an amide with a 1-iminoalkyl group
+                    if (nb[ns[0]].some(x => x.to !== c && el[x.to] === 'N')) fail('N-amino amidines are not covered.');
+                    if (!cs.length) { fg.push({ type: 'amidine', C: c, X: undefined, N: ns[0], Ni: N, atoms: [] }); role[c] = 'acylC'; role[ns[0]] = role[N] = 'amideN'; continue; }   // formamidines
                     fg.push({ type: 'amidine', C: c, X: cs[0], N: ns[0], Ni: N, atoms: [] }); role[c] = 'acylC'; role[ns[0]] = role[N] = 'amideN'; continue;
                 }
                 if (nb[N].some(x => x.to !== c && el[x.to] === 'N')) { role[N] = 'hzN'; continue; }
@@ -1065,6 +1165,7 @@
             if (!dO) continue;
             const O = dO.to, others = nb[c].filter(x => x.to !== O);
             if (M.inRing[c]) { fg.push({ type: 'ketone', C: c, X: c, atoms: [O] }); role[O] = 'fg'; continue; }   // ring C=O: ...-one (lactones, lactams too)
+            if (others.length === 1 && others[0].o === 2 && el[others[0].to] === 'C' && !M.inRing[c]) { fg.push({ type: 'ketone', C: c, X: c, atoms: [O] }); role[O] = 'fg'; continue; }   // ketenes: prop-1-en-1-one
             if (others.some(x => x.o !== 1)) fail('Ketenes and similar groups are not covered.');
             const nbE = others.map(x => el[x.to]);
             if (others.length === 0) fail('Formaldehyde is not covered.');
@@ -1112,9 +1213,22 @@
                 if (el[X] !== 'C') fail('Carbonate and carbamate anions are not covered.');
                 fg.push({ type: 'carboxylate', C: c, X, atoms: [O, om] }); role[O] = role[om] = 'fg'; role[c] = 'acylC'; continue;
             }
+            const seR = [p, q].find(a => el[a] === 'Se');
+            if (seR !== undefined) {                                      // Se-methyl ethaneselenoate
+                const X = p === seR ? q : p, R = nb[seR].find(x => x.to !== c);
+                if (!R || el[R.to] !== 'C' || el[X] !== 'C' || M.inRing[seR] || isAcylC(R.to)) fail('This selenium acid derivative is not covered.');
+                fg.push({ type: 'selenoester', C: c, X, O2: seR, R: R.to, atoms: [O, seR] }); role[O] = role[seR] = 'fg'; role[c] = 'acylC'; continue;
+            }
             const sR = [p, q].find(a => el[a] === 'S');
             if (sR !== undefined) {
                 const X = p === sR ? q : p, R = nb[sR].find(x => x.to !== c);
+                if (R && el[R.to] === 'C' && !isAcylC(R.to) && /^(N|O|S)$/.test(el[X]) && !M.inRing[X] && !M.charge[X] && !M.inRing[sR]) {   // S-methyl dimethylcarbamothioate, S,S-dimethyl carbonodithioate
+                    M.cx.push({ C: c, D: O, Y: [sR, X] }); role[c] = 'carbC'; role[O] = role[sR] = 'fg'; role[X] = el[X] === 'N' ? 'ureaN' : 'fg'; continue;
+                }
+                if (R && isAcylC(R.to) && el[X] === 'C' && !M.inRing[sR]) {        // acetic thioanhydride
+                    if (!M.anh.some(a => a.O === sR)) M.anh.push({ O: sR, A: c, B: R.to, thio: true });
+                    role[O] = role[sR] = 'fg'; role[c] = 'anhC'; continue;
+                }
                 if (!R && el[X] === 'C' && !M.inRing[sR] && !M.charge[sR]) { fg.push({ type: 'thioacidS', C: c, X, atoms: [O, sR] }); role[O] = role[sR] = 'fg'; role[c] = 'acylC'; continue; }   // ethanethioic S-acid
                 if (!R || el[R.to] !== 'C' || el[X] !== 'C' || M.inRing[sR]) fail('Thioacids, thiocarbonates and thiocarbamates are not covered.');
                 fg.push({ type: 'thioester', C: c, X, O2: sR, R: R.to, atoms: [O, sR] }); role[O] = role[sR] = 'fg'; role[c] = 'acylC'; continue;
@@ -1124,12 +1238,19 @@
                 if (el[X] === 'N' && !M.inRing[X] && !M.charge[X] && !nb[X].some(y => y.to !== c && (isAcylC(y.to) || el[y.to] === 'N' || y.o !== 1))) {
                     M.carbamic.push({ C: c, N: X }); role[c] = 'carbC'; role[O] = role[oh] = 'fg'; role[X] = 'ureaN'; continue;   // benzylcarbamic acid
                 }
+                if (el[X] === 'O' && !M.inRing[X] && !M.charge[X] && nb[X].length === 2 && el[nb[X].find(y => y.to !== c).to] === 'C') {   // methyl hydrogen carbonate
+                    M.carb.push({ C: c, O, Os: [X, oh], Rs: [nb[X].find(y => y.to !== c).to, null] }); role[c] = 'carbC'; role[O] = role[oh] = role[X] = 'fg'; continue;
+                }
                 if (el[X] !== 'C' && !(el[X] === 'N' && M.inRing[X])) fail('Carbonic acid and this carbamic acid are not covered.');
                 fg.push({ type: 'acid', C: c, X, atoms: [O, oh] }); role[O] = role[oh] = 'fg'; role[c] = 'acylC'; continue;
             }
             if (or !== undefined) {
                 const X = p === or ? q : p;
                 const R = nb[or].find(x => x.to !== c).to;
+                if (M.azide.has(X)) {                                    // N3C(=O)OEt: ethyl carbonazidate
+                    if (el[R] !== 'C' || isAcylC(R)) fail('This acyl azide is not covered.');
+                    M.cfx.push({ kind: 'formate', C: c, hal: X, O: or, R, azide: true }); role[c] = 'carbC'; role[O] = role[or] = 'fg'; continue;
+                }
                 if (isAcylC(R)) {                                        // anhydrides R-C(=O)-O-C(=O)-R (and dicarbonates, Boc2O)
                     if (!M.anh.some(a => a.O === or)) M.anh.push({ O: or, A: c, B: R });
                     role[O] = role[or] = 'fg'; role[c] = 'anhC'; continue;
@@ -1144,8 +1265,17 @@
                     const R2 = nb[R].find(y => y.to !== or);
                     if (!R2) { fg.push({ type: 'peracid', C: c, X, atoms: [O, or, R] }); role[O] = role[or] = role[R] = 'fg'; role[c] = 'acylC'; continue; }
                     if (el[R2.to] === 'C' && !isAcylC(R2.to)) { fg.push({ type: 'perester', C: c, X, O2: R, R: R2.to, atoms: [O, or, R] }); role[O] = role[or] = role[R] = 'fg'; role[c] = 'acylC'; continue; }
-                    fail('Diacyl peroxides are not covered.');
+                    if (R2 && isAcylC(R2.to)) {                             // dibenzoyl peroxide
+                        if (!M.perox.some(x => x.A === R2.to)) M.perox.push({ A: c, B: R2.to, O1: or, O2: R });
+                        role[O] = role[or] = role[R] = 'fg'; role[c] = 'anhC'; continue;
+                    }
+                    fail('This peroxide is not covered.');
                 }
+                if (sulfonyl.has(R)) {                                       // R-C(=O)-O-SO2-R': mixed anhydride
+                    if (!M.anh.some(a => a.O === or)) M.anh.push({ O: or, A: c, B: R, mixed: true });
+                    role[O] = role[or] = 'fg'; role[c] = 'anhC'; continue;
+                }
+                if (lam.includes(R) || el[R] === 'I') { role[c] = 'anhC'; continue; }   // PhI(OAc)2, DMP: acetoxy groups of the iodane
                 if (el[R] === 'N' && !M.charge[R]) {
                     if (M.inRing[R]) { fg.push({ type: 'ester', C: c, X, O2: or, R, atoms: [O, or] }); role[O] = role[or] = 'fg'; role[c] = 'acylC'; continue; }   // 1,3-dioxoisoindolin-2-yl acetate
                     role[c] = 'anhC'; continue;                          // N-(pivaloyloxy)benzamide, O-benzoyl-N,N-dibenzylhydroxylamine
@@ -1155,6 +1285,9 @@
             }
             if (nn.some(a => M.azide.has(a))) {                     // benzoyl azide
                 const Na = nn.find(a => M.azide.has(a)), X = p === Na ? q : p;
+                if (el[X] === 'N' && !M.inRing[X] && !M.charge[X] && nb[X].every(y => y.to === c || (y.o === 1 && el[y.to] === 'C'))) {   // dimethylcarbamoyl azide
+                    M.cfx.push({ kind: 'carbamic', C: c, hal: Na, N: X, azide: true }); role[c] = 'carbC'; role[O] = 'fg'; role[X] = 'ureaN'; continue;
+                }
                 if (el[X] !== 'C') fail('This acyl azide is not covered.');
                 fg.push({ type: 'acidhalide', C: c, X, hal: Na, atoms: [O, Na].concat(nb[Na].filter(x => el[x.to] === 'N').map(x => x.to)), azide: true });
                 role[O] = 'fg'; role[c] = 'acylC'; continue;
@@ -1180,7 +1313,7 @@
                 const N = nn[0], X = p === N ? q : p;
                 if (M.inRing[N]) { fg.push({ type: 'ketone', C: c, X: c, atoms: [O] }); role[O] = 'fg'; continue; }   // N-acyl ring: ...-1-yl ...-one
                 if (nb[N].some(x => x.o === 2 && el[x.to] === 'N')) { fg.push({ type: 'ketone', C: c, X: c, atoms: [O] }); role[O] = 'fg'; continue; }   // acyl diazene: phenyl(phenyldiazenyl)methanone
-                if (nb[N].some(x => x.o === 2 && el[x.to] !== 'C')) fail('This acyl group is not covered.');
+                if (nb[N].some(x => x.o === 2 && el[x.to] !== 'C' && !lam.includes(x.to))) fail('This acyl group is not covered.');
                 const N2 = nb[N].find(x => x.to !== c && el[x.to] === 'N' && !M.inRing[x.to] && !nitroso.has(x.to));
                 if (N2) {                                                // hydrazides R-C(=O)-NH-NH2 (N'-ylidene hydrazides too)
                     if (nb[N2.to].some(x => x.to !== N && (el[x.to] === 'N' || sulfonyl.has(x.to)))) fail('This hydrazide is not covered.');
@@ -1196,7 +1329,7 @@
             const ns = nb[S].filter(x => el[x.to] === 'N').map(x => x.to), cs = nb[S].filter(x => el[x.to] === 'C').map(x => x.to);
             if (ns.length !== 1 || cs.length !== 1) return;
             const N = ns[0];
-            if (M.inRing[N] || M.charge[N]) return;                         // N-sulfonyl rings: a sulfonyl prefix on the ring N
+            if (M.inRing[N] || M.charge[N] || role[N] === 'fg') return;     // N-sulfonyl rings: a sulfonyl prefix on the ring N; sulfonyl azides
             if (nb[N].some(x => x.to !== S && (role[x.to] === 'acylC' || sulfonyl.has(x.to) || isAcylC(x.to)))) fail('N-acyl and N,N-disulfonyl sulfonamides are not covered.');
             if (nb[N].some(x => x.o === 2)) fail('N-sulfonyl imines and diazenes are not covered.');
             const N2 = nb[N].find(x => x.to !== S && el[x.to] === 'N' && !M.inRing[x.to]);
@@ -1223,16 +1356,33 @@
             if (role[i]) continue;
             if (el[i] === 'O' && h[i] === 1 && M.deg(i) === 1 && el[nb[i][0].to] === 'C') fg.push({ type: 'alcohol', C: nb[i][0].to, X: nb[i][0].to, atoms: [i], anchors: [nb[i][0].to] });
             if (el[i] === 'O' && M.charge[i] === -1 && M.deg(i) === 1 && el[nb[i][0].to] === 'C') fg.push({ type: 'olate', C: nb[i][0].to, X: nb[i][0].to, atoms: [i], anchors: [nb[i][0].to] });
-            if (el[i] === 'S' && h[i] === 1 && M.deg(i) === 1) fg.push({ type: 'thiol', C: nb[i][0].to, X: nb[i][0].to, atoms: [i], anchors: [nb[i][0].to] });
+            if (el[i] === 'S' && h[i] === 1 && M.deg(i) === 1 && el[nb[i][0].to] === 'C') fg.push({ type: 'thiol', C: nb[i][0].to, X: nb[i][0].to, atoms: [i], anchors: [nb[i][0].to] });
+            if (el[i] === 'S' && M.charge[i] === -1 && M.deg(i) === 1 && el[nb[i][0].to] === 'C') fg.push({ type: 'thiolate', C: nb[i][0].to, X: nb[i][0].to, atoms: [i], anchors: [nb[i][0].to] });
+            if (el[i] === 'C' && M.charge[i]) { fg.push({ type: M.charge[i] > 0 ? 'ylium' : 'ide', C: i, X: i, atoms: [] }); continue; }   // cyclohepta-2,4,6-trien-1-ylium, cyclopenta-2,4-dien-1-ide
+            if (/^(O|S|Se|I)$/.test(el[i]) && M.charge[i] === 1) {                       // oxonium, sulfonium, sulfoxonium, selenonium, iodonium
+                if (!M.inRing[i]) { M.onium.push(i); nb[i].forEach(x => { if (x.o === 2) role[x.to] = 'fg'; }); }
+                continue;
+            }
+            if (el[i] === 'N' && M.charge[i] === 1 && !M.inRing[i] && nb[i].length === 3 && nb[i].filter(x => x.o === 1 && el[x.to] === 'O' && nb[x.to].length === 1).length === 2 && nb[i].some(x => x.o === 2 && el[x.to] === 'C')) {   // nitronates: methylideneazinate
+                M.nitronate.push(i); nb[i].forEach(x => { if (el[x.to] === 'O') role[x.to] = 'fg'; }); role[i] = 'fg';
+                continue;
+            }
+            if (el[i] === 'N' && M.charge[i] === 1 && nb[i].length === 2 && nb[i].some(x => x.o === 3 && el[x.to] === 'N')) {   // arenediazonium
+                const Nt = nb[i].find(x => x.o === 3).to, C = nb[i].find(x => x.o === 1);
+                fg.push({ type: 'diazonium', C: i, X: C.to, atoms: [Nt] }); role[Nt] = 'fg';
+                continue;
+            }
             if (el[i] === 'N' && M.charge[i] === 1 && !azide.has(i) && !diazo.has(i) && !nb[i].some(x => M.charge[x.to] === -1)) {
                 if (M.inRing[i]) { fg.push({ type: 'ium', C: i, X: i, atoms: [] }); continue; }
+                const hx2 = nb[i].filter(x => el[x.to] === 'N' || el[x.to] === 'O');
+                if (hx2.length === 1 && nb[i].every(x => x.o === 1) && !M.charge[hx2[0].to] && !M.inRing[hx2[0].to]) { M.azanium.push(i); continue; }   // hydrazinium, hydroxylammonium
                 if (nb[i].some(x => el[x.to] !== 'C' || role[x.to] === 'acylC' || isAcylC(x.to))) fail('This ammonium ion is not covered.');
                 fg.push({ type: 'aminium', N: i, atoms: [i], anchors: nb[i].map(x => x.to) });
                 continue;
             }
-            if (el[i] === 'N' && !M.inRing[i] && !M.charge[i] && !sulfonylNb(i) && !nitroso.has(i) && nb[i].some(x => el[x.to] === 'C') && nb[i].every(x => x.o === 1 && (el[x.to] === 'C' || HALO[el[x.to]] || nitroso.has(x.to) || (el[x.to] === 'O' && nb[x.to].every(y => y.to === i || el[y.to] === 'C'))))) {
+            if (el[i] === 'N' && !M.inRing[i] && !M.charge[i] && !sulfonylNb(i) && !nitroso.has(i) && nb[i].some(x => el[x.to] === 'C') && nb[i].every(x => x.o === 1 && (el[x.to] === 'C' || HALO[el[x.to]] || nitroso.has(x.to) || (el[x.to] === 'N' && M.charge[x.to] === 1 && nb[x.to].filter(y => el[y.to] === 'O').length === 2) || (el[x.to] === 'O' && nb[x.to].every(y => y.to === i || el[y.to] === 'C'))))) {
                 // an N bonded to an acyl carbon is an amide or carbamate N, not an amine
-                if (nb[i].some(x => role[x.to] === 'acylC' || isAcylC(x.to) || fg.some(f => f.type === 'ester' && f.X === i))) continue;
+                if (nb[i].some(x => role[x.to] === 'acylC' || isAcylC(x.to) || fg.some(f => f.type === 'ester' && f.X === i) || M.cyanC.has(x.to))) continue;
                 fg.push({ type: 'amine', N: i, atoms: [i], anchors: nb[i].map(x => x.to).filter(a => el[a] === 'C' && !(fg.some(f => f.type === 'ketone' && f.C === a && !M.inRing[a]))) });
             }
         }
@@ -1254,7 +1404,7 @@
         ['1,3,5-triazine', 'n c n c n c', 1], ['furan', 'o c c c c', 1], ['thiophene', 's c c c c', 1], ['1H-pyrrole', 'N c c c c', 1],
         ['1H-imidazole', 'N c n c c', 1], ['1H-pyrazole', 'N n c c c', 1], ['oxazole', 'o c n c c', 1], ['isoxazole', 'o n c c c', 1],
         ['thiazole', 's c n c c', 1], ['isothiazole', 's n c c c', 1], ['1H-1,2,4-triazole', 'N n c n c', 1], ['1H-1,2,3-triazole', 'N n n c c', 1],
-        ['1H-tetrazole', 'N n n n c', 1], ['1,3,4-oxadiazole', 'o c n n c', 1], ['1,2,4-oxadiazole', 'o n c n c', 1], ['1,3,4-thiadiazole', 's c n n c', 1],
+        ['1H-tetrazole', 'N n n n c', 1], ['1,3,4-oxadiazole', 'o c n n c', 1], ['1,2,4-oxadiazole', 'o n c n c', 1], ['1,3,4-thiadiazole', 's c n n c', 1], ['pyrylium', 'q c c c c c', 1],
         // saturated
         ['aziridine', 'N C C', 0], ['azetidine', 'N C C C', 0], ['pyrrolidine', 'N C C C C', 0], ['piperidine', 'N C C C C C', 0], ['azepane', 'N C C C C C C', 0], ['azocane', 'N C C C C C C C', 0],
         ['oxirane', 'O C C', 0], ['oxetane', 'O C C C', 0], ['tetrahydrofuran|oxolane', 'O C C C C', 0], ['tetrahydro-2H-pyran|oxane', 'O C C C C C', 0], ['oxepane', 'O C C C C C C', 0],
@@ -1375,6 +1525,7 @@
         ['thieno[2,3-b]thiophene', '1 2 3 3a 4 5 6 6a', { 1: 'S', 6: 'S' }, [['3a', '6a']], 0],
         ['furo[3,2-b]furan', '1 2 3 3a 4 5 6 6a', { 1: 'O', 4: 'O' }, [['3a', '6a']], 0],
         ['pyrrolizine', '1 2 3 4 5 6 7 7a', { 4: 'N' }, [['4', '7a']], 1],
+        ['1,2-benziodoxole', '1 2 3 3a 4 5 6 7 7a', { 1: 'I', 2: 'O' }, [['3a', '7a']], 0],   // IBX, Dess-Martin periodinane
         ['imidazo[2,1-b][1,3]thiazole', '1 2 3 4 5 6 7 7a', { 1: 'S', 4: 'N', 7: 'N' }, [['4', '7a']], 0],
         ['imidazo[1,2-b]pyridazine', '1 2 3 4 5 6 7 8 8a', { 1: 'N', 4: 'N', 5: 'N' }, [['4', '8a']], 0],
         ['cyclopenta[b]pyridine', '1 2 3 4 4a 5 6 7 7a', { 1: 'N' }, [['4a', '7a']], 1],
@@ -1523,7 +1674,10 @@
         if (sat.length % 2) fail('This partly hydrogenated ring system cannot be named here.');
         const all = sat.length === o.order.length || (CD && o.entry.rings === 1 && !o.order.some((a, i) => M.ord(a, o.order[(i + 1) % o.order.length]) === 2));
         const hydro = sat.length ? (all ? '' : sat.map(lab).join(',') + '-') + mult(sat.length) + 'hydro' + (ind === null && !all ? '' : '') : '';
-        let name = (ind !== null ? lab(ind) + 'H-' : '') + o.entry.name;
+        let ename = o.entry.name;
+        const ringI = o.order.find(a => M.el[a] === 'I');
+        if (ringI !== undefined) { const bs = M.nb[ringI].reduce((t, x) => t + x.o, 0); if (bs > 1) ename = ename.replace(/^(\d+)(?=,)/, `$1λ${bs}`); }   // 1λ5,2-benziodoxole
+        let name = (ind !== null ? lab(ind) + 'H-' : '') + ename;
         if (hydro) name = hydro + (/^\d/.test(name) ? '-' : '') + name;
         return { name, ind, added, hydro: sat };
     }
@@ -1559,7 +1713,8 @@
         const e = M.el[a];
         if (arom) {
             if (p === 'c') return e === 'C';
-            if (p === 'o') return e === 'O';
+            if (p === 'o') return e === 'O' && !M.charge[a];
+            if (p === 'q') return e === 'O' && M.charge[a] === 1;   // pyrylium O+
             if (p === 's') return e === 'S';
             if (p === 'n') return e === 'N' && (M.deg(a) + M.h[a] === 2 && !M.charge[a] || M.charge[a] === 1 && M.deg(a) + M.h[a] === 3);   // pyridine / pyridinium N
             if (p === 'N') return e === 'N' && M.deg(a) + M.h[a] === 3 && !M.charge[a];
@@ -1743,7 +1898,13 @@
         function subRaw(r, p, bo) {
             const e = M.el[r];
             if (M.cyan.has(r)) return M.cyan.get(r);                    // cyanato, thiocyanato
+            if (M.cyanC.has(r)) return 'cyano';
             if (M.nitrateO.has(r)) return 'nitrooxy';
+            if (M.lam.includes(r)) {                                      // λ substituents: (triphenyl-λ5-phosphanylidene), [methyl(oxo)-λ4-selanyl]
+                const n2 = M.nb[r].reduce((t, x) => t + x.o, 0);
+                const ligs = M.nb[r].filter(x => x.to !== p).map(x => (x.o === 1 ? (acylName(x.to, r) || sub(x.to, r, 1)) : sub(x.to, r, x.o)));
+                return ligandText(ligs) + `-λ${n2}-` + { S: 'sulfanyl', Se: 'selanyl', I: 'iodanyl', P: 'phosphanyl' }[e] + (bo === 2 ? 'idene' : '');
+            }
             if (bo === 2) {
                 if (e === 'O') return 'oxo';
                 if (e === 'S') return CD ? 'thioxo' : 'sulfanylidene';
@@ -1772,6 +1933,7 @@
             if (CENTER[e] && M.inRing[r]) return ringSub(M.systems[M.sysOf[r]], r, p);
             if (CENTER[e]) return centerSub(r, p);
             if (e === 'Se') {
+                if (M.cyan.has(r)) return M.cyan.get(r);
                 const rest = M.nb[r].filter(x => x.to !== p);
                 if (!rest.length) return 'selanyl';
                 const s2 = sub(rest[0].to, r, 1);
@@ -1810,8 +1972,8 @@
                 }
             }
             if (e === 'O') {
-                if (M.charge[r] === -1) fail('Charged O is not covered.');
                 const rest = M.nb[r].filter(x => x.to !== p);
+                if (M.charge[r] === -1) { if (!rest.length) return 'oxido'; fail('Charged O is not covered.'); }
                 if (!rest.length) return 'hydroxy';
                 const q = rest[0].to;
                 if (M.inRing[r]) fail('Ring O reached as a substituent.');
@@ -1821,6 +1983,7 @@
                     const s2 = sub(R2.to, q, 1);
                     return (isSimple(s2) ? s2 : wrap(s2)) + 'peroxy';
                 }
+                if (HALO[M.el[q]]) return HALO[M.el[q]] + 'oxy';                 // (chlorooxy): hypochlorite esters
                 if (M.sulfonyl.has(q)) { const sn = sulfonylName(q, r); return (CD && sn === 'tosyl' ? sn : wrap(sn)) + 'oxy'; }
                 if (M.sulfinyl.has(q)) fail('Sulfinate esters are not covered.');
                 const qa = acylName(q, r);
@@ -1830,7 +1993,11 @@
             if (e === 'S' && M.sulfonyl.has(r)) return sulfonylName(r, p);
             if (e === 'S') {
                 const rest = M.nb[r].filter(x => x.to !== p);
-                if (!rest.length) return CD ? 'mercapto' : 'sulfanyl';
+                if (!rest.length) return M.charge[r] === -1 ? 'sulfido' : CD ? 'mercapto' : 'sulfanyl';
+                if (M.el[rest[0].to] !== 'C' && M.el[rest[0].to] !== 'S') {   // -S-Cl, -S-OH, -S-OR, -S-NR2: (chlorosulfanyl), (hydroxysulfanyl), (dimethylamino)sulfanyl
+                    const t = sub(rest[0].to, r, 1);
+                    return (isSimple(t) ? t : wrap(t)) + 'sulfanyl';
+                }
                 if (M.el[rest[0].to] === 'S') {                            // R-S-S-: (phenyldisulfanyl)
                     const S2 = rest[0].to, R2 = M.nb[S2].find(x => x.to !== r), s2 = sub(R2.to, S2, 1);
                     return (isSimple(s2) ? s2 : wrap(s2)) + 'disulfanyl';
@@ -1840,7 +2007,7 @@
             }
             if (e === 'N') {
                 if (M.charge[r] === 1 && M.nb[r].some(x => M.el[x.to] === 'O')) return 'nitro';
-                if (M.charge[r] === 1) {                                   // -N+(CH3)3: trimethylazaniumyl (ChemDraw: trimethylammonio)
+                if (M.charge[r] === 1 && !M.inRing[r]) {                   // -N+(CH3)3: trimethylazaniumyl (ChemDraw: trimethylammonio)
                     const ls = M.nb[r].filter(x => x.to !== p).map(x => sub(x.to, r, 1));
                     return ligandText(ls) + (CD ? 'ammonio' : 'azaniumyl');
                 }
@@ -1891,6 +2058,12 @@
             const dN = M.nb[r].find(x => x.o === 2 && M.el[x.to] === 'N' && !M.inRing[x.to]);
             if (!dO && (dS || dN)) {                                      // C(=S)NH2: carbamothioyl; C(=NH)NH2: carbamimidoyl
                 const rest = M.nb[r].filter(x => x.to !== p && x.o === 1).map(x => x.to), q = rest[0];
+                if (dS && rest.length === 1 && (M.el[q] === 'O' || M.el[q] === 'S') && !M.inRing[q] && !M.charge[q] && M.nb[q].length === 2) {   // (ethoxy)carbonothioyl, (methylsulfanyl)carbonothioyl
+                    const R = M.nb[q].find(x => x.to !== r).to;
+                    if (M.el[R] !== 'C' || M.nb[R].some(x => x.o === 2 && /^(O|S)$/.test(M.el[x.to]))) return null;
+                    const t = sub(q, r, 1);
+                    return (isSimple(t) ? t : wrap(t)) + 'carbonothioyl';
+                }
                 if (rest.length !== 1 || M.el[q] !== 'N' || M.inRing[q]) return null;
                 if (dN && M.nb[dN.to].length > 1) fail('Substituted carbamimidoyl groups are not covered.');
                 const ns = M.nb[q].filter(x => x.to !== r).map(x => sub(x.to, q, 1));
@@ -1943,6 +2116,14 @@
             if (nm === 'tosyl') return 'p-tolylsulfinyl';
             if (!/sulfonyl$/.test(nm)) fail('This sulfinyl group is not covered.');
             return nm.replace(/sulfonyl$/, 'sulfinyl');
+        }
+        /** trifluoromethanesulfonic, 4-methylbenzenesulfonic (for anhydride names, whatever the style) */
+        function sulfonicWord(S, O) {
+            const sn = sulfonylName(S, O);
+            if (!CD) return sn.replace(/sulfonyl$/, 'sulfonic');
+            if (sn === 'tosyl') return '4-methylbenzenesulfonic';
+            const m = /^\(?(.+?)\)?sulfonyl$/.exec(sn), r = m ? m[1] : sn;
+            return r.replace(/phenyl$/, 'benzene').replace(/yl$/, 'ane') + 'sulfonic';
         }
         function sulfonylName0(S, p) {
             const rest = M.nb[S].filter(x => x.o === 1 && x.to !== p).map(x => x.to);
@@ -2025,14 +2206,96 @@
                 if (M.inRing[i]) fail('Ring phosphonium and borate ions are not covered.');
                 return ligandText(M.nb[i].map(x => sub(x.to, i, 1))) + (M.el[i] === 'P' ? 'phosphanium' : 'boranuide');
             }
+            // hypervalent centres by the λ convention
+            if (M.lam.length && !PRINC) {
+                if (M.lam.length > 1) fail('Compounds with two hypervalent S, Se, I or P centres are not covered.');
+                const E = M.lam[0], n2 = M.nb[E].reduce((t, x) => t + x.o, 0);
+                const ligs = M.nb[E].map(x => (x.o === 1 ? (acylName(x.to, E) || sub(x.to, E, 1)) : sub(x.to, E, 2)));
+                return ligandText(ligs) + `-λ${n2}-` + { S: 'sulfane', Se: 'selane', I: 'iodane', P: 'phosphane' }[M.el[E]];
+            }
+            // thiocarbonic and thiocarbamic esters: O-ethyl S-methyl carbonodithioate, methyl N,N-dimethylcarbamodithioate
+            if (M.cx.length && !(PRINC && sen(PRINC) < 2.1)) {
+                if (M.cx.length > 1) fail('Compounds with two thiocarbonic acid groups are not covered.');
+                const x = M.cx[0], Ys = x.Y, HWs = { F: 'fluoride', Cl: 'chloride', Br: 'bromide', I: 'iodide' };
+                const Ns = Ys.filter(a => M.el[a] === 'N'), Ch = Ys.filter(a => M.el[a] === 'O' || M.el[a] === 'S'), Hs = Ys.filter(a => HALO[M.el[a]]);
+                const sc = (M.el[x.D] === 'S' ? 1 : 0) + Ch.filter(a => M.el[a] === 'S').length;
+                const rOf = a => { const R = M.nb[a].find(y => y.to !== x.C); return R ? stripWrap(sub(R.to, a, 1)) : null; };
+                const nTxt = N => { const ns = M.nb[N].filter(y => y.to !== x.C).map(y => sub(y.to, N, 1)); if (!ns.length) return ''; return CD ? (ns.length === 1 ? (isSimple(ns[0]) ? ns[0] : wrap(ns[0])) : ligandText(ns)) : prefixText(ns.map(nm => ({ loc: 'N', name: nm })), false); };
+                if (Ns.length === 1 && Ch.length === 1) {
+                    const r = rOf(Ch[0]); if (!r) fail('Thiocarbamic acids are not covered.');
+                    return `${sc === 1 ? M.el[Ch[0]] + '-' : ''}${r} ${nTxt(Ns[0])}${['carbamate', 'carbamothioate', 'carbamodithioate'][sc]}`;
+                }
+                if (Ch.length === 2) {
+                    const rs = Ch.map(a => ({ r: rOf(a), e: M.el[a] }));
+                    if (rs.some(z => !z.r)) fail('Thiocarbonic acid hydrogen esters are not covered.');
+                    const showLoc = sc > 0 && sc < 3, word = ['carbonate', 'carbonothioate', 'carbonodithioate', 'carbonotrithioate'][sc];
+                    if (rs[0].r === rs[1].r) return `${showLoc ? rs.map(z => z.e).sort().join(',') + '-' : ''}${isSimpleMult(rs[0].r) ? mult(2) + rs[0].r : MULTC[2] + wrap(rs[0].r)} ${word}`;
+                    return rs.sort((p2, q2) => (sortKey(p2.r) < sortKey(q2.r) ? -1 : 1)).map(z => (showLoc ? z.e + '-' : '') + z.r).join(' ') + ' ' + word;
+                }
+                if (Hs.length === 2 && M.el[x.D] === 'S' && M.el[Hs[0]] === M.el[Hs[1]]) return 'carbonothioyl di' + HWs[M.el[Hs[0]]];
+                if (Ns.length === 1 && Hs.length === 1 && M.el[x.D] === 'S') { const t2 = nTxt(Ns[0]); return (CD || !t2 ? t2 : ligandText(M.nb[Ns[0]].filter(y => y.to !== x.C).map(y => sub(y.to, Ns[0], 1)))) + 'carbamothioyl ' + HWs[M.el[Hs[0]]]; }
+                fail('This thiocarbonic acid derivative is not covered.');
+            }
+            // carbodiimides: N,N'-dicyclohexylmethanediimine
+            if (M.cdi.length && !PRINC) {
+                if (M.cdi.length > 1) fail('Compounds with two carbodiimide groups are not covered.');
+                const x = M.cdi[0], s1 = M.nb[x.N1].filter(y => y.to !== x.C).map(y => sub(y.to, x.N1, 1)), s2 = M.nb[x.N2].filter(y => y.to !== x.C).map(y => sub(y.to, x.N2, 1));
+                const opts = [[s1, s2], [s2, s1]].map(([a, b]) => joinPrefix(prefixText(a.map(nm => ({ loc: 'N', name: nm })).concat(b.map(nm => ({ loc: "N'", name: nm }))), false), 'methanediimine'));
+                return opts.sort(cmpNames)[0];
+            }
+            // cyanamides: N,N-dimethylcyanamide
+            if (M.cyanC.size && !PRINC) {
+                if (M.cyanC.size > 1) fail('Compounds with two cyanamide groups are not covered.');
+                const [C, N] = [...M.cyanC.entries()][0], ns = M.nb[N].filter(y => y.to !== C).map(y => sub(y.to, N, 1));
+                if (!ns.length) return 'cyanamide';
+                return CD ? (ns.length === 1 ? (isSimple(ns[0]) ? ns[0] : wrap(ns[0])) : ligandText(ns)) + 'cyanamide' : joinPrefix(prefixText(ns.map(nm => ({ loc: 'N', name: nm })), false), 'cyanamide');
+            }
+            // nitronates: methylideneazinate, propan-2-ylideneazinic acid
+            if (M.nitronate.length) {
+                if (M.nitronate.length > 1 || PRINC) fail('This nitronate is not covered.');
+                const N = M.nitronate[0], C = M.nb[N].find(y => y.o === 2).to, Os = M.nb[N].filter(y => M.el[y.to] === 'O').map(y => y.to);
+                const yl = sub(C, N, 2), acid = Os.some(o => !M.charge[o]);
+                return (isSimple(yl) || !/[\(\[]/.test(yl) ? yl : wrap(yl)) + (acid ? 'azinic acid' : 'azinate');
+            }
+            // diacyl peroxides: dibenzoyl peroxide, acetyl benzoyl peroxide
+            if (M.perox.length && sen(PRINC) > 2) {
+                if (M.perox.length > 1) fail('Compounds with two peroxide groups are not covered.');
+                const x = M.perox[0], a1 = stripWrap(acylName(x.A, x.O1)), a2 = stripWrap(acylName(x.B, x.O2));
+                return (a1 === a2 ? (isSimpleMult(a1) ? mult(2) + a1 : MULTC[2] + wrap(a1)) : [a1, a2].sort((p2, q2) => (sortKey(p2) < sortKey(q2) ? -1 : 1)).join(' ')) + ' peroxide';
+            }
+            // onium cations: trimethylsulfanium, triethyloxidanium, diphenyliodanium, trimethyl(oxo)-λ4-sulfanium
+            if (M.onium.length) {
+                if (M.onium.length > 1) fail('Compounds with two onium centres are not covered.');
+                const X = M.onium[0], E = M.el[X];
+                if (M.nb[X].some(x => x.o === 1 && M.el[x.to] !== 'C')) fail('This onium ion is not covered.');
+                const ligs = M.nb[X].filter(x => x.o === 1).map(x => sub(x.to, X, 1)), oxo = M.nb[X].some(x => x.o === 2 && M.el[x.to] === 'O');
+                if (E === 'S' && oxo) return CD ? ligandText(ligs) + 'sulfoxonium' : ligandText(ligs.concat(['oxo'])) + '-λ4-sulfanium';
+                if (M.nb[X].some(x => x.o !== 1)) fail('This onium ion is not covered.');
+                return ligandText(ligs) + { S: CD ? 'sulfonium' : 'sulfanium', Se: CD ? 'selenonium' : 'selanium', O: CD ? 'oxonium' : 'oxidanium', I: CD ? 'iodonium' : 'iodanium' }[E];
+            }
+            // hydrazinium and hydroxylammonium ions: 1,1-dimethylhydrazin-1-ium, hydroxyazanium, methoxy(methyl)azanium
+            if (M.azanium.length) {
+                if (M.azanium.length > 1) fail('Compounds with two of these ammonium ions are not covered.');
+                const N = M.azanium[0], Y = M.nb[N].find(x => M.el[x.to] === 'N' || M.el[x.to] === 'O').to;
+                if (M.el[Y] === 'N') return numberedParent([[[1, N, [Y]], [2, Y, [N]]]], 'hydrazin-1-ium', false);
+                const R = M.nb[Y].find(x => x.to !== N);
+                const ligs = M.nb[N].filter(x => x.to !== Y).map(x => sub(x.to, N, 1)).concat([R ? oxyName(sub(R.to, Y, 1)) : 'hydroxy']);
+                return ligandText(ligs) + 'azanium';
+            }
             // anhydrides: acetic anhydride, acetic benzoic anhydride, di-tert-butyl dicarbonate, trifluoromethanesulfonic anhydride
             if (M.anh.length) {
                 if (sen(PRINC) < 1.8) fail('Anhydrides that are not the principal group are not covered.');
                 if (M.anh.length > 1) fail('Compounds with two anhydride groups are not covered.');
                 const a = M.anh[0];
                 if (a.sulf) {
-                    const nm = [sulfonylName(a.A, a.O), sulfonylName(a.B, a.O)].map(x => x.replace(/sulfonyl$/, 'sulfonic'));
+                    const nm = [sulfonicWord(a.A, a.O), sulfonicWord(a.B, a.O)];
                     return (nm[0] === nm[1] ? nm[0] : nm.sort().join(' ')) + ' anhydride';
+                }
+                if (a.mixed) {                                               // benzoic trifluoromethanesulfonic anhydride
+                    const acid1 = (x => (/^acetyl$/.test(x) ? 'acetic' : /(oxy|amino|amido|thio|sulfanyl|azanyl)carbonyl\)?$|carbamoyl$|^carbonyl/.test(x) ? null : /benzoyl$/.test(x) ? x.replace(/benzoyl$/, 'benzoic') : /oyl$/.test(x) ? x.replace(/oyl$/, 'oic') : /carbonyl$/.test(x) ? x.replace(/carbonyl$/, 'carboxylic') : null))(stripWrap(acylName(a.A, a.O)));
+                    if (!acid1) fail('This anhydride is not covered.');
+                    const sn = sulfonicWord(a.B, a.O);
+                    return [acid1, sn].sort((x, y) => (sortKey(x) < sortKey(y) ? -1 : 1)).join(' ') + ' anhydride';
                 }
                 const ac = [a.A, a.B].map(C => acylName(C, a.O));
                 if (ac.every(x => /oxycarbonyl$/.test(x))) {                // R-O-C(=O)-O-C(=O)-O-R: dicarbonates
@@ -2043,14 +2306,14 @@
                 const acid = x => (/^acetyl$/.test(x) ? 'acetic' : /benzoyl$/.test(x) ? x.replace(/benzoyl$/, 'benzoic') : /oyl$/.test(x) ? x.replace(/oyl$/, 'oic') : /carbonyl$/.test(x) && !/oxycarbonyl$/.test(x) ? x.replace(/carbonyl$/, 'carboxylic') : /acetyl$/.test(x) ? x.replace(/acetyl$/, 'acetic') : null);
                 const nm = ac.map(x => stripWrap(x)).map(acid);
                 if (nm.some(x => !x)) fail('This anhydride is not covered.');
-                return (nm[0] === nm[1] ? nm[0] : nm.sort((x, y) => (sortKey(x) < sortKey(y) ? -1 : 1)).join(' ')) + ' anhydride';
+                return (nm[0] === nm[1] ? nm[0] : nm.sort((x, y) => (sortKey(x) < sortKey(y) ? -1 : 1)).join(' ')) + (a.thio ? ' thioanhydride' : ' anhydride');
             }
             // chloroformates (benzyl carbonochloridate), carbamoyl halides (dimethylcarbamic chloride), phosgene (carbonyl dichloride)
             if (M.cfx.length && sen(PRINC) > 2.5) {
                 if (M.cfx.length > 1) fail('Compounds with two of these acid halide groups are not covered.');
-                const x = M.cfx[0], HW = { F: ['fluor', 'fluoride'], Cl: ['chlor', 'chloride'], Br: ['brom', 'bromide'], I: ['iod', 'iodide'] }, h1 = HW[M.el[x.hal]];
-                if (x.kind === 'formate') return `${stripWrap(sub(x.R, x.O, 1))} carbono${h1[0]}idate`;
-                if (x.kind === 'carbamic') { const lt = ligandText(M.nb[x.N].filter(y => y.to !== x.C).map(y => sub(y.to, x.N, 1))); return `${lt}carbamic ${h1[1]}`; }
+                const x = M.cfx[0], HW = { F: ['fluor', 'fluoride'], Cl: ['chlor', 'chloride'], Br: ['brom', 'bromide'], I: ['iod', 'iodide'], N: ['azid', 'azide'] }, h1 = HW[M.el[x.hal]];
+                if (x.kind === 'formate') return `${stripWrap(sub(x.R, x.O, 1))} ${x.azide ? 'carbonazidate' : `carbono${h1[0]}idate`}`;
+                if (x.kind === 'carbamic') { const lt = ligandText(M.nb[x.N].filter(y => y.to !== x.C).map(y => sub(y.to, x.N, 1))); return x.azide ? `${lt}carbamoyl azide` : `${lt}carbamic ${h1[1]}`; }
                 const h2 = HW[M.el[x.hal2]];
                 return h1 === h2 ? `carbonyl di${h1[1]}` : `carbonyl ${[h1[1], h2[1]].sort().join(' ')}`;
             }
@@ -2072,7 +2335,9 @@
             // carbonates: dimethyl carbonate, tert-butyl phenyl carbonate
             if (M.carb.length && sen(PRINC) > 2.1) {
                 if (M.carb.length > 1) fail('Compounds with two carbonate groups are not covered.');
-                const cb = M.carb[0], alk = cb.Rs.map((R, k) => stripWrap(sub(R, cb.Os[k], 1)));
+                const cb = M.carb[0];
+                if (cb.Rs[1] === null) return stripWrap(sub(cb.Rs[0], cb.Os[0], 1)) + ' hydrogen carbonate';
+                const alk = cb.Rs.map((R, k) => stripWrap(sub(R, cb.Os[k], 1)));
                 const same = alk[0] === alk[1];
                 return (same ? (isSimple(alk[0]) ? 'di' + (/^(tert|sec)-/.test(alk[0]) ? '-' : '') + alk[0] : 'bis' + wrap(alk[0])) : alk.sort((x, y) => (sortKey(x) < sortKey(y) ? -1 : 1)).join(' ')) + ' carbonate';
             }
@@ -2085,7 +2350,7 @@
             if (M.guan.length && sen(PRINC) > 3.3) {
                 if (M.guan.length > 1) fail('Compounds with two guanidine groups are not covered.');
                 const g = M.guan[0], [a, b] = g.Na;
-                return numberedParent([[[1, a, [g.C]], [2, g.Ni, [g.C]], [3, b, [g.C]]], [[1, b, [g.C]], [2, g.Ni, [g.C]], [3, a, [g.C]]]], 'guanidine', false);
+                return numberedParent([[[1, a, [g.C]], [2, g.Ni, [g.C]], [3, b, [g.C]]], [[1, b, [g.C]], [2, g.Ni, [g.C]], [3, a, [g.C]]]], g.ium ? 'guanidinium' : 'guanidine', false);
             }
             // boronic acids R-B(OH)2: an acid; named on boron unless a carboxylic or sulfonic acid is present
             const bAcid = acyc('B').filter(b => { const L = M.nb[b]; return L.length === 3 && L.filter(x => isOH(x.to)).length === 2 && L.filter(x => M.el[x.to] === 'C').length === 1; });
@@ -2097,6 +2362,20 @@
             // phosphoric / phosphonic / phosphinic acids and esters: senior to amides, ketones, alcohols, amines
             const pX = acyc('P').filter(a => M.nb[a].some(x => x.o === 2) && M.nb[a].some(x => x.o === 1 && M.el[x.to] === 'O'));
             const pOm = a => M.el[a] === 'O' && M.charge[a] === -1 && M.nb[a].length === 1;
+            if (pX.length === 2 && (!PRINC || SEN[PRINC] >= SEN.amide)) {       // methyl trihydrogen diphosphate, tetraethyl diphosphate
+                const [P1, P2] = pX, br = M.nb[P1].find(x => x.o === 1 && M.el[x.to] === 'O' && M.nb[x.to].some(y => y.to === P2));
+                if (br) {
+                    const L = [P1, P2].map(P => M.nb[P].filter(x => x.o === 1 && x.to !== br.to).map(x => x.to)).flat();
+                    if (L.length !== 4 || L.some(a => M.el[a] !== 'O' || M.charge[a])) fail('This diphosphate is not covered.');
+                    const est = L.filter(a => M.nb[a].length === 2), acd = L.filter(isOH);
+                    if (est.length + acd.length !== 4 || est.some(a => M.el[M.nb[a].find(x => !pX.includes(x.to)).to] !== 'C')) fail('This diphosphate is not covered.');
+                    if (!est.length) return 'diphosphoric acid';
+                    const alk = est.map(o => stripWrap(sub(M.nb[o].find(x => !pX.includes(x.to)).to, o, 1)));
+                    const same = alk.every(x => x === alk[0]);
+                    const alkT = same ? (alk.length > 1 ? (isSimple(alk[0]) ? mult(alk.length) + alk[0] : MULTC[alk.length] + wrap(alk[0])) : alk[0]) : alk.slice().sort((x, y) => (sortKey(x) < sortKey(y) ? -1 : 1)).join(' ');
+                    return `${alkT} ${{ 0: '', 1: 'hydrogen ', 2: 'dihydrogen ', 3: 'trihydrogen ' }[acd.length]}diphosphate`;
+                }
+            }
             if (pX.length === 1 && (!PRINC || SEN[PRINC] >= SEN.amide || (PRINC === 'aminium' && M.nb[pX[0]].some(x => pOm(x.to))))) {
                 const P = pX[0], L = M.nb[P].filter(x => x.o === 1).map(x => x.to);
                 const est = L.filter(a => M.el[a] === 'O' && M.nb[a].length === 2 && M.el[M.nb[a].find(x => x.to !== P).to] === 'C');
@@ -2128,10 +2407,16 @@
                 if (M.sulfX.size > 1 || (PRINC && sen(PRINC) < 2.2)) fail('Sulfamides, sulfates, sulfuric and sulfamic acid derivatives are not covered here.');
                 const [S, het] = [...M.sulfX.entries()][0];
                 const Os = het.filter(a => M.el[a] === 'O'), Ns = het.filter(a => M.el[a] === 'N'), Hs = het.filter(a => HALO[M.el[a]]);
-                const oR = a => { const R = M.nb[a].find(x => x.to !== S); if (!R) fail('Sulfuric acid hydrogen esters are not covered.'); return stripWrap(sub(R.to, a, 1)); };
+                const oR = a => { const R = M.nb[a].find(x => x.to !== S); if (!R) return null; return stripWrap(sub(R.to, a, 1)); };
                 const nSub = a => M.nb[a].filter(x => x.to !== S).map(x => sub(x.to, a, 1));
                 const nText = (a, lc) => { const ns = nSub(a); if (!ns.length) return ''; if (CD && lc === 'N') return ns.length === 1 ? (isSimple(ns[0]) ? ns[0] : wrap(ns[0])) : ligandText(ns); return prefixText(ns.map(x => ({ loc: lc, name: x })), false); };
                 const HWs = { F: 'fluoride', Cl: 'chloride', Br: 'bromide', I: 'iodide' };
+                if (Os.length === 2 && (!oR(Os[0]) || !oR(Os[1]))) {            // methyl hydrogen sulfate
+                    const a = oR(Os[0]) || oR(Os[1]);
+                    if (!a || M.sulfite) fail('Sulfuric acid and hydrogen sulfites are not covered.');
+                    return a + ' hydrogen sulfate';
+                }
+                if (Os.length === 2 && M.sulfite) { const a = oR(Os[0]), b = oR(Os[1]); return (a === b ? (isSimpleMult(a) ? mult(2) + a : MULTC[2] + wrap(a)) : [a, b].sort((x, y) => (sortKey(x) < sortKey(y) ? -1 : 1)).join(' ')) + ' sulfite'; }
                 if (Os.length === 2) { const a = oR(Os[0]), b = oR(Os[1]); return (a === b ? (isSimpleMult(a) ? mult(2) + (/^(tert|sec)-/.test(a) ? '-' : '') + a : MULTC[2] + wrap(a)) : [a, b].sort((x, y) => (sortKey(x) < sortKey(y) ? -1 : 1)).join(' ')) + ' sulfate'; }
                 if (Os.length === 1 && Ns.length === 1) return oR(Os[0]) + ' ' + nText(Ns[0], 'N') + 'sulfamate';
                 if (Ns.length === 1 && Hs.length === 1) { const t2 = nText(Ns[0], 'N'); return (t2 && CD ? t2 : t2 ? t2.replace(/^N,N-/, '').replace(/^N-/, '') : '') + 'sulfamoyl ' + HWs[M.el[Hs[0]]]; }
@@ -2160,15 +2445,35 @@
             for (let i = 0; i < M.n; i++) for (const x of M.nb[i]) if (x.to > i && M.el[i] === 'N' && M.el[x.to] === 'N' && !M.charge[i] && !M.charge[x.to] && !M.inRing[i] && !M.inRing[x.to] && !M.azide.has(i) && !M.azide.has(x.to) && !M.nitroso.has(i) && !M.nitroso.has(x.to)) NN.push([i, x.to, x.o]);
             if (NN.length === 1) {
                 const [a, b, bo] = NN[0];
+                if (bo === 2 && M.noxide && M.noxide.some(N => N === a || N === b)) {   // azoxy: 1,2-diphenyldiazene 1-oxide
+                    const ox = M.noxide.find(N => N === a || N === b), o2 = ox === a ? b : a, dz = M.ez.get(a + '-' + b);
+                    const R1 = M.nb[ox].find(x => x.to !== o2), R2 = M.nb[o2].find(x => x.to !== ox);
+                    if (!R1 || !R2) fail('This azoxy compound is not covered.');
+                    return (dz ? `(${dz})-` : '') + prefixText([{ loc: '1', name: sub(R1.to, ox, 1) }, { loc: '2', name: sub(R2.to, o2, 1) }], false) + 'diazene 1-oxide';
+                }
                 if (bo === 2) { const dz = M.ez.get(a + '-' + b); return (dz ? `(${dz})-` : '') + ligandText([a, b].map(N => { const R = M.nb[N].find(x => x.to !== a && x.to !== b); if (!R) fail('Diazene itself is not covered.'); return sub(R.to, N, 1); })) + 'diazene'; }
                 return numberedParent([[[1, a, [b]], [2, b, [a]]], [[1, b, [a]], [2, a, [b]]]], 'hydrazine', true);
             }
+            if (NN.length === 2) {                                          // triazenes: 3,3-dimethyl-1-phenyltriaz-1-ene
+                const d = NN.find(x => x[2] === 2), sg = NN.find(x => x[2] === 1);
+                if (d && sg) {
+                    const mid = [d[0], d[1]].find(a => a === sg[0] || a === sg[1]), n1 = d[0] === mid ? d[1] : d[0], n3 = sg[0] === mid ? sg[1] : sg[0];
+                    if (mid !== undefined && M.nb[mid].length === 2) return numberedParent([[[1, n1, [mid]], [3, n3, [mid]]]], 'triaz-1-ene', false);
+                }
+            }
             if (NN.length > 1) fail('Compounds with two hydrazine or diazene groups are not covered.');
-            // disulfides: 1,2-diphenyldisulfane
-            const SS = [];
-            for (let i = 0; i < M.n; i++) for (const x of M.nb[i]) if (x.to > i && M.el[i] === 'S' && M.el[x.to] === 'S' && !M.inRing[i] && !M.inRing[x.to]) SS.push([i, x.to]);
-            if (SS.length === 1) { const [a, b] = SS[0]; return numberedParent([[[1, a, [b]], [2, b, [a]]], [[1, b, [a]], [2, a, [b]]]], 'disulfane'); }
-            if (SS.length > 1) fail('Compounds with two disulfide groups are not covered.');
+            // disulfides and polysulfides: 1,2-diphenyldisulfane, 1,3-dimethyltrisulfane, ethyldisulfane, dimethyldiselane
+            for (const E of ['S', 'Se']) {
+                const chal = [...Array(M.n).keys()].filter(i => M.el[i] === E && !M.inRing[i] && !M.charge[i] && M.nb[i].some(x => M.el[x.to] === E));
+                if (!chal.length) continue;
+                const ends = chal.filter(i => M.nb[i].filter(x => M.el[x.to] === E).length === 1);
+                if (ends.length !== 2 || chal.some(i => M.nb[i].filter(x => M.el[x.to] === E).length > 2)) fail('Compounds with two polysulfide groups are not covered.');
+                const path = [ends[0]]; while (path.length < chal.length) { const nx = M.nb[path[path.length - 1]].find(x => M.el[x.to] === E && !path.includes(x.to)); if (!nx) break; path.push(nx.to); }
+                if (path.length !== chal.length || path.length > 4) fail('This polysulfide is not covered.');
+                if (path.slice(1, -1).some(a => M.nb[a].length !== 2)) fail('This polysulfide is not covered.');
+                const k = path.length, word = { 2: 'di', 3: 'tri', 4: 'tetra' }[k] + (E === 'S' ? 'sulfane' : 'selane'), a = path[0], b = path[k - 1];
+                return numberedParent([[[1, a, [path[1]]], [k, b, [path[k - 2]]]], [[1, b, [path[k - 2]]], [k, a, [path[1]]]]], word, true);
+            }
             // no principal group: the senior parent atom N > P > Si > Ge > Sn > B > O > S > C (P-44.1.2)
             if (M.systems.some(sy => [...sy.atoms].some(a => M.el[a] === 'N'))) return null;
             for (const E of CENTER_ORDER) {
@@ -2273,16 +2578,16 @@
             if (!isSub && PRINC) {
                 for (const f of M.fg) {
                     if (!isPrincipal(f)) continue;
-                    if (['acid', 'ester', 'amide', 'aldehyde', 'nitrile', 'acidhalide', 'carboxylate', 'thioamide', 'hydrazide', 'amidine', 'thioester', 'peracid', 'perester', 'imidate', 'imidoylhalide', 'thioacidS', 'thioacidO', 'dithioacid', 'thionoester', 'dithioester', 'thial'].includes(f.type)) {
+                    if (['acid', 'ester', 'amide', 'aldehyde', 'nitrile', 'acidhalide', 'carboxylate', 'thioamide', 'hydrazide', 'amidine', 'thioester', 'peracid', 'perester', 'imidate', 'imidoylhalide', 'thioacidS', 'thioacidO', 'dithioacid', 'thionoester', 'dithioester', 'thial', 'nitrilium', 'amidinium', 'selenoester', 'thioacylhalide'].includes(f.type)) {
                         if (o.kind === 'chain' && inP.has(f.C)) { suff.push({ fg: f, at: f.C }); f.atoms.forEach(a => skip.add(a)); if (f.N !== undefined) skip.add(f.N); if (f.Ni !== undefined) skip.add(f.Ni); }
                         else if (o.kind !== 'chain' && inP.has(f.X) && !inP.has(f.C)) { suff.push({ fg: f, at: f.X }); skip.add(f.C); }
-                    } else if (/^(sulfonamide|sulfinamide|sulfacid|sulfester|sulfhalide|sulfanion|sulfonohydrazide|sulfinacid|sulfinester)$/.test(f.type)) {
+                    } else if (/^(sulfonamide|sulfinamide|sulfacid|sulfester|sulfhalide|sulfanion|sulfonohydrazide|sulfinacid|sulfinester|diazonium|sulfthio)$/.test(f.type)) {
                         if (inP.has(f.X)) { suff.push({ fg: f, at: f.X }); skip.add(f.C); }
-                    } else if (f.type === 'ketone' || f.type === 'thione' || f.type === 'ium') {
+                    } else if (f.type === 'ketone' || f.type === 'thione' || f.type === 'selone' || f.type === 'ium' || f.type === 'ylium' || f.type === 'ide') {
                         if (inP.has(f.C)) { suff.push({ fg: f, at: f.C }); f.atoms.forEach(a => skip.add(a)); }
-                    } else if (f.type === 'imine') {
+                    } else if (f.type === 'imine' || f.type === 'iminium') {
                         if (inP.has(f.C)) { suff.push({ fg: f, at: f.C }); skip.add(f.N); }
-                    } else if (f.type === 'alcohol' || f.type === 'thiol' || f.type === 'olate') {
+                    } else if (f.type === 'alcohol' || f.type === 'thiol' || f.type === 'olate' || f.type === 'thiolate') {
                         if (inP.has(f.C)) { suff.push({ fg: f, at: f.C }); f.atoms.forEach(a => skip.add(a)); }
                     } else if (f.type === 'amine' || f.type === 'aminium') {
                         const an = f.anchors.find(a => inP.has(a));
@@ -2451,6 +2756,7 @@
                 return { subName: sn, prefix: pre, benzene: true, base: 'benzene', attachLoc: '' };
             }
             if (carbo) return { subName: sd + joinPrefix(pre, base.replace(/ane$/, 'yl')), prefix: pre, base, attachLoc: '' };
+            if (M.el[ctx.free] === 'N' && M.charge[ctx.free] === 1) return { subName: sd + joinPrefix(pre, elide(base, 'ium') + `-${lab(free)}-ium-${lab(free)}-yl`), prefix: pre, base, attachLoc: lab(free) };   // pyridin-1-ium-1-yl
             return { subName: sd + joinPrefix(pre, elide(base, 'yl') + `-${lab(free)}-yl`), prefix: pre, base, attachLoc: lab(free) };
         }
 
@@ -2736,7 +3042,7 @@
             const pre = c.pre.filter(x => !x.mult).map(x => ({ loc: lab(loc.get(x.at)), name: x.name }));
             // N-substituents of a principal amine or amide
             let esterGroups = [];
-            const NTYPES = /^(amine|amide|sulfonamide|sulfinamide|aminium|imine|thioamide|hydrazide|amidine|sulfonohydrazide|imidate|imidoylhalide)$/;
+            const NTYPES = /^(amine|amide|sulfonamide|sulfinamide|aminium|imine|thioamide|hydrazide|amidine|sulfonohydrazide|imidate|imidoylhalide|iminium|nitrilium|amidinium)$/;
             const nS = c.suff.filter(s => NTYPES.test(s.fg.type)), nN = nS.length;
             if (nN > 1 && nS.some(s => /hydrazide|amidine/.test(s.fg.type))) fail('Two hydrazide or amidine groups are not covered.');
             // N1, N4 ... for groups on different atoms; N, N', N'' when two sit on one atom (1,1-dicarboxamide)
@@ -2761,6 +3067,8 @@
                 }
                 if (f.type === 'ester' || f.type === 'sulfester' || f.type === 'perester' || f.type === 'imidate') esterGroups.push({ loc: loc.get(s.at), name: stripWrap(sub(f.R, f.O2, 1)) });
                 if (f.type === 'thioester') esterGroups.push({ loc: loc.get(s.at), name: 'S-' + stripWrap(sub(f.R, f.O2, 1)) });
+                if (f.type === 'selenoester') esterGroups.push({ loc: loc.get(s.at), name: 'Se-' + stripWrap(sub(f.R, f.O2, 1)) });
+                if (f.type === 'sulfthio') esterGroups.push({ loc: loc.get(s.at), name: 'S-' + stripWrap(sub(f.R, f.O2, 1)) });
                 if (f.type === 'thionoester') esterGroups.push({ loc: loc.get(s.at), name: 'O-' + stripWrap(sub(f.R, f.O2, 1)) });
                 if (f.type === 'dithioester' || f.type === 'sulfinester') esterGroups.push({ loc: loc.get(s.at), name: stripWrap(sub(f.R, f.O2, 1)) });
             });
@@ -2780,22 +3088,23 @@
             const locStr = (arr) => (omit ? '' : arr.map(x => lab(x) + (fi && fi.added.has(x) ? `(${lab(fi.added.get(x))}H)` : '')).join(','));
             let name;
             const ringAcyl = !chain;          // ring: carboxylic acid, carboxylate, carbonitrile ...
-            const HWd = { F: 'fluoride', Cl: 'chloride', Br: 'bromide', I: 'iodide' }, hw = (t === 'acidhalide' || t === 'imidoylhalide') && k ? (c.suff[0].fg.azide ? 'azide' : HWd[M.el[c.suff[0].fg.hal]]) : '';
+            const HWd = { F: 'fluoride', Cl: 'chloride', Br: 'bromide', I: 'iodide' }, hw = (t === 'acidhalide' || t === 'imidoylhalide' || t === 'thioacylhalide') && k ? (c.suff[0].fg.azide ? 'azide' : HWd[M.el[c.suff[0].fg.hal]]) : '';
             if (t === 'acidhalide' && k > 1 && (!chain || k > 2 || new Set(c.suff.map(x => M.el[x.fg.hal])).size > 1)) fail('This polyacid halide is not covered.');
             const acylSuffixes = { acid: ['oic acid', 'carboxylic acid'], ester: ['oate', 'carboxylate'], amide: ['amide', 'carboxamide'], nitrile: ['nitrile', 'carbonitrile'], aldehyde: ['al', 'carbaldehyde'], acidhalide: ['oyl ' + hw, 'carbonyl ' + hw],
                 carboxylate: ['oate', 'carboxylate'], thioamide: ['thioamide', 'carbothioamide'], hydrazide: ['hydrazide', 'carbohydrazide'], amidine: ['imidamide', 'carboximidamide'], thioester: ['thioate', 'carbothioate'],
                 peracid: ['peroxoic acid', 'carboperoxoic acid'], perester: ['peroxoate', 'carboperoxoate'], imidate: ['imidate', 'carboximidate'], imidoylhalide: ['imidoyl ' + hw, 'carbimidoyl ' + hw],
                 thioacidS: ['thioic S-acid', 'carbothioic S-acid'], thioacidO: ['thioic O-acid', 'carbothioic O-acid'], dithioacid: ['dithioic acid', 'carbodithioic acid'],
-                thionoester: ['thioate', 'carbothioate'], dithioester: ['dithioate', 'carbodithioate'], thial: ['thial', 'carbothialdehyde'] };
-            const simpleSuffix = { ketone: 'one', alcohol: 'ol', thiol: 'thiol', amine: 'amine', thione: 'thione', olate: 'olate', aminium: 'aminium', imine: 'imine', ium: 'ium' };
+                thionoester: ['thioate', 'carbothioate'], dithioester: ['dithioate', 'carbodithioate'], thial: ['thial', 'carbothialdehyde'],
+                nitrilium: ['nitrilium', 'carbonitrilium'], amidinium: ['imidamidium', 'carboximidamidium'], selenoester: ['selenoate', 'carboselenoate'], thioacylhalide: ['thioyl ' + hw, 'carbothioyl ' + hw] };
+            const simpleSuffix = { ketone: 'one', alcohol: 'ol', thiol: 'thiol', amine: 'amine', thione: 'thione', selone: 'selone', olate: 'olate', aminium: 'aminium', imine: 'imine', ium: 'ium', iminium: 'iminium', ylium: 'ylium', ide: 'ide', thiolate: 'thiolate' };
             let retained = false, cdDiacid = false;
             if (!t || !k) name = base;
-            else if (/^(sulfonamide|sulfinamide|sulfacid|sulfester|sulfhalide|sulfanion|sulfonohydrazide|sulfinacid|sulfinester)$/.test(t)) {
+            else if (/^(sulfonamide|sulfinamide|sulfacid|sulfester|sulfhalide|sulfanion|sulfonohydrazide|sulfinacid|sulfinester|diazonium|sulfthio)$/.test(t)) {
                 // methanesulfonamide, propane-1-sulfonamide, benzenesulfonic acid, 4-methylbenzene-1-sulfonyl chloride
                 const HW = { F: 'fluoride', Cl: 'chloride', Br: 'bromide', I: 'iodide' };
                 if (k > 1 && t === 'sulfhalide') fail('Disulfonyl halides are not covered.');
                 const m = k > 1 ? mult(k) : '';
-                const word = { sulfonamide: 'sulfonamide', sulfinamide: 'sulfinamide', sulfacid: 'sulfonic acid', sulfester: 'sulfonate', sulfanion: 'sulfonate', sulfinacid: 'sulfinic acid', sulfinester: 'sulfinate', sulfonohydrazide: 'sulfonohydrazide', sulfhalide: 'sulfonyl ' + (HW[M.el[c.suff[0].fg.hal]] || '') }[t];
+                const word = { sulfonamide: 'sulfonamide', sulfinamide: 'sulfinamide', sulfacid: 'sulfonic acid', sulfester: 'sulfonate', sulfanion: 'sulfonate', sulfinacid: 'sulfinic acid', sulfinester: 'sulfinate', diazonium: 'diazonium', sulfthio: 'sulfonothioate', sulfonohydrazide: 'sulfonohydrazide', sulfhalide: 'sulfonyl ' + (c.suff[0].fg.azide ? 'azide' : HW[M.el[c.suff[0].fg.hal]] || '') }[t];
                 name = base + (omit ? '' : `-${locStr(sl)}-`) + m + word;
             }
             else if (acylSuffixes[t]) {
@@ -2809,15 +3118,15 @@
                 }
                 // retained names: benzoic acid, benzoate, benzamide, benzonitrile, benzaldehyde; acetic acid ...
                 if (benzene && k === 1) {
-                    const R = { imidate: 'benzimidate', imidoylhalide: 'benzimidoyl ' + hw, acid: 'benzoic acid', ester: 'benzoate', amide: 'benzamide', nitrile: 'benzonitrile', aldehyde: 'benzaldehyde', acidhalide: 'benzoyl ' + hw, carboxylate: 'benzoate', hydrazide: 'benzohydrazide' }[t];
+                    const R = { nitrilium: 'benzonitrilium', imidate: 'benzimidate', imidoylhalide: 'benzimidoyl ' + hw, acid: 'benzoic acid', ester: 'benzoate', amide: 'benzamide', nitrile: 'benzonitrile', aldehyde: 'benzaldehyde', acidhalide: 'benzoyl ' + hw, carboxylate: 'benzoate', hydrazide: 'benzohydrazide' }[t];
                     if (R) { name = R; retained = true; }
                 }
                 if (chain && L === 2 && !c.mb.length) {
-                    const R = { imidate: 'acetimidate', imidoylhalide: 'acetimidoyl ' + hw, acid: 'acetic acid', ester: 'acetate', amide: 'acetamide', nitrile: 'acetonitrile', aldehyde: 'acetaldehyde', acidhalide: 'acetyl ' + hw, carboxylate: 'acetate', hydrazide: 'acetohydrazide' }[t];
+                    const R = { nitrilium: 'acetonitrilium', imidate: 'acetimidate', imidoylhalide: 'acetimidoyl ' + hw, acid: 'acetic acid', ester: 'acetate', amide: 'acetamide', nitrile: 'acetonitrile', aldehyde: 'acetaldehyde', acidhalide: 'acetyl ' + hw, carboxylate: 'acetate', hydrazide: 'acetohydrazide' }[t];
                     if (R) { name = R; retained = true; }
                 }
                 if (chain && L === 1) {                   // formic acid, formate, formamide, formohydrazide
-                    const R = { acid: 'formic acid', ester: 'formate', amide: 'formamide', carboxylate: 'formate', hydrazide: 'formohydrazide', thial: 'methanethial' }[t];
+                    const R = { acid: 'formic acid', ester: 'formate', amide: 'formamide', carboxylate: 'formate', hydrazide: 'formohydrazide', thial: 'methanethial', thioamide: 'methanethioamide', amidine: CD ? 'formimidamide' : 'methanimidamide' }[t];
                     if (!R || k > 1) fail('This formic acid derivative is not covered.');
                     name = R; retained = true;
                 }
@@ -2884,7 +3193,7 @@
                 }
             }
             let full = stereoDesc(o, c.mb) + joinPrefix(preT, isoP + name);
-            if ((t === 'ester' || t === 'sulfester' || t === 'thioester' || t === 'perester' || t === 'imidate' || t === 'thionoester' || t === 'dithioester' || t === 'sulfinester') && k) {
+            if ((t === 'ester' || t === 'sulfester' || t === 'thioester' || t === 'perester' || t === 'imidate' || t === 'thionoester' || t === 'dithioester' || t === 'sulfinester' || t === 'selenoester' || t === 'sulfthio') && k) {
                 const g = esterGroups;
                 let alk;
                 if (g.every(x => x.name === g[0].name)) alk = g.length > 1 ? (isSimple(g[0].name) ? mult(g.length) + g[0].name : MULTC[g.length] + wrap(g[0].name)) : g[0].name;
@@ -2897,7 +3206,8 @@
                 M.soxide.forEach((k, S) => { if (loc.has(S) && !chain) { for (let u = 0; u < k; u++) parts.push(lab(loc.get(S))); } });
                 if (parts.length) full += ' ' + parts.join(',') + '-' + (parts.length > 1 ? mult(parts.length) : '') + 'oxide';
             }
-            if (M.noxide && M.noxide.length) {               // pyridine 1-oxide, N,N-dimethylmethanamine N-oxide
+            if (M.noxide && M.noxide.length && M.noxide.every(N => c.suff.some(sx => sx.fg.type === 'nitrile' && sx.fg.atoms.includes(N)))) { full += ' oxide'; M.noxideDone = true; }   // benzonitrile oxide
+            else if (M.noxide && M.noxide.length) {               // pyridine 1-oxide, N,N-dimethylmethanamine N-oxide
                 const ls = M.noxide.map(N => (loc.has(N) && !chain ? lab(loc.get(N)) : c.suff.some(s => s.fg.N === N) ? 'N' : null));
                 if (ls.some(x => x === null)) fail('This N-oxide is not covered.');
                 full += ' ' + ls.join(',') + '-' + (ls.length > 1 ? mult(ls.length) : '') + 'oxide';
@@ -2906,6 +3216,7 @@
         }
 
         let nm = wholeName();
+        if (M.noxide && M.noxide.length && !/oxide/.test(nm)) fail('This N-oxide is not covered.');   // never drop an N-oxide silently
         const sk = nm.replace(/[\[{]/g, '(').replace(/[\]}]/g, ')');
         if (SUGARS_N[sk]) nm = SUGARS_N[sk];
         if (Object.keys(M.isoTotal || {}).length) {     // every label must be in the name
@@ -2956,8 +3267,25 @@
         'B1F4|-1': 'tetrafluoroborate', 'F6P1|-1': 'hexafluorophosphate', 'F6Sb1|-1': 'hexafluoroantimonate', 'Cl1O4|-1': 'perchlorate', 'N1O3|-1': 'nitrate',
         'O4S1|-1': 'hydrogen sulfate', 'O4S1|-2': 'sulfate', 'C1O3|-1': 'hydrogen carbonate', 'C1O3|-2': 'carbonate', 'O4P1|-3': 'phosphate', 'O4P1|-2': 'hydrogen phosphate',
         'O4P1|-1': 'dihydrogen phosphate', 'C1N1|-1': 'cyanide', 'N3|-1': 'azide' };
-    const NEUTRAL_ADD = { 'F1|0': 'hydrofluoride', 'Cl1|0': 'hydrochloride', 'Br1|0': 'hydrobromide', 'I1|0': 'hydroiodide', 'O1|0': 'hydrate' };
+    const NEUTRAL_ADD = { 'F1|0': 'hydrofluoride', 'Cl1|0': 'hydrochloride', 'Br1|0': 'hydrobromide', 'I1|0': 'hydroiodide', 'O1|0': 'hydrate', 'B1|0': 'borane' };
     /** The separate pieces of a drawing (salts, hydrates), each as its own molecule. */
+    /**
+     * Drawings with charge-separated bonds are named on their usual form: P+-C- / S+-C- / P+-N- ylides and S+-O- / Se+-O-
+     * become double bonds; a dative B- <- N+ bond (amine-borane, MIDA boronate) is taken apart.
+     */
+    function normalizeDrawn(mol) {
+        const atoms = mol.atoms.map(a => Object.assign({}, a)); let bonds = mol.bonds.map(b => Object.assign({}, b));
+        const deg = i => bonds.filter(b => b.a === i || b.b === i).length;
+        bonds = bonds.filter(b => {
+            for (const [x, y] of [[b.a, b.b], [b.b, b.a]]) {
+                const X = atoms[x], Y = atoms[y];
+                if (b.order === 1 && /^(P|S|Se|As)$/.test(X.el) && X.charge === 1 && /^(C|N|O)$/.test(Y.el) && Y.charge === -1 && !(Y.el === 'O' && X.el === 'P' && false)) { b.order = 2; X.charge = 0; Y.charge = 0; return true; }
+                if (b.order === 1 && X.el === 'B' && X.charge === -1 && Y.el === 'N' && Y.charge === 1) { void deg; X.charge = 0; Y.charge = 0; return false; }
+            }
+            return true;
+        });
+        return { atoms, bonds };
+    }
     function pieces(mol) {
         const n = mol.atoms.length, adj = Array.from({ length: n }, () => []);
         mol.bonds.forEach(b => { adj[b.a].push(b.b); adj[b.b].push(b.a); });
@@ -3004,7 +3332,8 @@
                 const ox = mol.bonds.filter(x => x.a === O || x.b === O);
                 if (os.length !== 1 || ox.length !== 1) return;              // nitro groups keep their charges
                 const nn = mol.bonds.filter(x => (x.a === N || x.b === N) && A[x.a === N ? x.b : x.a].el === 'N');
-                if (nn.some(x => x.order === 2)) return;                    // azides, diazo
+                const azoxy = nn.length === 1 && nn[0].order === 2 && mol.bonds.filter(x => x.a === N || x.b === N).length === 3 && A[nn[0].a === N ? nn[0].b : nn[0].a].charge === 0;
+                if (nn.some(x => x.order === 2) && !azoxy) return;            // azides, diazo (azoxy N-oxides are taken)
                 drop.add(O); atoms[N].charge = 0; atoms[N]._noxide = true;
             });
         });
@@ -3032,6 +3361,7 @@
             if (!mol || !Array.isArray(mol.atoms) || !Array.isArray(mol.bonds)) fail('Nothing is drawn.');
             const na = mol.atoms.length;
             if (mol.bonds.some(b => !b || !(Number.isInteger(b.a) && Number.isInteger(b.b) && b.a >= 0 && b.b >= 0 && b.a < na && b.b < na) || b.a === b.b || ![1, 2, 3].includes(b.order))) fail('The drawing has a bond that cannot be read.');
+            mol = normalizeDrawn(mol);
             const ps = pieces(mol);
             if (ps.length <= 1) { const r = nameOne(mol); return { ok: true, name: r.name, notes: r.notes }; }
             // salts and hydrates: each piece named on its own
