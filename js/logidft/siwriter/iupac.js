@@ -809,8 +809,8 @@
         }
         if (unexpressed) M.stereoNotes.push('Some of the drawn stereochemistry (for example cis/trans across a ring decided by another stereocentre) cannot be expressed as R/S here and is missing from the name: add it yourself.');
         if (cage) M.stereoNotes.push('R/S is not given for positions of the adamantane cage: add it yourself.');
-        if (undefinedCentres && M.rs.size) M.stereoNotes.push('Stereocentres without a wedged or hashed bond are left unspecified.');
-        else if (undefinedCentres) M.stereoNotes.push(`${undefinedCentres} stereocentre${undefinedCentres > 1 ? 's' : ''}: draw wedged or hashed bonds to get R/S in the name.`);
+        // stereocentres drawn without wedges are simply left unspecified (no note): wedges are drawn when R/S is wanted
+        void undefinedCentres;
     }
 
     function smallRingBond(M, a, b) {
