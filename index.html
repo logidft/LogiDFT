@@ -35,7 +35,7 @@
 <link rel="stylesheet" href="css/logidft-builder.css?v=25">
 <link rel="stylesheet" href="css/logidft-builder3d.css?v=1">
 <link rel="stylesheet" href="css/logidft-siwriter.css?v=19">
-<link rel="stylesheet" href="css/logidft-jobdoctor.css?v=4">
+<link rel="stylesheet" href="css/logidft-jobdoctor.css?v=5">
 <link rel="stylesheet" href="css/logidft-accent.css?v=1">
 <script src="js/logidft/accent.js?v=4"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/3Dmol/3.0.0/3Dmol-min.js" integrity="sha384-im1q6KeE/I9CzisqKyDaaKEOraUbZkj2RCRtmq8lpMuZJTjPhLB1xXd8ZzMhxX3R" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
@@ -47,10 +47,16 @@
   <header class="top" id="topbar">
     <span class="logo"><svg width="22" height="22" viewBox="0 0 520 520" aria-hidden="true" focusable="false"><g transform="rotate(-17 260 260)"><rect x="68" y="102" width="360" height="360" rx="44" fill="#14254f"/><rect x="90" y="70" width="360" height="360" rx="44" fill="#263a67" stroke="#4a64a3" stroke-width="5"/><g transform="translate(90 70) scale(8.18) translate(-0.5 -0.5)"><polyline points="11,28 16,28 19.5,14 24,29 28,29 31,21 34,21" fill="none" stroke="#f5c518" stroke-width="2.8" stroke-linejoin="round" stroke-linecap="round"/><circle cx="19.5" cy="14" r="2.6" fill="#f5c518"/></g></g></svg><span class="lt-name">Logi<span>DFT</span></span><span class="lt-ver">2.0</span></span>
     <div class="modesw" role="tablist" aria-label="Workspace">
-      <button type="button" class="ms on" role="tab" aria-selected="true" data-mode="analyse" title="Analyse: energy table, profile and structures from Gaussian / ORCA logs" aria-label="Analyse workspace"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l5-7 4 4 5-9 4 6"/></svg></button>
-      <button type="button" class="ms" role="tab" aria-selected="false" data-mode="builder" title="Builder: draw a molecule, view it in 3D, edit geometry and write Gaussian / ORCA inputs" aria-label="Builder workspace"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 4.500v9L12 20l-8-4.500v-9zM12 11l8-4.500M12 11v9M12 11L4 6.500"/></svg></button>
-      <button type="button" class="ms" role="tab" aria-selected="false" data-mode="siwriter" title="SI Writer: write the Supporting Information (procedures, characterization data, spectra) with automatic checks" aria-label="SI Writer workspace"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h9l5 5v15H6zM15 2v5h5M9 12h8M9 16h8M9 8h3"/></svg></button>
-      <button type="button" class="ms" role="tab" aria-selected="false" data-mode="jobdoctor" title="Job Doctor: check a folder of Gaussian / ORCA jobs (errors, convergence, imaginary frequencies, TS modes) and write corrected inputs" aria-label="Job Doctor workspace"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6v3H9zM7 5H5v16h14V5h-2M8.5 14l2.5 2.5 4.5-5"/></svg></button>
+      <button type="button" class="ms" role="tab" aria-selected="false" data-mode="builder" title="Builder" aria-label="Builder workspace"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l8 4.500v9L12 20l-8-4.500v-9zM12 11l8-4.500M12 11v9M12 11L4 6.500"/></svg></button>
+      <button type="button" class="ms on" role="tab" aria-selected="true" data-mode="analyse" title="Analyse" aria-label="Analyse workspace"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l5-7 4 4 5-9 4 6"/></svg></button>
+      <button type="button" class="ms" role="tab" aria-selected="false" data-mode="jobdoctor" title="Job Doctor" aria-label="Job Doctor workspace"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6v3H9zM7 5H5v16h14V5h-2M8.5 14l2.5 2.5 4.5-5"/></svg></button>
+      <button type="button" class="ms" role="tab" aria-selected="false" data-mode="siwriter" title="SI Writer" aria-label="SI Writer workspace"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h9l5 5v15H6zM15 2v5h5M9 12h8M9 16h8M9 8h3"/></svg></button>
+    </div>
+    <div class="jdhdr keep" id="jdHdr" role="toolbar" aria-label="Job Doctor actions">
+      <button type="button" class="tb" data-jd="add" title="Add Gaussian / ORCA output files (and their input files) (Ctrl+O)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> Add Logs…</button>
+      <button type="button" class="tb" data-jd="zip" title="Every suggested fix as a ready-to-run input, in one .zip"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg> Download All Fixes</button>
+      <button type="button" class="tb" data-jd="report" title="The table and every message as a text report"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6zM14 3v4h4M9 13h6M9 17h6"/></svg> Save Report</button>
+      <button type="button" class="tb danger" data-jd="clear" title="Remove all logs from the Job Doctor"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg> Clear</button>
     </div>
     <div class="swhdr keep" id="swHdr" role="toolbar" aria-label="SI Writer actions">
       <span class="swt" id="swTitle">SI Writer</span>
@@ -337,6 +343,6 @@
 <script src="js/logidft/jobdoctor/check.js?v=2"></script>
 <script src="js/logidft/jobdoctor/fix.js?v=3"></script>
 <script src="js/logidft/jobdoctor/tsguess.js?v=3"></script>
-<script src="js/logidft/jobdoctor/ui.js?v=7"></script>
+<script src="js/logidft/jobdoctor/ui.js?v=8"></script>
 </body>
 </html>

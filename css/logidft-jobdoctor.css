@@ -2,6 +2,11 @@
 .app[data-mode=jobdoctor] .top>*:not(.logo):not(.modesw):not(.keep){display:none!important}
 .app[data-mode=jobdoctor] .top>.grow.keep{display:block!important;flex:1}
 .app[data-mode=jobdoctor]{grid-template-rows:auto minmax(0,1fr)}
+/* the Job Doctor's buttons in the top header (like the SI Writer's and the Builder's groups) */
+.jdhdr{display:none;align-items:center;gap:4px;margin-left:4px;min-width:0}
+.app[data-mode=jobdoctor] .jdhdr{display:flex}
+.jdhdr .tb{border:1px solid transparent}
+.jdhdr .tb:hover{background:var(--bg5)}
 .jdmain{display:flex;flex-direction:column;min-height:0;min-width:0;background:var(--bg0);color:var(--tx);--jd-line:var(--bg4);--jd-card:var(--bg2);--jd-bad:#e5534b;--jd-warn:#d4a72c;--jd-ok:#3fb950;--jd-info:#58a6ff}
 .jdmain[hidden]{display:none}
 :root[data-theme=light] .jd-left,:root[data-theme=light] .jd-right{background:#f7f7f7}
@@ -26,7 +31,7 @@
 
 .jd-body{flex:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(340px,440px);min-height:0}
 .jd-left{display:flex;flex-direction:column;min-height:0;min-width:0;border-right:1px solid var(--ln)}
-.jd-filt{display:flex;gap:2px;padding:6px 10px;border-bottom:1px solid var(--jd-line)}
+.jd-filt{display:flex;gap:2px}
 .jd-filt button{background:none;border:1px solid transparent;border-radius:4px;padding:3px 10px;cursor:pointer;color:var(--tx2)}
 .jd-filt button.on{background:var(--bg3);border-color:var(--jd-line);color:var(--tx)}
 .jd-tablewrap{flex:1;overflow:auto;position:relative;min-height:0}
@@ -43,7 +48,10 @@
 .jd-dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:currentColor}
 .jd-dot.jd-bad{color:var(--jd-bad)}.jd-dot.jd-warn{color:var(--jd-warn)}.jd-dot.jd-ok{color:var(--jd-ok)}
 .jd-y{color:var(--jd-ok)}.jd-n{color:var(--jd-bad)}.jd-dim{color:var(--tx2)}
-.jd-empty{position:absolute;inset:40px 0 0;display:flex;align-items:flex-start;justify-content:center;padding:40px 20px}
+.jd-empty{position:absolute;inset:40px 0 0;display:flex;align-items:center;justify-content:center;padding:30px 20px}
+.jd-dz{cursor:pointer}
+.jd-dz:focus-visible{outline:2px solid var(--bl);outline-offset:3px}
+#jdVeil[hidden]{display:none}
 .jd-empty[hidden]{display:none}
 .jd-drop{display:flex;flex-direction:column;align-items:center;gap:8px;max-width:440px;text-align:center;padding:28px 26px;border:2px dashed var(--jd-line);border-radius:10px;color:var(--tx2)}
 .jd-drop .ic{width:30px;height:30px;color:var(--tx2)}

@@ -1,16 +1,16 @@
 # Checking jobs with Job Doctor
 
-The **Job Doctor** workspace (clipboard icon, fourth in the top bar) checks a folder of finished Gaussian and ORCA jobs, shows what went wrong with each one, and writes corrected input files. It reads the outputs on your computer; nothing is uploaded, and it never runs or submits calculations.
+The **Job Doctor** workspace (clipboard icon in the top bar, between Analyse and SI Writer) checks a folder of finished Gaussian and ORCA jobs, shows what went wrong with each one, and writes corrected input files. It reads the outputs on your computer; nothing is uploaded, and it never runs or submits calculations.
 
 ## Adding jobs
 
-- Drop the output files (`.log`, `.out`) on the workspace, or use **Add Logs…** (<kbd>Ctrl</kbd>+<kbd>O</kbd>). A whole project at once is best: some checks compare jobs with each other.
+- Drop the output files (`.log`, `.out`) anywhere on the window, or click the upload area or **Add Logs…** in the top header (<kbd>Ctrl</kbd>+<kbd>O</kbd>). A whole project at once is best: some checks compare jobs with each other.
+- The top header also holds **Download All Fixes**, **Save Report** and **Clear**; the row below holds **TS Guess from Two Structures**, **Send OK Logs to Analyse** and the filters.
 - If your jobs use a gen basis set, ECPs or a modredundant section, add the original input files (`.gjf`, `.com`) too. These sections are not in the log, and the corrected inputs copy them from the original.
-- **Load Example** opens a demonstration set of transition-state, minimum, single-point and IRC logs.
 
 ## The table
 
-Each job gets a row with a coloured mark (green: OK, amber: to check, red: problem) and the filter tabs **All**, **Problems**, **To Check** and **OK**. <kbd>↑</kbd> / <kbd>↓</kbd> move through the jobs.
+Each job gets a row with a coloured mark (green: OK, amber: to check, red: problem); the filters **All**, **Problems**, **To Check** and **OK** sit next to **Send OK Logs to Analyse**. <kbd>↑</kbd> / <kbd>↓</kbd> move through the jobs.
 
 | Check | What it finds |
 | --- | --- |
@@ -72,7 +72,7 @@ For any transition-state job (and above all one that failed, found no imaginary 
 
 ## TS guess from two structures
 
-**TS Guess from Two Structures** (toolbar) needs no TS job at all: pick the structure before the step (Int1) and after it (Int2), as optimised logs or input files (`.gjf`, `.com`, `.inp`), and press **Match Atoms**.
+**TS Guess from Two Structures** needs no TS job at all: pick the structure before the step (Int1) and after it (Int2), as optimised logs or input files (`.gjf`, `.com`, `.inp`), and press **Match Atoms**.
 
 - **Automatic atom matching.** Gaussian QST2/QST3, ORCA NEB-TS and any interpolation pair atom *k* of one structure with atom *k* of the other. Built separately, two structures rarely list their atoms in the same order, so the Job Doctor finds which atom is which: the pairing that changes the fewest bonds (the principle of minimum chemical distance), then the one in which the atoms move least after superposition. Hydrogens stay on their atom unless the counts say one moved. Every input it writes uses Int1's atom order.
 - **What it shows.** The bonds that form and break, and every pair (Int1 → Int2) with how far it moves. Change any Int2 number and press **Apply** to correct a pairing; your changes are kept and marked. **Forget My Changes** goes back to the automatic matching.

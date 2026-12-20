@@ -39,29 +39,27 @@
         const main = $('#jdMain');
         main.innerHTML = `
 <div class="jd-bar">
-  <b class="jd-title">${ic('M9 4h6v3H9zM7 5H5v16h14V5h-2M8.5 14l2.5 2.5 4.5-5')} Job Doctor</b>
-  <button type="button" class="jd-b pri" data-jd="add">${ic('M12 5v14M5 12h14')} Add Logs…</button>
-  <button type="button" class="jd-b" data-jd="example" title="Load the example logs (Dowd–Beckwith / Ni)">Load Example</button>
-  <span class="jd-sep"></span>
-  <button type="button" class="jd-b" data-jd="zip" title="Every suggested fix as a ready-to-run input, in one .zip">${ic('M12 3v12M7 10l5 5 5-5M5 21h14')} Download All Fixes</button>
   <button type="button" class="jd-b" data-jd="ts2" title="Two structures (Int1 and Int2, logs or input files) in, a TS guess input out: atoms matched automatically">TS Guess from Two Structures</button>
-  <button type="button" class="jd-b" data-jd="report" title="The table and every message as a text report">Save Report</button>
   <button type="button" class="jd-b" data-jd="analyse" title="Open the logs without problems in the Analyse workspace">Send OK Logs to Analyse</button>
+  <span class="jd-sep"></span>
+  <div class="jd-filt" role="tablist" aria-label="Show">
+    <button type="button" class="on" data-jdf="all" role="tab">All</button><button type="button" data-jdf="bad" role="tab">Problems</button><button type="button" data-jdf="warn" role="tab">To Check</button><button type="button" data-jdf="ok" role="tab">OK</button>
+  </div>
   <span class="jd-grow"></span>
   <span class="jd-sum" id="jdSum"></span>
-  <button type="button" class="jd-b" data-jd="clear" title="Remove all logs from the Job Doctor">Clear</button>
   <input type="file" id="jdFile" multiple hidden accept=".log,.out,.txt,.gjf,.com,.inp,.gau">
 </div>
 <div class="jd-body">
   <section class="jd-left" aria-label="Jobs">
-    <div class="jd-filt" role="tablist" aria-label="Show">
-      <button type="button" class="on" data-jdf="all" role="tab">All</button><button type="button" data-jdf="bad" role="tab">Problems</button><button type="button" data-jdf="warn" role="tab">To Check</button><button type="button" data-jdf="ok" role="tab">OK</button>
-    </div>
     <div class="jd-tablewrap"><table class="jd-table"><thead><tr><th></th><th>File</th><th>Job</th><th>Level of theory</th><th>Finished</th><th>Converged</th><th>Imag. freq. (cm⁻¹)</th><th>Messages</th></tr></thead><tbody id="jdRows"></tbody></table>
       <div class="jd-empty" id="jdEmpty">
-        <div class="jd-drop">${ic('M12 16V4M7 9l5-5 5 5M4 16v4h16v-4')}<b>Drop Gaussian or ORCA output files here</b>
-        <span>.log / .out — a whole folder at once is fine. Add the original inputs (.gjf, .com) too if your jobs use gen basis sets, ECPs or modredundant sections.</span>
-        <span class="jd-priv">Read on this computer only; nothing is uploaded.</span></div>
+        <div class="dz jd-dz" id="jdDz" role="button" tabindex="0" aria-label="Open Gaussian or ORCA output files, or drop them here">
+          <svg class="ic big" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>
+          <h2>Drop Gaussian or ORCA output files</h2>
+          <p>.log / .out — a whole project at once. Add the original inputs (<code>.gjf</code>, <code>.com</code>, <code>.inp</code>) too if your jobs use gen basis sets, ECPs or modredundant sections.</p>
+          <div class="dz-btns"><button type="button" class="btn pri" data-jd="add">Open Log Files…</button></div>
+          <small>Parsed in your browser. Nothing is uploaded.</small>
+        </div>
       </div>
     </div>
   </section>
@@ -421,7 +419,6 @@ ${ends ? `<ul class="jd-ends">${ends}</ul>` : ''}`;
     // ------------------------------------------------------------------ events
     const ACT = {
         add: () => $('#jdFile').click(),
-        example: () => { if (NS.buildSampleLogs) addTexts(NS.buildSampleLogs().map(l => ({ name: l.fileName, text: l.text }))); },
         clear: () => { if (S.recs.length && !root.confirm(`Remove all ${S.recs.length} logs from the Job Doctor?`)) return; S.recs = []; S.originals.clear(); S.inputs = []; S.ts2 = { a: '', b: '', m: null, locks: {} }; S.sel = null; S.fixOpen = null; render(); },
         zip: () => { const f = allFixes(); if (!f.length) { toast('No fixes to download: nothing that needs a new input.', 'info'); return; } download(`job-doctor-fixes-${new Date().toISOString().slice(0, 10)}.zip`, new Blob([JD.zip(f)], { type: 'application/zip' })); toast(`${f.length} corrected input${f.length === 1 ? '' : 's'} in the .zip`, 'success'); },
         report: () => { if (!S.recs.length) return; download(`job-doctor-report-${new Date().toISOString().slice(0, 10)}.txt`, report()); },
@@ -459,7 +456,10 @@ ${ends ? `<ul class="jd-ends">${ends}</ul>` : ''}`;
     };
     function bind() {
         const main = $('#jdMain');
+        const hdr = $('#jdHdr');
+        if (hdr) hdr.addEventListener('click', e => { const b = e.target.closest('[data-jd]'); if (b && ACT[b.dataset.jd]) ACT[b.dataset.jd](b); });
         main.addEventListener('click', e => {
+            if (e.target.closest('#jdDz') && !e.target.closest('[data-jd]')) { ACT.add(); return; }
             const a = e.target.closest('[data-jd]'); if (a && ACT[a.dataset.jd]) { ACT[a.dataset.jd](a); return; }
             const f = e.target.closest('[data-jdf]'); if (f) { S.filter = f.dataset.jdf; render(); return; }
             const tr = e.target.closest('#jdRows tr[data-id]'); if (tr) { S.sel = tr.dataset.id; S.fixOpen = null; render(); }
@@ -487,13 +487,20 @@ ${ends ? `<ul class="jd-ends">${ends}</ul>` : ''}`;
 
     // the page-level guard: in the Job Doctor, drops and shortcut keys stop here (Analyse listens on the page too)
     const hasFiles = e => !!(e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files'));
-    doc.addEventListener('dragenter', e => { if (isOn() && hasFiles(e)) { e.preventDefault(); e.stopPropagation(); $('#jdMain').classList.add('drag'); } }, true);
+    // anywhere on the page, as in Analyse: a full-window overlay while files are dragged over it
+    let depth = 0;
+    const veil = on => {
+        let v = $('#jdVeil');
+        if (!v && on) { v = doc.createElement('div'); v.id = 'jdVeil'; v.className = 'drag-veil'; v.innerHTML = '<div>Drop Gaussian or ORCA output files (and their inputs)</div>'; doc.body.appendChild(v); }
+        if (v) v.hidden = !on;
+    };
+    doc.addEventListener('dragenter', e => { if (isOn() && hasFiles(e)) { e.preventDefault(); e.stopPropagation(); depth++; veil(true); } }, true);
     doc.addEventListener('dragover', e => { if (isOn() && hasFiles(e)) { e.preventDefault(); e.stopPropagation(); } }, true);
-    doc.addEventListener('dragleave', e => { if (isOn() && !e.relatedTarget) $('#jdMain').classList.remove('drag'); }, true);
+    doc.addEventListener('dragleave', e => { if (isOn() && hasFiles(e)) { e.stopPropagation(); depth = Math.max(0, depth - 1); if (!depth || !e.relatedTarget) { depth = 0; veil(false); } } }, true);
     doc.addEventListener('drop', e => {
         if (!isOn() || !hasFiles(e)) return;
         e.preventDefault(); e.stopPropagation();
-        $('#jdMain').classList.remove('drag');
+        depth = 0; veil(false);
         readFiles(e.dataTransfer.files);
     }, true);
     doc.addEventListener('keydown', e => {
@@ -503,6 +510,7 @@ ${ends ? `<ul class="jd-ends">${ends}</ul>` : ''}`;
         const mod = e.ctrlKey || e.metaKey;
         if (mod && e.key.toLowerCase() === 'o') { e.preventDefault(); $('#jdFile').click(); return; }
         if (typing) { if (e.key === 'Enter' && /^jdA[12]$/.test(t.id)) { e.preventDefault(); ACT.verify(); } return; }
+        if (t && t.id === 'jdDz' && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); ACT.add(); return; }
         if (mod || e.altKey || doc.querySelector('dialog[open]')) return;
         if (e.key === 'ArrowDown') { e.preventDefault(); step(1); }
         else if (e.key === 'ArrowUp') { e.preventDefault(); step(-1); }
