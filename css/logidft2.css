@@ -258,6 +258,7 @@ body.rzing iframe,body.rzing canvas{pointer-events:none}
 :root[data-theme=light] .fld.ro{color:#444}
 :root[data-theme=light] .chk{color:#333}
 :root[data-theme=light] .chk input{background:#fff;border-color:#999}
+:root[data-theme=light] .chk input:checked{background:var(--bl);border-color:var(--bl)}
 :root[data-theme=light] .warnbox{background:#fff4d6;border-color:#d9b84a;color:#7a5a00}
 :root[data-theme=light] .prof-body{background:#fff}
 :root[data-theme=light] .tbl th{color:#555}
