@@ -20,6 +20,7 @@
 
 ### SI Writer
 
+- **IUPAC names for many more compounds**: Si, Sn, Ge, B, P and Se compounds (silyl ethers, stannanes, boronic acids and pinacol boronates, phosphanes, phosphine oxides, phosphonates), sulfoxides, sulfonyl chlorides, sulfonic acids and sulfonate esters, acid chlorides, azides, isocyanates, Weinreb amides, and chains up to 40 carbons. A name no longer depends on the order the atoms were drawn.
 - **IUPAC names for sulfonyl compounds**: sulfonamides, N-tosyl / N-mesyl / N-nosyl rings, sulfones and tosylates, mesylates and triflates (for example 7,7-dimethyl-2-(4-methylbenzene-1-sulfonyl)-2-azaspiro[3.5]nonan-5-one).
 - **IUPAC names from the drawing**, worked out offline, with **R/S, r/s (ring cis/trans) and E/Z** from the wedges and double bonds as drawn: chains, common rings, three-ring systems (carbazole, fluorene, anthracene, phenanthrene, dibenzofuran, xanthene, phenothiazine …) and adamantane, fused two-ring systems (naphthalene, indole, quinoline, benzofuran, benzimidazole … and their hydro forms), spiro and bicyclo systems and the usual functional groups (including Boc and other carbamates); structures outside this are reported, not guessed.
 - **Spectrum captions**: the spectrum type is bold (**¹H NMR** (400 MHz, CDCl₃) spectra of compound **3a**).
