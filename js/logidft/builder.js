@@ -1162,7 +1162,12 @@ ${plan && plan.ring ? '<div class="bhint">The rest of the molecule is relaxed au
         // dialogs and files
         $('#bSmilesForm').addEventListener('submit', e => {
             e.preventDefault();
-            const v = $('#bSmilesIn').value.trim(); if (!v) return;
+            const v = $('#bSmilesIn').value.trim();
+            if (!v) {   // no SMILES: a name or CAS number typed in the PubChem box is looked up instead
+                const nm = $('#b3Name'), go = $('#bSmilesForm [data-x=pc-go]');
+                if (nm && nm.value.trim() && go) { $('#bSmilesErr').hidden = true; go.click(); return; }
+                const m = $('#bSmilesErr'); m.textContent = 'Type a SMILES string, or a name or CAS number.'; m.hidden = false; $('#bSmilesIn').focus(); return;
+            }
             try { importSMILES(v); $('#bSmilesDlg').close(); $('#bSmilesIn').value = ''; }
             catch (err) { const m = $('#bSmilesErr'); m.textContent = err.message; m.hidden = false; }
         });
