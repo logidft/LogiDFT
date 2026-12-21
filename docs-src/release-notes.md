@@ -8,6 +8,13 @@
 
 ## December 2026
 
+### Builder
+
+- **3D tool bar folds away**: the spanner button, or <kbd>T</kbd>, hides the tool bar and its card; remembered between visits.
+- **Blender-style keys and mouse** in the 3D view: <kbd>G</kbd> / <kbd>R</kbd> to move or rotate the picked atoms with axis locks (<kbd>X</kbd> <kbd>Y</kbd> <kbd>Z</kbd>) and typed values, <kbd>A</kbd>, <kbd>L</kbd>, <kbd>H</kbd>, views along x / y / z, middle-drag to turn and Shift+middle-drag to pan.
+- **Molecules panel**: each separate molecule or ion listed, to pick, hide or lock on its own; set the distance between two molecules, pull them apart or push them together, arrange them apart; optional fragment numbering in Gaussian (counterpoise) and ORCA inputs.
+- Fixes: **Import** in the SMILES dialog now also looks up a name or CAS number typed in the PubChem box; the tool bar no longer covers **Rebuild 3D from Sketch**; a ring added on a bond goes to its free side.
+
 ### Job Doctor
 
 - **Write For: Gaussian or ORCA**: corrected inputs and TS guesses can be written for either program, whichever program the log came from (method, basis, dispersion, solvent, cores and memory carried across).

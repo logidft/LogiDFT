@@ -20,7 +20,17 @@ On a Mac, use <kbd>⌘</kbd> for <kbd>Ctrl</kbd>.
 | <kbd>Del</kbd> | Delete the atoms picked in 3D |
 | <kbd>Esc</kbd> | Clear the 3D selection |
 | <kbd>Alt</kbd>+drag | Rotate the 3D view in the Pick and Move tools |
+| <kbd>T</kbd> | Show or hide the 3D tool bar |
+| <kbd>G</kbd> / <kbd>R</kbd> | Move / rotate the picked atoms (then <kbd>X</kbd> <kbd>Y</kbd> <kbd>Z</kbd> for an axis, a number for an exact value, <kbd>Enter</kbd> to apply, <kbd>Esc</kbd> to cancel) |
+| <kbd>A</kbd> / <kbd>Alt</kbd>+<kbd>A</kbd> | Pick all / none in 3D |
+| <kbd>L</kbd> | Pick the molecule under the pointer |
+| <kbd>H</kbd> / <kbd>Alt</kbd>+<kbd>H</kbd> | Hide the picked atoms / show all |
+| <kbd>.</kbd> or <kbd>F</kbd> | Zoom to the picked atoms |
+| <kbd>1</kbd> / <kbd>3</kbd> / <kbd>7</kbd> / <kbd>9</kbd> | View along x / y / z / from the other side |
+| Middle-drag / <kbd>Shift</kbd>+middle-drag | Turn / pan the 3D view |
 | <kbd>Alt</kbd>+click | Grow an atom (Build) or break a bond (Link) |
+
+The 3D keys work with the pointer over the 3D view, not while typing in a field.
 
 ## SI Writer
 

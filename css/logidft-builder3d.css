@@ -86,3 +86,33 @@
 .b3pcmsg{color:var(--tx)}.b3pcmsg.err{color:#f87171}
 .b3pcnote{font-size:11px;color:var(--tx2)}
 .b3tog{background:none;border:0;padding:2px 0;cursor:pointer;width:100%;text-align:left;font-family:inherit}.b3tog span{margin-left:auto}.b3tog:hover{color:var(--tx)}
+
+/* tool bar toggle (T): the bar folds to one button */
+.b3tog{display:inline-grid;place-items:center;width:26px;height:26px;border:0;border-radius:13px;background:transparent;color:var(--tx2);cursor:pointer}
+.b3tog:hover{background:var(--bg6);color:var(--hi)}
+.b3tog .ic{width:15px;height:15px}
+.b3sep{width:1px;align-self:stretch;margin:3px 2px;background:var(--ln)}
+.b3fold .b3pill .b3t,.b3fold .b3pill .b3sep{display:none}
+.b3fold .b3card{display:none}
+/* Molecules panel */
+.b3mols{display:flex;flex-direction:column;gap:3px;max-height:220px;overflow-y:auto;scrollbar-width:thin}
+.b3mol{display:flex;align-items:center;gap:4px;padding:3px 4px;border-radius:4px}
+.b3mol.on{background:rgba(34,211,238,.10)}
+.b3mol .b3b{height:24px}
+.b3mk{min-width:18px;font-size:11px;color:var(--tx2);text-align:right}
+.b3mf{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:var(--tx)}
+.b3mf sub,.b3mf sup{font-size:.75em}
+/* G / R hint */
+.b3hint{position:absolute;left:10px;bottom:10px;z-index:7;max-width:calc(100% - 20px);padding:6px 10px;border-radius:6px;background:rgba(24,28,34,.94);border:1px solid var(--ln);color:var(--tx);font-size:12px;pointer-events:none;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
+.b3hint[hidden]{display:none}
+.b3hint b{color:var(--hi)}
+.b3hint .b3hn{font-family:ui-monospace,Menlo,Consolas,monospace;color:var(--gold,#facc15)}
+.b3hint small{flex-basis:100%;color:var(--tx2)}
+:root[data-theme=light] .b3hint{background:rgba(255,255,255,.96)}
+/* while the "sketch changed" banner shows, the tools sit below it so Rebuild 3D from Sketch can be clicked */
+.b3wrap:has(> .bstale:not([hidden])) .b3pill{top:60px}
+.b3wrap:has(> .bstale:not([hidden])) .b3card{top:98px;max-height:calc(100% - 110px)}
+.b3mol .b3b{padding:0 5px;font-size:11.5px}
+.b3mol [data-x=mol-hide]{min-width:42px}
+.b3mol [data-x=mol-lock]{min-width:52px}
+#b3MolStep{width:58px}

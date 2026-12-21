@@ -381,7 +381,7 @@
         const atoms = modelAtoms().map(a => ({ symbol: a.el, x: a.x, y: a.y, z: a.z }));
         const t0 = atoms.length ? proj([atoms[0].x, atoms[0].y, atoms[0].z]) : null;
         if (!t0 || !t0.every(Number.isFinite)) return '';   // canvas has no size yet
-        const keep = atoms.map(a => !(B.view.hideH && a.symbol === 'H'));
+        const keep = atoms.map((a, i) => !(B.view.hideH && a.symbol === 'H') && !(NS.builder3d && NS.builder3d.isHidden(i)));
         const out = SD.pubDraw(atoms, keep, B.g.bonds.map(b => ({ a: b.a, b: b.b })), SD.pubRadius, proj, 'bp' + B.pubVer + '_');
         const P = i => proj([atoms[i].x, atoms[i].y, atoms[i].z]);
         const f = x => x.toFixed(1);
@@ -441,6 +441,7 @@
         if (mode !== 'none' && atoms.length <= 400) {
             atoms.forEach((a, i) => {
                 if (B.view.hideH && a.el === 'H') return;
+                if (NS.builder3d && NS.builder3d.isHidden(i)) return;
                 const text = mode === 'symbol' ? a.el : mode === 'number' ? String(i + 1) : a.el + (i + 1);
                 v.addLabel(text, { position: { x: a.x, y: a.y, z: a.z }, fontSize: 12, fontColor: light ? '#0f172a' : '#e2e8f0', backgroundColor: light ? '#f8fafc' : '#0f172a', backgroundOpacity: 0.6, borderThickness: 0, showBackground: true, inFront: true, alignment: 'center' });
             });
@@ -573,6 +574,8 @@ ${plan && plan.ring ? '<div class="bhint">The rest of the molecule is relaxed au
 <p class="bhint">The scan starts from the geometry shown now, so set the starting value under Edit geometry first.</p>`;
     }
 
+    /** Molecules numbered as fragments (3D Builder, Molecules panel), when that is switched on. */
+    const fragText = (text, prog) => (NS.builder3d && NS.builder3d.fragInput ? NS.builder3d.fragInput(text, prog) : text);
     function inputOptions() {
         const e = B.exp;
         return { program: e.program, job: e.job, functional: e.functional, basis: e.basis, dispersion: e.dispersion, solvent: e.solvent, solvModel: e.solvModel, charge: e.charge, mult: e.mult, nproc: e.nproc, memGB: e.memGB, name: e.name, reference: e.reference, brokenSym: e.brokenSym, ecp: e.ecp, nstates: e.nstates, ircPoints: e.ircPoints, nbo: e.nbo, extra: e.extra, title: (B.g ? C.formulaOf(B.g.atoms) : '') + ' | LogiDFT Builder', coord: exportCoord() };
@@ -583,6 +586,7 @@ ${plan && plan.ring ? '<div class="bhint">The rest of the molecule is relaxed au
         const warn = $('#bxWarn');
         if (!B.g) { out.textContent = ''; warn.hidden = true; $('#bxFile').textContent = ''; return; }
         const r = I.buildInput(inputOptions(), modelAtoms());
+        r.text = fragText(r.text, B.exp.program);
         out.textContent = r.text;
         B.lastInput = r;
         $('#bxFile').textContent = r.filename;
@@ -601,6 +605,7 @@ ${plan && plan.ring ? '<div class="bhint">The rest of the molecule is relaxed au
         const spBox = $('#bxSpOut');
         if (spOk && e.spOn) {
             const s = I.buildSPInput(inputOptions(), modelAtoms(), { functional: e.spFn, basis: e.spBasis, solvent: e.spSolv });
+            s.text = fragText(s.text, B.exp.program);
             B.lastSP = s;
             spBox.hidden = false;
             $('#bxSpPre').textContent = s.text;
@@ -1043,7 +1048,7 @@ ${plan && plan.ring ? '<div class="bhint">The rest of the molecule is relaxed au
         let text, warnings = [], mime = 'text/plain';
         if (kind === 'gaussian' || kind === 'orca') {
             const r = I.buildInput(Object.assign(inputOptions(), { program: kind, name: base, ext }), atoms);
-            text = r.text; warnings = r.warnings;
+            text = fragText(r.text, kind); warnings = r.warnings;
         } else if (kind === 'xyz') text = C.toXYZ(atoms, `${C.formulaOf(B.g.atoms)} | LogiDFT Builder`);
         else if (kind === 'mol') text = C.toMol(atoms, bonds, title);
         else if (kind === 'sdf') text = F.toSDF(atoms, bonds, title);

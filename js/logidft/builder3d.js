@@ -21,13 +21,15 @@
     const RAD = Math.PI / 180;
     let A = null, B = null, C = null, E = null, F = null;
 
+    const ACT_EXTRA = {};
     const S = {
         tool: 'measure', panel: null, min: false,
         pick: new Set(), pend: [], mon: [], fixed: new Set(),
         auto: false, kind: 'el', el: 'C', frag: 'g:0', order: 1, linkMode: 'bond', smaller: false,
         redo: [], redoAt: -1, orig: null, frags: [], fragCache: new Map(), gref: null, ver: 0,
         coordTab: 'xyz', coordText: null, tol: 0.1, sym: null, symShow: new Set(), symX: null,
-        layers: [], heavyAlign: true, hover3d: false, opt: null
+        layers: [], heavyAlign: true, hover3d: false, opt: null,
+        fold: false, hide: new Set(), lock: new Set(), hlN: -1, modal: null, mid: null, mx: 0, my: 0, fragOn: false, molStep: 0.5
     };
     const LAYER_TINTS = [['#a855f7', 'Purple'], ['#f97316', 'Orange'], ['#14b8a6', 'Teal'], ['#ec4899', 'Pink'], ['#64748b', 'Grey'], ['el', 'Element colours']];
     const PICK = '#22d3ee', PEND = '#a78bfa', MON = '#0ea5e9';
@@ -40,6 +42,7 @@
         build: '<circle cx="9" cy="14" r="5"/><path d="M18 3v8M14 7h8"/>',
         link: '<circle cx="6" cy="18" r="3"/><circle cx="18" cy="6" r="3"/><path d="M8.2 15.8l7.6-7.6"/>',
         gauge: '<path d="M4 19a8 8 0 1116 0M12 19l4-6"/><path d="M7 12l1 1M12 9v1.5M17 12l-1 1"/>',
+        tools: '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/>',
         undo: '<path d="M9 14L4 9l5-5M4 9h11a5 5 0 010 10h-3"/>', redo: '<path d="M15 14l5-5-5-5M20 9H9a5 5 0 000 10h3"/>'
     };
     const ic = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICON[n]}</svg>`;
@@ -425,7 +428,7 @@
         const ix = qw * x + qy * z - qz * y, iy = qw * y + qz * x - qx * z, iz = qw * z + qx * y - qy * x, iw = -qx * x - qy * y - qz * z;
         return M.unit([ix * qw + iw * -qx + iy * -qz - iz * -qy, iy * qw + iw * -qy + iz * -qx - ix * -qz, iz * qw + iw * -qz + ix * -qy - iy * -qx]);
     }
-    const shown = i => !(B.view.hideH && B.g.atoms[i].el === 'H');
+    const shown = i => !(B.view.hideH && B.g.atoms[i].el === 'H') && !isHidden(i);
     function hitAtom(cx, cy) {
         if (!B.g || !viewer()) return -1;
         const n = nAt(), pts = []; for (let i = 0; i < n; i++) pts.push(P(i));
@@ -451,18 +454,25 @@
     // ------------------------------------------------------------------ mouse
     function host() { return $('#b3d'); }
     function onDown(e) {
-        if (e.button !== 0 || !inBuilder()) return;
+        if (!inBuilder()) return;
+        if (S.modal) { e.preventDefault(); e.stopPropagation(); if (e.button === 0) modalEnd(true); else if (e.button === 2) modalEnd(false); return; }
+        if (e.button === 1 && B.g) { e.preventDefault(); e.stopPropagation(); S.mid = { x: e.clientX, y: e.clientY, pan: e.shiftKey }; return; }
+        if (e.button !== 0) return;
         S.down = { x: e.clientX, y: e.clientY, alt: e.altKey, shift: e.shiftKey };
         if (e.altKey && (S.tool === 'pick' || S.tool === 'move')) return;   // Alt-drag rotates the view
         if (S.tool === 'pick' && B.g) { e.stopPropagation(); e.preventDefault(); S.drag = { kind: 'lasso', pts: [[e.clientX, e.clientY]], add: e.shiftKey }; }
         else if (S.tool === 'move' && B.g) {
             e.stopPropagation(); e.preventDefault();
-            const atoms = S.pick.size ? Array.from(S.pick) : B.g.atoms.map((_, i) => i);
+            const atoms = movable(S.pick.size ? Array.from(S.pick) : B.g.atoms.map((_, i) => i));
+            if (!atoms.length) { A.toast('These atoms are locked (Molecules panel)', 'info'); return; }
             if (S.opt) S.opt.stop = true;
             S.drag = { kind: e.shiftKey ? 'rot' : 'move', atoms, x0: Float64Array.from(B.x), lx: e.clientX, ly: e.clientY, moved: false };
         }
     }
     function onMove(e) {
+        S.mx = e.clientX; S.my = e.clientY;
+        if (S.modal) { modalUpdate(); return; }
+        if (S.mid) { midDrag(e); return; }
         const d = S.drag; if (!d) return;
         if (d.kind === 'lasso') { d.pts.push([e.clientX, e.clientY]); drawLasso(d.pts); return; }
         const dx = e.clientX - d.lx, dy = e.clientY - d.ly;
@@ -481,6 +491,8 @@
         A.render3D(false);
     }
     function onUp(e) {
+        if (S.mid && e.button === 1) { S.mid = null; e.preventDefault(); return; }
+        if (S.modal) return;
         const d = S.drag, dn = S.down;
         S.drag = null; S.down = null;
         if (d && d.kind === 'lasso') {
@@ -671,8 +683,9 @@
     function moveAtoms(fn, label) {
         if (!B.g) return;
         if (S.opt) S.opt.stop = true;
+        const atoms = movable(S.pick.size ? Array.from(S.pick) : B.g.atoms.map((_, i) => i));
+        if (!atoms.length) { A.toast('These atoms are locked (Molecules panel)', 'info'); return; }
         pushHist(Float64Array.from(B.x));
-        const atoms = S.pick.size ? Array.from(S.pick) : B.g.atoms.map((_, i) => i);
         atoms.forEach(i => { const p = fn(P(i)); B.x[3 * i] = p[0]; B.x[3 * i + 1] = p[1]; B.x[3 * i + 2] = p[2]; });
         if (S.pick.size) atoms.forEach(i => S.fixed.add(i));
         B.dirty3d = true; B.editBase = null;
@@ -1018,6 +1031,7 @@
         return S.sym.elements.filter(e => S.symShow.has(elKey(e))).map(e => ({ e, c, R }));
     }
     function decorate(v, atoms) {
+        if (hiddenList().length) { try { v.setStyle({ index: hiddenList() }, {}); } catch (e) { /* older 3Dmol */ } }
         if (!B.g) return;
         sync();
         const at = i => ({ x: atoms[i].x, y: atoms[i].y, z: atoms[i].z });
@@ -1087,11 +1101,272 @@
     function tag(x, y, text, col) {
         return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" font-weight="700" fill="#fff" stroke="${col}" stroke-width="5" stroke-linejoin="round" paint-order="stroke">${esc(text)}</text>`;
     }
-    const sig = () => [S.ver, Array.from(S.pick).join(','), S.pend.join(','), S.mon.length, S.layers.map(l => l.vis + ':' + l.op).join(',')].join('|');
+    const sig = () => [S.ver, hiddenList().join(','), Array.from(S.pick).join(','), S.pend.join(','), S.mon.length, S.layers.map(l => l.vis + ':' + l.op).join(',')].join('|');
+
+    // ------------------------------------------------------------------ the tool bar can fold away (T)
+    const FOLD_KEY = 'logidft.builder3d.toolsHidden';
+    function applyFold() {
+        const wrap = $('.b3wrap'); if (wrap) wrap.classList.toggle('b3fold', S.fold);
+        const t = $('#b3Pill [data-fold]');
+        if (t) { const w = S.fold ? 'Show' : 'Hide'; t.title = `${w} the 3D tools (T)`; t.setAttribute('aria-label', `${w} the 3D tools`); t.setAttribute('aria-expanded', String(!S.fold)); }
+    }
+    function setFold(on) {
+        S.fold = !!on; applyFold();
+        try { root.localStorage.setItem(FOLD_KEY, S.fold ? '1' : '0'); } catch (e) { /* storage may be unavailable */ }
+    }
+
+    // ------------------------------------------------------------------ molecules: separate species, hidden and locked atoms
+    /** Hidden and locked atoms belong to the structure they were set on: adding or deleting atoms clears them. */
+    function syncHL() { const n = nAt(); if (S.hlN !== n) { S.hide.clear(); S.lock.clear(); S.hlN = n; } }
+    function isHidden(i) { if (!B || !B.g) return false; syncHL(); return S.hide.has(i); }
+    function hiddenList() { if (!B || !B.g) return []; syncHL(); return Array.from(S.hide).sort((a, b) => a - b); }
+    function movable(list) { syncHL(); return list.filter(i => !S.lock.has(i)); }
+    /** The separate molecules and ions, as lists of atom numbers, in the order their first atom was drawn. */
+    function components() {
+        if (!B || !B.g) return [];
+        const n = nAt(), seen = new Uint8Array(n), out = [];
+        for (let s0 = 0; s0 < n; s0++) {
+            if (seen[s0]) continue;
+            const c = [], st = [s0]; seen[s0] = 1;
+            while (st.length) { const i = st.pop(); c.push(i); B.g.adj[i].forEach(j => { if (!seen[j]) { seen[j] = 1; st.push(j); } }); }
+            out.push(c.sort((a, b) => a - b));
+        }
+        return out;
+    }
+    const subs = t => esc(t).replace(/(\d+)/g, '<sub>$1</sub>');
+    function compCharge(c) { return c.reduce((q, i) => q + (B.g.atoms[i].charge || 0), 0); }
+    function molsBody() {
+        if (!B.g) return '<p class="b3h">Build or open a structure first.</p>';
+        syncHL();
+        const cs = components(), picked = new Set(S.pick);
+        const rows = cs.map((c, k) => {
+            const q = compCharge(c), hid = c.every(i => S.hide.has(i)), lk = c.every(i => S.lock.has(i)), on = c.every(i => picked.has(i));
+            return `<div class="b3mol${on ? ' on' : ''}"><span class="b3mk">${k + 1}</span><span class="b3mf" title="${c.length} atoms">${subs(C.formulaOf(c.map(i => B.g.atoms[i])))}${q ? `<sup>${Math.abs(q) > 1 ? Math.abs(q) : ''}${q > 0 ? '+' : '−'}</sup>` : ''}</span>
+<button type="button" class="b3b${on ? ' on' : ''}" data-x="mol-pick" data-k="${k}" title="Pick this molecule (Shift-click adds it)">Pick</button><button type="button" class="b3b${hid ? ' on' : ''}" data-x="mol-hide" data-k="${k}" title="${hid ? 'Show' : 'Hide'} this molecule">${hid ? 'Show' : 'Hide'}</button><button type="button" class="b3b${lk ? ' on' : ''}" data-x="mol-lock" data-k="${k}" title="${lk ? 'Unlock: it can be moved again' : 'Lock: moving and rotating leave it in place'}">${lk ? 'Locked' : 'Lock'}</button></div>`;
+        }).join('');
+        const two = pairAcross();
+        const pk = pickedComps(cs);
+        return `<p class="b3h">Each separate molecule or ion. Pick one, then move it on its own with the Move tool or with <b>G</b> / <b>R</b> over the view.</p>
+<div class="b3mols">${rows}</div>
+${cs.length < 2 ? '<p class="b3h">Only one molecule here. Add another with <b>SMILES… → Add to the Drawing</b>, or paste its coordinates.</p>' : `
+<div class="b3sub">Distance between two molecules</div>
+${two ? `<div class="b3r b3xyz"><span class="b3l">Atoms ${two[0] + 1} and ${two[1] + 1}</span><input type="number" id="b3MolD" step="0.05" min="0.5" value="${M.dist(P(two[0]), P(two[1])).toFixed(3)}" aria-label="Distance"><span class="b3u">Å</span>${btn('mol-dist', 'Set', 'Moves the molecule of the atom picked last along the line between the two atoms')}</div>`
+        : '<p class="b3h">Pick one atom in each of two molecules (Pick tool) to set the distance between them, e.g. Pd···C for a pre-complex.</p>'}
+<div class="b3sub">Spacing</div>
+<div class="b3r b3xyz">${btn('mol-apart', 'Pull Apart', 'Move the picked molecule away from the others', pk.length ? '' : 'dis')}${btn('mol-closer', 'Push Together', 'Move the picked molecule towards the others', pk.length ? '' : 'dis')}<label>by<input type="number" id="b3MolStep" step="0.1" min="0.05" value="${S.molStep}"></label><span class="b3u">Å</span></div>
+<div class="b3r">${btn('mol-arrange', 'Arrange Apart', 'Spread the molecules so that none are closer than 3 Å to another')}${btn('mol-showall', 'Show All', 'Show every hidden atom (Alt+H)', S.hide.size ? '' : 'dis')}</div>
+<div class="b3sub">Input file</div>
+${chk('b3FragOn', S.fragOn, 'Number the molecules as fragments', 'Gaussian: Fragment=n on each atom, counterpoise=N and a charge / multiplicity for each fragment. ORCA: atom(n) labels.')}
+${S.fragOn ? '<p class="b3h">Fragment charges come from the drawn charges and multiplicities from the electron count; check them in the input.</p>' : ''}`}`;
+    }
+    /** Two picked atoms in different molecules, in the order they were picked. */
+    function pairAcross() {
+        if (S.pick.size !== 2 || !B.g) return null;
+        const [a, b] = Array.from(S.pick), cs = components(), ka = cs.findIndex(c => c.includes(a)), kb = cs.findIndex(c => c.includes(b));
+        return ka !== kb ? [a, b] : null;
+    }
+    function pickedComps(cs) { return cs.filter(c => c.some(i => S.pick.has(i))); }
+    function shiftAtoms(list, d) { list.forEach(i => { B.x[3 * i] += d[0]; B.x[3 * i + 1] += d[1]; B.x[3 * i + 2] += d[2]; }); }
+    function molDone(msg) { B.dirty3d = true; B.editBase = null; S.ver++; A.render3D(false); A.updateAll(); renderCard(); if (msg) A.toast(msg, 'success'); }
+    function spaceBy(sign) {
+        const cs = components(), mine = pickedComps(cs); if (!mine.length) return;
+        const step = Math.max(0.05, Math.min(20, parseFloat(val('b3MolStep')) || S.molStep)); S.molStep = step;
+        const rest = cs.filter(c => !mine.includes(c)).flat(); if (!rest.length) return;
+        const moving = mine.map(c => movable(c)).filter(c => c.length);
+        if (!moving.length) { A.toast('The picked molecule is locked', 'info'); return; }
+        if (S.opt) S.opt.stop = true;
+        pushHist(Float64Array.from(B.x));
+        const cr = M.centroid(rest.map(P));
+        moving.forEach(c => { let u = M.sub(M.centroid(c.map(P)), cr); if (M.norm(u) < 1e-6) u = [1, 0, 0]; shiftAtoms(c, M.mul(M.unit(u), sign * step)); });
+        molDone();
+    }
+    function arrangeApart() {
+        const cs = components(); if (cs.length < 2) return;
+        if (S.opt) S.opt.stop = true;
+        pushHist(Float64Array.from(B.x));
+        const GAP = 3, order = cs.slice().sort((a, b) => b.length - a.length), placed = [];
+        order.forEach((c, k) => {
+            if (k === 0 || c.every(i => S.lock.has(i))) { placed.push(...c); return; }
+            const atoms = movable(c); if (!atoms.length) { placed.push(...c); return; }
+            let u = M.sub(M.centroid(c.map(P)), M.centroid(placed.map(P)));
+            if (M.norm(u) < 1e-6) { const a = (k * 2.39996); u = [Math.cos(a), Math.sin(a), 0.3]; }
+            u = M.unit(u);
+            const near = () => { let m = Infinity; c.forEach(i => placed.forEach(j => { m = Math.min(m, M.dist(P(i), P(j))); })); return m; };
+            for (let it = 0; it < 400 && near() < GAP; it++) shiftAtoms(atoms, M.mul(u, 0.25));
+            placed.push(...c);
+        });
+        molDone('Molecules spread apart (at least 3 Å between them)');
+    }
+    Object.assign(ACT_EXTRA, {
+        'mol-pick': (b, ev) => { const c = components()[+b.dataset.k]; if (!c) return; if (!(ev && ev.shiftKey)) S.pick.clear(); c.forEach(i => S.pick.add(i)); afterPick(); },
+        'mol-hide': b => { const c = components()[+b.dataset.k]; if (!c) return; syncHL(); const all = c.every(i => S.hide.has(i)); c.forEach(i => { if (all) S.hide.delete(i); else { S.hide.add(i); S.pick.delete(i); } }); afterPick(); },
+        'mol-lock': b => { const c = components()[+b.dataset.k]; if (!c) return; syncHL(); const all = c.every(i => S.lock.has(i)); c.forEach(i => { if (all) S.lock.delete(i); else S.lock.add(i); }); renderCard(); },
+        'mol-showall': () => { S.hide.clear(); afterPick(); },
+        'mol-apart': () => spaceBy(1), 'mol-closer': () => spaceBy(-1),
+        'mol-arrange': () => arrangeApart(),
+        'mol-dist': () => {
+            const two = pairAcross(); if (!two) return;
+            const d = parseFloat(val('b3MolD')); if (!(d > 0.3)) { A.toast('Type a distance in Å', 'error'); return; }
+            const cs = components(); let [a, b] = two;
+            let c = movable(cs.find(x => x.includes(b)));
+            if (!c.length) { [a, b] = [b, a]; c = movable(cs.find(x => x.includes(b))); }
+            if (!c.length) { A.toast('Both molecules are locked', 'info'); return; }
+            let u = M.sub(P(b), P(a)); if (M.norm(u) < 1e-6) u = [1, 0, 0];
+            if (S.opt) S.opt.stop = true;
+            pushHist(Float64Array.from(B.x));
+            shiftAtoms(c, M.mul(M.unit(u), d - M.norm(M.sub(P(b), P(a)))));
+            molDone(`Atoms ${a + 1}···${b + 1} set to ${d.toFixed(3)} Å`);
+        }
+    });
+
+    /** Gaussian / ORCA input from the Builder: the molecules numbered as fragments, when asked for in the Molecules panel. */
+    function fragInput(text, prog) {
+        if (!S.fragOn || !B || !B.g || typeof text !== 'string') return text;
+        const cs = components(); if (cs.length < 2) return text;
+        const n = nAt(), fr = new Array(n); cs.forEach((c, k) => c.forEach(i => { fr[i] = k + 1; }));
+        const L = text.split('\n'), isAtom = l => /^\s*[A-Z][a-z]?\s+[-+]?\d/.test(l);
+        const label = (l, i, f) => l.replace(/^(\s*)([A-Z][a-z]?)(\s+)/, (m, sp, el, gap) => { const t = f(el, fr[i]); return sp + t + ' '.repeat(Math.max(1, gap.length + el.length - t.length)); });
+        if (prog === 'orca') {
+            const s0 = L.findIndex(l => /^\*\s*xyz\s/i.test(l)); if (s0 < 0) return text;
+            for (let i = 0; i < n; i++) if (!isAtom(L[s0 + 1 + i] || '')) return text;
+            for (let i = 0; i < n; i++) L[s0 + 1 + i] = label(L[s0 + 1 + i], i, (el, k) => `${el}(${k})`);
+            return L.join('\n');
+        }
+        const r0 = L.findIndex(l => /^\s*#/.test(l)); if (r0 < 0) return text;
+        const ci = L.findIndex((l, i) => i > r0 && /^\s*-?\d+\s+\d+\s*$/.test(l)); if (ci < 0) return text;
+        for (let i = 0; i < n; i++) if (!isAtom(L[ci + 1 + i] || '')) return text;
+        const [q, m] = L[ci].trim().split(/\s+/).map(Number);
+        const per = cs.map(c => { const qc = compCharge(c), ne = c.reduce((s, i) => s + C.Z(B.g.atoms[i].el), 0) - qc; return [qc, ne % 2 ? 2 : 1]; });
+        const dq = q - per.reduce((s, p) => s + p[0], 0); if (dq) { per[0][0] += dq; per[0][1] = ((cs[0].reduce((s, i) => s + C.Z(B.g.atoms[i].el), 0) - per[0][0]) % 2) ? 2 : 1; }
+        if (!/counterpoise/i.test(L[r0])) L[r0] = L[r0].replace(/\s*$/, '') + ` counterpoise=${cs.length}`;
+        L[ci] = `${q} ${m} ` + per.map(p => `${p[0]} ${p[1]}`).join(' ');
+        for (let i = 0; i < n; i++) L[ci + 1 + i] = label(L[ci + 1 + i], i, (el, k) => `${el}(Fragment=${k})`);
+        return L.join('\n');
+    }
+
+    // ------------------------------------------------------------------ Blender-style keys: G grab, R rotate, X / Y / Z, typed values
+    function hintEl() {
+        let h = $('#b3Hint');
+        if (!h) { const wrap = $('.b3wrap'); if (!wrap) return null; h = doc.createElement('div'); h.id = 'b3Hint'; h.className = 'b3hint'; h.setAttribute('role', 'status'); wrap.appendChild(h); }
+        return h;
+    }
+    function modalStart(kind) {
+        if (!B.g) return;
+        const atoms = movable(S.pick.size ? Array.from(S.pick) : B.g.atoms.map((_, i) => i));
+        if (!atoms.length) { A.toast('These atoms are locked (Molecules panel)', 'info'); return; }
+        if (S.opt) S.opt.stop = true;
+        const x0 = Float64Array.from(B.x);
+        S.modal = { kind, atoms, x0, c: M.centroid(atoms.map(P)), m0: [S.mx, S.my], axis: null, local: false, num: '' };
+        modalUpdate();
+    }
+    function modalAxis(md) {
+        if (!md.axis) return null;
+        const k = 'xyz'.indexOf(md.axis);
+        if (!md.local) return [[1, 0, 0], [0, 1, 0], [0, 0, 1]][k];
+        const X = md.atoms.map(i => [md.x0[3 * i], md.x0[3 * i + 1], md.x0[3 * i + 2]]);
+        if (X.length < 2) return [[1, 0, 0], [0, 1, 0], [0, 0, 1]][k];
+        return M.unit(M.principalAxes(X, X.map(() => 1)).axes[k]);
+    }
+    function modalUpdate() {
+        const md = S.modal; if (!md || !B.g) return;
+        B.x = Float64Array.from(md.x0);
+        const ax = modalAxis(md), num = md.num !== '' && md.num !== '-' ? parseFloat(md.num) : null;
+        const dx = S.mx - md.m0[0], dy = S.my - md.m0[1];
+        let text;
+        if (md.kind === 'grab') {
+            let d;
+            if (ax) {
+                let t = num;
+                if (t === null) { const s = toScreen([md.c, M.add(md.c, ax)]); const v = [s[1][0] - s[0][0], s[1][1] - s[0][1]], L2 = v[0] * v[0] + v[1] * v[1]; t = L2 < 1e-6 ? 0 : (dx * v[0] + dy * v[1]) / L2; }
+                d = M.mul(ax, t);
+            } else d = num !== null ? [num, 0, 0] : screenDelta(md.c, dx, dy);
+            shiftAtoms(md.atoms, d);
+            text = `Move${ax ? ' along ' + md.axis + (md.local ? ' (own axis)' : '') : ''}: ${ax || num !== null ? (ax ? M.dot(d, ax) : d[0]).toFixed(3) + ' Å' : M.norm(d).toFixed(3) + ' Å'}`;
+        } else {
+            const tv = towardViewer(), axis = ax || tv;
+            let ang;
+            if (num !== null) ang = num * RAD;
+            else { const sc = toScreen([md.c])[0], a0 = Math.atan2(md.m0[1] - sc[1], md.m0[0] - sc[0]), a1 = Math.atan2(S.my - sc[1], S.mx - sc[0]); let da = a1 - a0; while (da > Math.PI) da -= 2 * Math.PI; while (da < -Math.PI) da += 2 * Math.PI; ang = -da * (ax ? (M.dot(ax, tv) < 0 ? -1 : 1) : 1); }
+            const R = M.rotMat(axis, ang);
+            md.atoms.forEach(i => { const p = M.add(md.c, M.mv(R, M.sub([md.x0[3 * i], md.x0[3 * i + 1], md.x0[3 * i + 2]], md.c))); B.x[3 * i] = p[0]; B.x[3 * i + 1] = p[1]; B.x[3 * i + 2] = p[2]; });
+            text = `Rotate${ax ? ' about ' + md.axis + (md.local ? ' (own axis)' : '') : ' about the view axis'}: ${(ang / RAD).toFixed(1)}°`;
+        }
+        A.render3D(false);
+        const h = hintEl(); if (h) { h.hidden = false; h.innerHTML = `<b>${esc(text)}</b>${md.num !== '' ? ` <span class="b3hn">${esc(md.num)}</span>` : ''}<small>X / Y / Z: axis (twice: own axis) · type a value · Enter or click: apply · Esc or right-click: cancel</small>`; }
+    }
+    function modalEnd(ok) {
+        const md = S.modal; if (!md) return;
+        S.modal = null;
+        const h = $('#b3Hint'); if (h) h.hidden = true;
+        if (!ok) { B.x = Float64Array.from(md.x0); A.render3D(false); return; }
+        let moved = false; for (let k = 0; k < B.x.length; k++) if (Math.abs(B.x[k] - md.x0[k]) > 1e-9) { moved = true; break; }
+        if (!moved) return;
+        pushHist(md.x0);
+        if (S.pick.size) md.atoms.forEach(i => S.fixed.add(i));
+        B.dirty3d = true; B.editBase = null; A.render3D(false); A.updateAll(); renderCard();
+        if (S.auto) relax({ silent: true });
+    }
+    function modalKey(e) {
+        const md = S.modal, k = e.key;
+        e.preventDefault(); e.stopPropagation();
+        if (k === 'Escape') { modalEnd(false); return; }
+        if (k === 'Enter' || k === ' ') { modalEnd(true); return; }
+        const kl = k.toLowerCase();
+        if (kl === 'x' || kl === 'y' || kl === 'z') {
+            if (md.axis !== kl) { md.axis = kl; md.local = false; }
+            else if (!md.local && md.atoms.length >= 2) md.local = true;
+            else { md.axis = null; md.local = false; }
+        } else if (/^[0-9]$/.test(k) || (k === '.' && !md.num.includes('.'))) md.num += k;
+        else if (k === '-') md.num = md.num.startsWith('-') ? md.num.slice(1) : '-' + md.num;
+        else if (k === 'Backspace') md.num = md.num.slice(0, -1);
+        else if (kl === 'g' || kl === 'r') { const kind = kl === 'g' ? 'grab' : 'rot'; if (kind !== md.kind) { md.kind = kind; md.num = ''; } }
+        else return;
+        modalUpdate();
+    }
+    /** The view from the far side: the current view turned 180° about the screen's vertical axis. */
+    function viewFlip() { const v = viewer(); if (!v) return; try { v.rotate(180, 'vy'); v.render(); } catch (e) { /* ignore */ } }
+    function frameAtoms() {
+        const v = viewer(); if (!v || !B.g) return;
+        const list = (S.pick.size ? Array.from(S.pick) : B.g.atoms.map((_, i) => i)).filter(i => !isHidden(i));
+        try { v.zoomTo(list.length && list.length < nAt() ? { index: list } : {}, 250); } catch (e) { /* ignore */ }
+    }
+    function midDrag(e) {
+        const v = viewer(), d = S.mid; if (!v || !d) return;
+        const dx = e.clientX - d.x, dy = e.clientY - d.y; d.x = e.clientX; d.y = e.clientY;
+        if (!dx && !dy) return;
+        try {
+            if (d.pan || e.shiftKey) v.translate(dx, -dy);
+            else { if (dx) v.rotate(dx * 0.5, 'vy'); if (dy) v.rotate(dy * 0.5, 'vx'); }
+            v.render();
+        } catch (err) { /* ignore */ }
+    }
+    /** Single keys over the 3D view (no Ctrl). Returns true when the key was used. */
+    function viewKey(e) {
+        if (e.ctrlKey || e.metaKey) return false;
+        const k = e.key, kl = k.length === 1 ? k.toLowerCase() : k;
+        if (kl === 't' && !e.altKey) { setFold(!S.fold); return true; }
+        if (!B.g) return false;
+        if (e.altKey) {
+            if (kl === 'a') { S.pick.clear(); afterPick(); return true; }
+            if (kl === 'h') { S.hide.clear(); afterPick(); return true; }
+            return false;
+        }
+        if (kl === 'g') { modalStart('grab'); return true; }
+        if (kl === 'r') { modalStart('rot'); return true; }
+        if (kl === 'a') { B.g.atoms.forEach((_, i) => { if (shown(i)) S.pick.add(i); }); afterPick(); return true; }
+        if (kl === 'l') { const hit = hitAtom(S.mx, S.my); if (hit < 0) return true; molOf(hit).forEach(i => S.pick.add(i)); afterPick(); return true; }
+        if (kl === 'h') { if (!S.pick.size) return true; syncHL(); S.pick.forEach(i => S.hide.add(i)); S.pick.clear(); afterPick(); return true; }
+        if (k === '.' || kl === 'f') { frameAtoms(); return true; }
+        if (k === '1') { viewAlong('x'); return true; }
+        if (k === '3') { viewAlong('y'); return true; }
+        if (k === '7') { viewAlong('z'); return true; }
+        if (k === '9') { viewFlip(); return true; }
+        return false;
+    }
 
     // ------------------------------------------------------------------ markup: tool pill, card, panels
     function pillHTML() {
-        return TOOLS.map(t => `<button type="button" class="b3t${S.tool === t[0] ? ' on' : ''}" data-t3="${t[0]}" title="${esc(t[2])}" aria-label="${esc(t[1])}" aria-pressed="${S.tool === t[0]}">${ic(t[0])}<span>${t[1]}</span></button>`).join('');
+        return `<button type="button" class="b3tog" data-fold title="Hide the 3D tools (T)" aria-label="Hide the 3D tools" aria-expanded="true">${ic('tools')}</button><span class="b3sep" aria-hidden="true"></span>` + TOOLS.map(t => `<button type="button" class="b3t${S.tool === t[0] ? ' on' : ''}" data-t3="${t[0]}" title="${esc(t[2])}" aria-label="${esc(t[1])}" aria-pressed="${S.tool === t[0]}">${ic(t[0])}<span>${t[1]}</span></button>`).join('');
     }
     function fragOptions(selKey) {
         const cats = [];
@@ -1189,9 +1464,10 @@ ${list ? `<div class="b3sub">Elements <span class="b3lnk">${btn('sym-all', 'Show
 <div class="b3r"><span class="b3l">Align on</span><select id="b3Al"><option value="h"${S.heavyAlign ? ' selected' : ''}>heavy atoms</option><option value="a"${S.heavyAlign ? '' : ' selected'}>all atoms</option></select>${btn('ly-alignall', 'Align All', '', S.layers.length && has ? '' : 'dis')}</div>
 ${rows || '<p class="b3h">Overlay conformers, optimisation frames or structures from other programs, superpose them and compare (RMSD). Atoms listed in another order are matched through the bonds.</p>'}`;
         }
+        if (t === 'mols') return molsBody();
         return '';
     }
-    const TITLES = { measure: 'Measure', pick: 'Pick', move: 'Move', build: 'Build', link: 'Link', gauge: 'Gauge', coords: 'Coordinates', sym: 'Symmetry', layers: 'Layers' };
+    const TITLES = { measure: 'Measure', pick: 'Pick', move: 'Move', build: 'Build', link: 'Link', gauge: 'Gauge', coords: 'Coordinates', sym: 'Symmetry', layers: 'Layers', mols: 'Molecules' };
     function renderCard() {
         const card = $('#b3Card'); if (!card || !B) return;
         const t = S.panel || S.tool;
@@ -1328,6 +1604,7 @@ ${S.min ? '' : `<div class="b3cb">${cardBody()}</div>`}`;
         'ly-del': b => { S.layers.splice(+b.dataset.k, 1); S.ver++; A.render3D(false); renderCard(); },
         'pc-go': () => pubchem(false), 'pc-add': () => pubchem(true)
     };
+    Object.assign(ACT, ACT_EXTRA);
 
     // ------------------------------------------------------------------ wiring
     const inBuilder = () => { const a = $('#app'); return a && a.dataset.mode === 'builder'; };
@@ -1336,11 +1613,13 @@ ${S.min ? '' : `<div class="b3cb">${cardBody()}</div>`}`;
         card.addEventListener('click', e => {
             const b = e.target.closest('[data-x]');
             if (!b || b.disabled || b.classList.contains('dis')) return;
-            const f = ACT[b.dataset.x]; if (f) f(b);
+            const f = ACT[b.dataset.x]; if (f) f(b, e);
         });
         card.addEventListener('change', e => {
             const t = e.target;
             if (t.id === 'b3Smaller') { S.smaller = t.checked; if (S.smaller) chooseSmaller(); }
+            else if (t.id === 'b3FragOn') { S.fragOn = t.checked; A.updateAll(); renderCard(); }
+            else if (t.id === 'b3MolStep') { const v = parseFloat(t.value); if (v > 0) S.molStep = Math.min(20, v); }
             else if (t.id === 'b3Auto') { S.auto = t.checked; if (S.auto && B.g) A.toast('Auto-optimise is on: the structure relaxes after each edit', 'info'); }
             else if (t.id === 'b3Frag') { S.kind = 'frag'; S.frag = t.value; renderCard(); }
             else if (t.id === 'b3ElMore') { if (t.value) { S.kind = 'el'; S.el = t.value; renderCard(); } }
@@ -1363,6 +1642,7 @@ ${S.min ? '' : `<div class="b3cb">${cardBody()}</div>`}`;
             else if (t.id === 'b3FrSmi' || t.id === 'b3FrName') ACT['fr-add']();
             else if (/^b3T[xyz]$/.test(t.id)) ACT['mv-t']();
             else if (t.id === 'b3Ra') ACT['mv-r']();
+            else if (t.id === 'b3MolD') ACT['mol-dist']();
             else return;
             e.preventDefault();
         });
@@ -1383,15 +1663,17 @@ ${S.min ? '' : `<div class="b3cb">${cardBody()}</div>`}`;
         const card = doc.createElement('div'); card.className = 'b3card'; card.id = 'b3Card'; card.setAttribute('aria-label', '3D tool controls');
         const lasso = doc.createElementNS('http://www.w3.org/2000/svg', 'svg'); lasso.setAttribute('class', 'b3lasso'); lasso.id = 'b3Lasso';
         wrap.appendChild(pill); wrap.appendChild(card); wrap.appendChild(lasso);
-        pill.addEventListener('click', e => { const b = e.target.closest('[data-t3]'); if (b) setTool(b.dataset.t3); });
+        pill.addEventListener('click', e => { if (e.target.closest('[data-fold]')) { setFold(!S.fold); return; } const b = e.target.closest('[data-t3]'); if (b) { if (S.fold) setFold(false); setTool(b.dataset.t3); } });
+        try { S.fold = root.localStorage.getItem(FOLD_KEY) === '1'; } catch (e) { S.fold = false; }
+        applyFold();
         bindCard();
         // 3D tool bar: Coordinates, Symmetry, Layers
         const bar = $('.b3bar');
         if (bar) {
             const g = doc.createElement('span'); g.className = 'b3g';
-            g.innerHTML = '<button type="button" class="vf-b" data-x3="coords" aria-pressed="false" title="Coordinates: the structure as XYZ, a Z-matrix or a table; edit and apply">Coordinates</button><button type="button" class="vf-b" data-x3="sym" aria-pressed="false" title="Symmetry: point group, symmetry elements, symmetrise">Symmetry</button><button type="button" class="vf-b" data-x3="layers" aria-pressed="false" title="Layers: overlay other structures or conformers, align them and compare (RMSD)">Layers</button>';
+            g.innerHTML = '<button type="button" class="vf-b" data-x3="coords" aria-pressed="false" title="Coordinates: the structure as XYZ, a Z-matrix or a table; edit and apply">Coordinates</button><button type="button" class="vf-b" data-x3="sym" aria-pressed="false" title="Symmetry: point group, symmetry elements, symmetrise">Symmetry</button><button type="button" class="vf-b" data-x3="layers" aria-pressed="false" title="Layers: overlay other structures or conformers, align them and compare (RMSD)">Layers</button><button type="button" class="vf-b" data-x3="mols" aria-pressed="false" title="Molecules: each separate molecule or ion; pick, hide, lock, space them and number them as fragments">Molecules</button>';
             bar.appendChild(g);
-            g.addEventListener('click', e => { const b = e.target.closest('[data-x3]'); if (!b) return; S.panel = S.panel === b.dataset.x3 ? null : b.dataset.x3; S.min = false; S.coordText = null; if (S.panel === 'sym') detectSym(); S.ver++; renderCard(); if (B.g) A.render3D(false); });
+            g.addEventListener('click', e => { const b = e.target.closest('[data-x3]'); if (!b) return; S.panel = S.panel === b.dataset.x3 ? null : b.dataset.x3; if (S.panel && S.fold) setFold(false); S.min = false; S.coordText = null; if (S.panel === 'sym') detectSym(); S.ver++; renderCard(); if (B.g) A.render3D(false); });
         }
         const file = doc.createElement('input'); file.type = 'file'; file.id = 'b3LyFile'; file.hidden = true; file.multiple = true; doc.body.appendChild(file);
         file.addEventListener('change', () => {
@@ -1411,9 +1693,13 @@ ${S.min ? '' : `<div class="b3cb">${cardBody()}</div>`}`;
         root.addEventListener('mouseup', onUp, true);
         wrap.addEventListener('mouseenter', () => { S.hover3d = true; });
         wrap.addEventListener('mouseleave', () => { S.hover3d = false; });
+        h.addEventListener('contextmenu', e => { if (S.modal) e.preventDefault(); }, true);
         doc.addEventListener('keydown', e => {
-            if (!inBuilder() || !S.hover3d) return;
+            if (!inBuilder()) return;
+            if (S.modal) { modalKey(e); return; }
+            if (!S.hover3d) return;
             const t = e.target; if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+            if (viewKey(e)) { e.preventDefault(); e.stopPropagation(); return; }
             const mod = e.ctrlKey || e.metaKey;
             if (mod && e.key.toLowerCase() === 'z' && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); undo(); }
             else if (mod && (e.key.toLowerCase() === 'y' || (e.key.toLowerCase() === 'z' && e.shiftKey))) { e.preventDefault(); e.stopPropagation(); redo(); }
@@ -1481,6 +1767,7 @@ ${S.min ? '' : `<div class="b3cb">${cardBody()}</div>`}`;
         init, decorate, pubDeco, sig, restore, pasteCoords, fileLoaded, saveOptions, origFile, userSmiles,
         onPick: () => S.tool !== 'measure',
         afterMeasurePick: () => { if (S.smaller) chooseSmaller(); if (S.tool === 'measure') renderCard(); },
-        state: S, _edit: edit, _setTool: setTool, _undo: undo, _redo: redo, _act: ACT, _parseCoordLines: parseCoordLines, _relax: relax
+        isHidden, fragInput, comps: components,
+        state: S, _edit: edit, _towardViewer: () => towardViewer(), _setTool: setTool, _undo: undo, _redo: redo, _act: ACT, _parseCoordLines: parseCoordLines, _relax: relax
     };
 })(typeof window !== 'undefined' ? window : globalThis);

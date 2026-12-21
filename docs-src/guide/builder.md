@@ -18,7 +18,7 @@ The **Builder** workspace draws a molecule in 2D, shows it in 3D, edits its geom
 
 ## Editing in 3D
 
-A tool bar over the 3D view edits the structure directly. Every edit is one undo step, and the 2D drawing follows.
+A tool bar over the 3D view edits the structure directly. Every edit is one undo step, and the 2D drawing follows. The spanner button at its left end (or <kbd>T</kbd> over the view) folds the bar and its card away, so the whole molecule is visible; the choice is remembered.
 
 | Tool | What it does |
 | --- | --- |
@@ -30,6 +30,33 @@ A tool bar over the 3D view edits the structure directly. Every edit is one undo
 | **Gauge** | Quick numbers for any 2–4 atoms you click, kept on screen while you edit. |
 
 **Auto-optimise while editing** relaxes the structure after every edit, with MMFF94s (the built-in force field for metals and other atoms MMFF94s does not cover). When atoms you moved are held in place, the built-in force field is used, as it can keep them fixed. **Relax** does the same on demand. In Pick and Move, Alt-drag rotates the view.
+
+### Keys and mouse, Blender style
+
+With the pointer over the 3D view:
+
+| Keys | What they do |
+| --- | --- |
+| <kbd>G</kbd> | Move the picked atoms (or everything) with the mouse. Then <kbd>X</kbd>, <kbd>Y</kbd> or <kbd>Z</kbd> keeps the move on that axis (press it again for the molecule's own axis), and a typed number gives the exact distance: <kbd>G</kbd> <kbd>X</kbd> `1.5` <kbd>Enter</kbd> moves 1.5 Å along x. |
+| <kbd>R</kbd> | Rotate the picked atoms about their centre, the same way: <kbd>R</kbd> <kbd>Z</kbd> `90` <kbd>Enter</kbd> turns them 90° about z. |
+| <kbd>Enter</kbd> or click / <kbd>Esc</kbd> or right-click | Apply / cancel the move or rotation |
+| <kbd>A</kbd> / <kbd>Alt</kbd>+<kbd>A</kbd> | Pick all / pick none |
+| <kbd>L</kbd> | Pick the whole molecule under the pointer |
+| <kbd>H</kbd> / <kbd>Alt</kbd>+<kbd>H</kbd> | Hide the picked atoms / show everything |
+| <kbd>.</kbd> or <kbd>F</kbd> | Zoom to the picked atoms |
+| <kbd>1</kbd> / <kbd>3</kbd> / <kbd>7</kbd> / <kbd>9</kbd> | View along x / y / z; look from the other side |
+| Middle-drag / <kbd>Shift</kbd>+middle-drag | Turn / pan the view |
+
+### Several molecules
+
+**Molecules** (below the 3D view) lists each separate molecule or ion — a substrate, a catalyst, a counter-ion, a solvent molecule — with its formula. For each one:
+
+- **Pick** picks it (Shift-click adds it), so the Move tool or <kbd>G</kbd> / <kbd>R</kbd> moves only that molecule.
+- **Hide** takes it out of view; **Lock** keeps it in place while you move the others.
+
+Pick one atom in each of two molecules to set the **distance between them** (for example Pd···C when building a pre-complex); the molecule of the atom picked last moves. **Pull Apart** and **Push Together** move the picked molecule away from or towards the others, and **Arrange Apart** spreads them so that none is closer than 3 Å to another.
+
+**Number the molecules as fragments** writes them as fragments in the input: for Gaussian, `Fragment=n` on each atom, `counterpoise=N` and a charge and multiplicity for each fragment (from the drawn charges; check them); for ORCA, `C(1)`-style labels. Hidden and locked atoms are cleared when atoms are added or deleted.
 
 **My Fragments** saves your own groups — from SMILES, from atoms picked in 3D, or from a selection in the 2D drawing — and lists them in the Build tool and the 2D **Group** list.
 
