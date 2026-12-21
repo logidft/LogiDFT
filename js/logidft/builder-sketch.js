@@ -371,10 +371,20 @@
                 const mxp = (A.x + B.x) / 2, myp = (A.y + B.y) / 2;
                 const dx = B.x - A.x, dy = B.y - A.y, l = Math.hypot(dx, dy) || 1;
                 let nx = -dy / l, ny = dx / l;
-                // pick the side that has fewer atoms
+                // pick the side where the new ring's atoms stay clear of the existing atoms (never on top of a ring)
                 const ap = 1 / (2 * Math.tan(Math.PI / n));
-                const sideScore = s => this.mol.atoms.reduce((c, o) => (Math.hypot(o.x - (mxp + s * nx * ap), o.y - (myp + s * ny * ap)) < R * 0.9 ? c + 1 : c), 0);
-                const s = sideScore(1) <= sideScore(-1) ? 1 : -1;
+                const crowd = s => {
+                    const qx = mxp + s * nx * ap, qy = myp + s * ny * ap, q0 = Math.atan2(B.y - qy, B.x - qx), q1 = Math.atan2(A.y - qy, A.x - qx);
+                    const st = (((((q1 - q0 + 3 * Math.PI) % (2 * Math.PI)) - Math.PI) > 0) ? -1 : 1) * 2 * Math.PI / n;
+                    let pen = 0;
+                    for (let k = 1; k < n - 1; k++) {
+                        const vx = qx + R * Math.cos(q0 + st * k), vy = qy + R * Math.sin(q0 + st * k);
+                        this.mol.atoms.forEach((o, i) => { if (i !== b.a && i !== b.b) pen += 1 / (Math.hypot(o.x - vx, o.y - vy) ** 2 + 0.05); });
+                    }
+                    this.mol.atoms.forEach((o, i) => { if (i !== b.a && i !== b.b) pen += 1 / (Math.hypot(o.x - qx, o.y - qy) ** 2 + 0.05); });
+                    return pen;
+                };
+                const s = crowd(1) <= crowd(-1) ? 1 : -1;
                 const cx = mxp + s * nx * ap, cy = myp + s * ny * ap;
                 const ids = [b.a, b.b];
                 const sharedHasDouble = this.mol.bonds.some(o => o.order >= 2 && (o.a === b.a || o.b === b.a || o.a === b.b || o.b === b.b));
