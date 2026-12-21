@@ -7,6 +7,15 @@
 }
 .dark {
   --vp-home-hero-name-background: linear-gradient(100deg, #facc15 15%, #7b93ff 75%);
+  /* page background #181c22 (cool near-black, like the logo tile), with matching surfaces */
+  --vp-c-bg: #181c22;
+  --vp-c-bg-alt: #13161b;
+  --vp-c-bg-elv: #1e232a;
+  --vp-c-bg-soft: #1f242c;
+  --vp-nav-bg-color: #181c22;
+  --vp-local-nav-bg-color: #181c22;
+  --vp-sidebar-bg-color: #13161b;
+  --vp-code-block-bg: #13161b;
 }
 @media (min-width: 640px) { :root { --vp-home-hero-image-filter: blur(72px); } }
 @media (min-width: 960px) { :root { --vp-home-hero-image-filter: blur(88px); } }
