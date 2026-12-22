@@ -42,7 +42,9 @@ The CAS No. field is checked: a number whose check digit does not match is flagg
 
 ## Spectra
 
-Drop spectrum pictures (PNG, JPEG, PDF pages) on a compound, or paste one copied from MestReNova with <kbd>Ctrl</kbd>+<kbd>V</kbd>. Each spectrum gets a caption and a link from its compound; see [Spectra links and checks](./si-checks).
+Drop spectrum pictures (PNG, JPEG, PDF pages) on a compound, or paste one copied from MestReNova with <kbd>Ctrl</kbd>+<kbd>V</kbd>. Each spectrum gets a caption and a link from its compound (**View ¹H**, **View ¹³C** …); a compound's HPLC traces, racemic and enantioenriched, share one **View HPLC** link. See [Spectra links and checks](./si-checks).
+
+To give HPLC and SFC traces their own section after the NMR spectra (racemate first), tick **HPLC traces in their own section** in the Links tab. It is ticked for a Word SI imported with HPLC traces; untick it to show the traces with the other spectra.
 
 ## Paragraphs, figures and tables
 

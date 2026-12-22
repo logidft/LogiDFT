@@ -53,7 +53,8 @@
                 journal: 'acs', refStyle: 'acs', hrmsTolPpm: 5, eaTol: 0.4,
                 // spectra pages and the links between them and the compound entries
                 linkMode: 'type', linkLook: 'button', linkColor: '', backColor: '', linkLabel: 'View {type}', backLink: true, backLabel: 'View Procedure', dftFromAnalyse: true, dict: [], spell: true, rxLive: true,
-                captionNMR: '{type} ({freq} MHz, {solvent}) spectra of compound {id}.', captionOther: '{type} of compound {id}.', perPage: 2
+                captionNMR: '{type} ({freq} MHz, {solvent}) spectra of compound {id}.', captionOther: '{type} of compound {id}.', perPage: 2,
+                hplcSection: false   // HPLC and SFC traces in their own section after the NMR spectra
             },
             style: SIW.style ? SIW.style.preset('acs') : null,
             sections: SECTION_DEFAULTS.map(([title, kind]) => ({ id: uid('s'), title, kind, blocks: [] })),
@@ -171,6 +172,15 @@
     }
     const toJSON = P => JSON.stringify(P, null, 1);
 
-    SIW.model = { KEY, VERSION, ROLES, uid, cleanReview, newProject, newCompound, compoundById, sectionOf, sectionNumber, refNumber, orderedCompounds,
+    const isHPLC = t => t === 'hplc' || t === 'hplcrac';
+    /** The HPLC section follows the setting: added after the spectra section when on, removed when off. */
+    function syncHplcSection(p, title) {
+        const at = p.sections.findIndex(s => s.kind === 'hplc');
+        if (p.settings.hplcSection && at < 0) {
+            const sp = p.sections.findIndex(s => s.kind === 'spectra');
+            p.sections.splice(sp < 0 ? p.sections.length : sp + 1, 0, { id: uid('s'), title: title || 'HPLC Traces', kind: 'hplc', blocks: [] });
+        } else if (!p.settings.hplcSection && at >= 0) p.sections.splice(at, 1);
+    }
+    SIW.model = { KEY, isHPLC, syncHplcSection, VERSION, ROLES, uid, cleanReview, newProject, newCompound, compoundById, sectionOf, sectionNumber, refNumber, orderedCompounds,
         addCompound, renameCompound, removeCompound, upgrade, load, save, fromJSON, toJSON };
 })(typeof window !== 'undefined' ? window : globalThis);

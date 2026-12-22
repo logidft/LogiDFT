@@ -13,7 +13,8 @@ SI Writer can read an existing SI written in Word (`.docx`) and turn it into an 
 | Tables (merged cells, shading, coloured text) | Tables |
 | Pictures and ChemDraw drawings | Figures, compound schemes and table pictures |
 | Spectra and their captions | Spectra, matched to their compound and type |
-| "View Spectra" / "View Procedure" links | Spectra links, with their label and colour |
+| "View Spectra" / "View Procedure" links | Removed from the text; each entry gets one link per spectrum (**View ¹H**, **View ¹³C**, **View HPLC** …) in the document's link colour |
+| HPLC / SFC traces | Their own section after the NMR spectra, racemate first |
 | Cartesian coordinates | Compact coordinate blocks |
 | Short centred labels (e.g. under DFT structures) | Centred labels |
 | References | Numbered references |

@@ -578,7 +578,8 @@
     }
 
     // ------------------------------------------------------------------ the whole document
-    const SPECTRA_HEAD = /(nmr|hplc|sfc|ir)\s+spectr|copies\s+of|spectra\s+of|spectral\s+data|^spectra$|chromatograms/i;
+    const SPECTRA_HEAD = /(nmr|hplc|sfc|ir)\s+spectr|copies\s+of|spectra\s+of|spectral\s+data|^spectra$|chromatograms|\b(hplc|sfc)\s+(traces?|chromatogra\w*)\b/i;
+    const HPLC_HEAD = /\b(hplc|sfc|chromatogra\w*)\b/i;
     const REF_HEAD = /^(references|references and notes|notes and references|bibliography|literature)\b/i;
     // an unnumbered bold heading that starts the body rather than the title page
     const FRONT_END = /^(experimental(\s+(section|part|details|procedures?))?|general(\s+(information|methods?|remarks|considerations|experimental|procedures?))?|materials(\s+and\s+methods)?|methods|instrumentation|synthesis\b|preparation\b|characteri[sz]ation|(table\s+of\s+)?contents|references|copies\s+of|nmr\s+spectra|computational|x-ray|crystallograph)/i;
@@ -773,9 +774,9 @@
                 let level = h.level;
                 if (level === 0) level = (sec && P.sections.length && !REF_HEAD.test(h.text) && !SPECTRA_HEAD.test(h.text)) ? 2 : 1;
                 if (level === 1 || REF_HEAD.test(h.text) || SPECTRA_HEAD.test(h.text)) {
-                    const kind = REF_HEAD.test(h.text) ? 'refs' : SPECTRA_HEAD.test(h.text) ? 'spectra' : '';
+                    const kind = REF_HEAD.test(h.text) ? 'refs' : SPECTRA_HEAD.test(h.text) ? (HPLC_HEAD.test(h.text) && !/\bnmr\b/i.test(h.text) ? 'hplc' : 'spectra') : '';
                     sec = secOf(h.text.replace(/^\d+(\.\d+)*\.?\s+/, ''), kind);
-                    inRefs = kind === 'refs'; inSpectra = kind === 'spectra'; cur = null;
+                    inRefs = kind === 'refs'; inSpectra = kind === 'spectra' || kind === 'hplc'; cur = null;
                 } else { ensureSec().blocks.push({ id: M.uid('b'), type: 'h2', text: h.text }); cur = null; }
                 continue;
             }
@@ -900,8 +901,8 @@
         // ---- the look of the document's links: "View Spectra" (one) or "View ¹H NMR" (per type), its colour, the back link's label
         if (navLook.spectra) {
             const lt = navLook.spectra.text.trim();
-            if (/\b(NMR|1H|13C|¹H|¹³C|HPLC|IR)\b/i.test(lt)) P.settings.linkMode = 'type';
-            else if (lt) { P.settings.linkMode = 'one'; P.settings.linkLabel = lt; }
+            // the old links themselves are not kept: each entry gets one link per spectrum (View ¹H, View ¹³C, View HPLC …)
+            if (lt) P.settings.linkMode = 'type';
             if (navLook.spectra.shd) P.settings.linkColor = '#' + navLook.spectra.shd.toLowerCase();
             P.settings.linkLook = navLook.spectra.shd ? 'button' : 'text';
         }
@@ -915,6 +916,15 @@
         if (!P.sections.length) P.sections.push({ id: M.uid('s'), title: 'Characterization Data', kind: '', blocks: [] });
         if (!P.sections.some(s => s.kind === 'refs')) { const at = P.sections.findIndex(s => s.kind === 'spectra'); P.sections.splice(at < 0 ? P.sections.length : at, 0, { id: M.uid('s'), title: 'References', kind: 'refs', blocks: [] }); }
         if (!P.sections.some(s => s.kind === 'spectra')) P.sections.push({ id: M.uid('s'), title: 'NMR Spectra', kind: 'spectra', blocks: [] });
+        // HPLC / SFC traces: their own section after the NMR spectra (the document's own heading, if it had one)
+        const hplcAt = P.sections.findIndex(s => s.kind === 'hplc');
+        if (hplcAt >= 0 || images.some(x => M.isHPLC(x.type))) {
+            P.settings.hplcSection = true;
+            const hs = hplcAt >= 0 ? P.sections.splice(hplcAt, 1)[0] : null;
+            P.sections.filter(s => s.kind === 'hplc').forEach(s => P.sections.splice(P.sections.indexOf(s), 1));
+            const sp = P.sections.findIndex(s => s.kind === 'spectra');
+            P.sections.splice(sp + 1, 0, hs || { id: M.uid('s'), title: 'HPLC Traces', kind: 'hplc', blocks: [] });
+        }
 
         // ---- report
         const withData = P.compounds.filter(c => c.data.h1.peaks.length || c.data.c13.peaks.length).length;
