@@ -890,3 +890,10 @@ svg.ic.gh{fill:currentColor;stroke:none;width:17px;height:17px}
 .vp.bglight .vh .cf-l,.vp.bglight .vh .muted{color:#4b5563}
 :root:not([data-theme=light]) ::placeholder{color:#8a919c;opacity:1}
 :root[data-theme=light] ::placeholder{color:#6b6b6b;opacity:1}
+/* Energy Profile tab: the same look in every browser (Safari / WebKit draws native menus white, Firefox puts the
+   number arrows over the value) */
+.erow select,#profPanel .drop.form select{-webkit-appearance:none;-moz-appearance:none;appearance:none;padding-right:20px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23939aa6' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 6px center;background-size:10px 6px}
+.erow select option,#profPanel .drop.form select option{background:var(--bg3);color:var(--tx)}
+:root[data-theme=light] .erow select option,:root[data-theme=light] #profPanel .drop.form select option{background:#fff;color:#111}
+.erow input[type=number]{-moz-appearance:textfield;appearance:textfield;text-align:center}
+.erow input[type=number]::-webkit-inner-spin-button,.erow input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
