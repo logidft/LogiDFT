@@ -20,6 +20,15 @@ SI Writer can read an existing SI written in Word (`.docx`) and turn it into an 
 
 ChemDraw and MestReNova pictures (EMF / WMF) are drawn so they show in the pages. A structure floating over a spectrum is combined with it.
 
+## The author's data is never changed
+
+When a Word SI is imported for review, nothing the author wrote is changed silently:
+
+- The yield, mass and mmol of a compound come from the sentence that names the product ("… to afford **5c** as a white solid (52 mg, 0.20 mmol, 40%)"), never from a reagent ("NaH (…, 60% dispersion)") or an earlier step. That sentence is printed as the author wrote it, notes such as "3:1 rr, after two columns" included.
+- Notes after an NMR list ("C-3 not observed", "\*\*Two signals overlap", "(two rotamers)") are kept with every peak. A sentence saying that the data agree with the literature marks the compound as known, with its reference.
+- A data line that cannot be read in full (a missing comma or bracket, a typo such as "1650 (s0" or "calcd. for." or an HRMS formula that does not fit the ion) is printed exactly as written, and the import report lists it for checking.
+- The brackets around "(See Spectra)" links go with the link, and a contents page typed without dot leaders ("General Methods S2") is not read as a section.
+
 ## Editable ChemDraw and MestReNova objects
 
 The original ChemDraw and MestReNova objects are kept with the pictures. In the exported Word file they are embedded again, so double-clicking a scheme opens ChemDraw and double-clicking a spectrum opens MestReNova. Structures that floated over a spectrum float over it again, each editable on its own.

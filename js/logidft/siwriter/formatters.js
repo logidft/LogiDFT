@@ -153,8 +153,8 @@
      * Returns { nuc, freq, solvent, peaks: [{shift, shift2, mult, J: [], n, note}], unread: [text] }.
      */
     function parsePeakList(text, nucHint) {
-        let s = String(text || '').replace(/\r?\n/g, ' ').replace(/\s+/g, ' ').trim();
-        const res = { nuc: nucHint || '', freq: '', solvent: '', peaks: [], unread: [] };
+        let s = String(text || '').replace(/\r?\n/g, ' ').replace(/\s+/g, ' ').replace(/\(\s*\)/g, ' ').replace(/\s+/g, ' ').trim();
+        const res = { nuc: nucHint || '', freq: '', solvent: '', peaks: [], unread: [], body: '' };
         const head = /(?:(\d{1,2})\s*([A-Z][a-z]?)|([¹²³⁴⁵⁶⁷⁸⁹⁰]+)\s*([A-Z][a-z]?))\s*\{?\s*\}?\s*NMR\s*\(([^)]*)\)\s*[:,]?\s*/i.exec(s);
         if (head) {
             const sup = head[3] ? head[3].replace(/[¹²³⁴⁵⁶⁷⁸⁹⁰]/g, d => String('⁰¹²³⁴⁵⁶⁷⁸⁹'.indexOf(d))) : '';
@@ -167,14 +167,17 @@
             });
             s = s.slice(head.index + head[0].length);
         }
-        s = s.replace(/^.*?(?:δ\s*)+/, '').replace(/^delta\s*=?\s*/i, '').replace(/\s*ppm\.?\s*$/i, '');
-        // a sentence after the list ("… 14.2. One carbon was not observed.") is kept as a note
-        const tail = /\.\s+([A-Z][^()]*?)\.?\s*$/.exec(s);
-        if (tail && !/^\d/.test(tail[1]) && /\b(not|resolved|overlap|observed|visible|obscured|broad|signals?|carbons?|protons?|peaks?|isomer|rotamer|mixture|ratio)\b/i.test(tail[1])) { res.tail = tail[1].trim() + '.'; s = s.slice(0, tail.index); }
+        s = s.replace(/^.*?(?:δ\s*[:=]?\s*)+/, '').replace(/^delta\s*[:=]?\s*/i, '').replace(/\s*ppm\.?\s*$/i, '');
+        res.body = s.replace(/\s*ppm\.?\s*$/i, '').trim();
+        // whatever follows the list after a full stop ("… 21.0. One carbon was not observed.", "**Two signals …",
+        // "(two rotamers)", "Data agree with the literature.[7]") is kept, word for word, as a note
+        const tail = /\.\s+(?=[*(\[A-Z])(?!\(\s*[\d.]+\s*[,)])/.exec(s);
+        if (tail) { const t2 = s.slice(tail.index + 1).trim(); if (t2 && !/^\d/.test(t2)) { res.tail = t2; s = s.slice(0, tail.index); } }
         s = s.replace(/[.;]\s*$/, '');
         const isH = (res.nuc || 'h1') === 'h1';
         splitTop(s).forEach(item => {
-            const m = /^(-?\d+(?:\.\d+)?)(?:\s*(?:[–—-]|to)\s*(-?\d+(?:\.\d+)?))?\s*(?:\((.*)\))?\s*$/.exec(item.replace(/\u2212/g, '-'));
+            // a minus written as an en dash or with a space ("– 64.3", "- 104.5") at the start of a value
+            const m = /^(-?\d+(?:\.\d+)?)(?:\s*(?:[–—-]|to)\s*(-?\d+(?:\.\d+)?))?\s*(?:\((.*)\))?\s*$/.exec(item.replace(/\u2212/g, '-').replace(/^[–—-]\s*(?=\d)/, '-').replace(/([–—-]|to)\s*[–—]\s*(?=\d)/, '$1 -'));
             if (!m) { res.unread.push(item); return; }
             const p = { shift: m[1], shift2: m[2] || '', mult: '', J: [], n: '', note: '' };
             if (m[3]) {
@@ -201,13 +204,20 @@
         const head = 'TLC' + (t.eluent || t.ratio ? ` (${[t.eluent, t.ratio ? t.ratio + ' v/v' : ''].filter(Boolean).join(', ')})` : '') + ':';
         return merge(join(label(head), [run(' R'), run('f', { sub: true }), run(' = ' + t.rf)], t.stain ? join([run(', ')], chemRuns(t.stain)) : [], [run('.')]));
     }
+    /** A data line kept as the author wrote it (it could not be read in full): the label in bold, the rest as written. */
+    function rawLineRuns(text) {
+        const t = String(text || '').trim(); if (!t) return null;
+        const m = /^([^:]{1,60}:)\s*/.exec(t);
+        return m ? merge(join(label(m[1]), [run(' ')], chemRuns(t.slice(m[0].length)))) : merge(chemRuns(t));
+    }
     function irRuns(ir) {
         const bands = ((ir && ir.bands) || []).filter(b => String(b.v || '').trim());
-        if (!bands.length) return null;
+        if (!bands.length) return ir && ir.raw ? rawLineRuns(ir.raw) : null;
         const body = bands.map(b => String(b.v).trim() + (b.i ? ` (${b.i})` : '')).join(', ');
         return merge(join(label(`IR (${(ir && ir.mode) || 'Neat'}):`), [run(' '), run('\u03bd\u0303', { cls: 'sw-nu' }), run(' ' + body + ' cm'), run(MINUS + '1', { sup: true }), run('.')]));
     }
     function hrmsRuns(h, chem) {
+        if (h && h.raw && !String(h.formula || '').trim()) return rawLineRuns(h.raw);
         if (!h || !String(h.formula || '').trim()) return null;
         const r = chem.hrms(h.formula, h.adduct || '[M+H]+', { electron: !!h.electron });
         const calc = h.calcd && String(h.calcd).trim() ? String(h.calcd).trim() : (r.ok ? r.mz.toFixed(4) : '?');

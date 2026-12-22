@@ -159,6 +159,14 @@
             const navLinks = [];
             nav.forEach(r => { const last = navLinks[navLinks.length - 1]; if (last && last.to === r.link.slice(1)) { last.text += r.t; last.shd = last.shd || r.shd; } else navLinks.push({ to: r.link.slice(1), text: r.t, shd: r.shd, color: r.color }); });
             navLinks.forEach(n => { n.text = n.text.replace(/[\u200b\u2060\ufeff]/g, '').replace(/^[\s.·_\-]+|[\s.·_\-]+$/g, ''); });
+            if (navLinks.length) {   // the brackets around the link ("(See Spectra)") go with it
+                for (let k = 0; k < runs.length; k++) {
+                    runs[k] = Object.assign({}, runs[k], { t: runs[k].t.replace(/\s*\(\s*\)/g, '') });
+                    const nx = runs[k + 1];
+                    if (nx && /\(\s*$/.test(runs[k].t) && /^\s*\)/.test(nx.t)) { runs[k] = Object.assign({}, runs[k], { t: runs[k].t.replace(/\s*\(\s*$/, '') }); runs[k + 1] = Object.assign({}, nx, { t: nx.t.replace(/^\s*\)/, '') }); }
+                }
+                for (let k = runs.length - 1; k >= 0; k--) if (!runs[k].t) runs.splice(k, 1);
+            }
             if (navLinks.length) {   // the dots / spaces that padded the link ("… 60%). ....") go with it
                 let dot = false;
                 while (runs.length && /^[\s.·_]*$/.test(runs[runs.length - 1].t)) { dot = dot || runs[runs.length - 1].t.includes('.'); runs.pop(); }
@@ -363,7 +371,23 @@
         if (/^[A-Z(]/.test(t) && t.split(/\s+/).length <= 12) return { level: 0, text: t };   // decided by context
         return null;
     }
-    const isTocLine = (p, t) => p.toc || /\.{4,}\s*S?\d+\s*$/.test(t) || /\tS?\d*\s*$/.test(plainOf(p.runs));
+    const isTocLine = (p, t) => p.toc || p.tocRun || /\.{4,}\s*S?\d+\s*$/.test(t) || /\tS?\d*\s*$/.test(plainOf(p.runs));
+    /** Contents pages typed without leaders or a TOC field: three or more lines in a row that end in a page number
+     *  ("Scale-up S42"), or a table whose rows end in one. */
+    function markTocRuns(paras) {
+        const PAGE = /^(?!.*[.;:]\s+S?\d{1,3}\s*$).{3,180}?\s(?:S|p\.?\s?)\d{1,3}\s*$/;
+        const isLine = p => !p.tbl && !p.imgs.length && PAGE.test(plainOf(p.runs).replace(/\s+/g, ' ').trim());
+        for (let i = 0; i < paras.length;) {
+            let j = i; while (j < paras.length && isLine(paras[j])) j++;
+            if (j - i >= 3) for (let k = i; k < j; k++) paras[k].tocRun = true;
+            i = j > i ? j : i + 1;
+        }
+        paras.forEach(p => {
+            if (!p.tbl || !p.tbl.rows || p.tbl.rows.length < 3) return;
+            const ends = p.tbl.rows.filter(r => { const c = r.cells[r.cells.length - 1]; const t = c ? c.paras.map(x => plainOf(x.runs)).join(' ').trim() : ''; return /^(?:S|p\.?\s?)\d{1,3}$/.test(t); }).length;
+            if (ends >= Math.max(3, p.tbl.rows.length - 1)) p.tocRun = true;
+        });
+    }
 
     // ------------------------------------------------------------------ data fields
     function splitData(text) {
@@ -374,6 +398,13 @@
         if (!cuts.length) return { pre: t, segs: [] };
         const segs = cuts.map((c, i) => t.slice(c, cuts[i + 1] === undefined ? t.length : cuts[i + 1]).replace(/^[\s;.]+|[\s;,]+$/g, ''));
         return { pre: t.slice(0, cuts[0]), segs };
+    }
+    /** The text inside the bracket that `open` ends with, nested brackets included ("TLC (a(b)c)" -> "a(b)c"). */
+    function balancedAfter(s, open) {
+        const m = open.exec(s); if (!m) return null;
+        let depth = 1, i = m.index + m[0].length; const st = i;
+        for (; i < s.length; i++) { if (s[i] === '(') depth++; else if (s[i] === ')' && !--depth) return s.slice(st, i); }
+        return null;
     }
     function neutralFromIon(ion, adduct) {
         const C = SIW.chem, f = C.parseFormula(String(ion || '').replace(/[+\-−]+$/, '').replace(/\s/g, ''));
@@ -390,6 +421,7 @@
         const key = `[M${sign}${what}]${m[3] && m[3] !== '1' ? m[3] : ''}${z}`;
         return SIW.chem.ADDUCTS[key] ? key : '';
     }
+    const KNOWN_DATA = /(?:the\s+)?(?:characteri[sz]ation|characteristic|spectroscopic|spectral|analytical|NMR)\s+data\s+(?:are|were|was|is)?\s*(?:in\s+(?:good\s+)?agreement\s+with|consistent\s+with|identical\s+(?:to|with)|in\s+accordance\s+with|matched|match(?:es)?|correspond(?:s|ed)?\s+to)[^.]*?(?:reported|literature|previous(?:ly)?|known)[^.]*\./i;
     function applySeg(c, seg, notes) {
         const F = SIW.fmt, d = c.data, s = seg.replace(/\s+/g, ' ').trim();
         const nm = /^(1H|¹H|13C|¹³C|19F|¹⁹F|31P|³¹P|11B|¹¹B|29Si|²⁹Si)\s*(?:\{\s*1H\s*\}\s*)?NMR/i.exec(s);
@@ -398,7 +430,14 @@
             const r = F.parsePeakList(s, key);
             const dd = d[key];
             if (r.freq) dd.freq = r.freq; if (r.solvent) dd.solvent = r.solvent;
-            dd.peaks = r.peaks; dd.raw = r.peaks.length ? '' : s; dd.tail = r.tail || '';
+            dd.peaks = r.peaks; dd.raw = r.peaks.length ? '' : (r.body || s); dd.tail = r.tail || '';
+            if (dd.tail && KNOWN_DATA.test(dd.tail)) {   // "… 21.0. Spectral data agree with the literature.[7]"
+                const kn = KNOWN_DATA.exec(dd.tail); c.known = true;
+                const cit = /^[\s.]*(?:\^\{([\d,\s–\-]+)\}|\[([\d,\s–\-]+)\]|([\d,–\-]+))/.exec(dd.tail.slice(kn.index + kn[0].length));
+                if (cit) c.knownCite = (c.knownCite || []).concat((cit[1] || cit[2] || cit[3]).trim());
+                dd.tail = (dd.tail.slice(0, kn.index) + dd.tail.slice(kn.index + kn[0].length + (cit ? cit[0].length : 0))).replace(/^[\s.]+|\s+$/g, '');
+            }
+            if (r.unread && r.unread.length) { dd.peaks = []; dd.raw = r.body || s; dd.tail = ''; }   // printed as the author wrote it
             if (r.unread && r.unread.length) notes.push(`${c.id}: ${r.unread.length} part${r.unread.length === 1 ? '' : 's'} of the ${nm[1]} NMR list not read (${r.unread.slice(0, 2).join('; ')})`);
             return 'nmr';
         }
@@ -406,23 +445,31 @@
             const h = d.hrms, src = /\b(ESI|APCI|EI|CI|APPI|MALDI|FAB|DART|FD)\b/i.exec(s);
             if (src) h.source = src[1].toUpperCase();
             const ad = normAdduct(s); if (ad) h.adduct = ad;
-            const calc = /calc(?:d|ulated)?\.?\s*(?:for\s*([^\s:=,]+(?:\s*[+\-−]\s*(?=[\s:=,]))?))?[^0-9]{0,40}?(\d+\.\d{2,})/i.exec(s);
+            const calc = /calc(?:d|ulated)?\.?\s*(?:for\.?\s*([^\s:=,]+(?:\s*[+\-−]\s*(?=[\s:=,]))?))?[^0-9]{0,40}?(\d+\.\d{2,})/i.exec(s);
             const found = /found\s*[:=]?\s*(\d+\.\d{2,})/i.exec(s);
             // "HRMS (ESI): C10H12O2Na [M+Na]+ 187.0730; found …" (no "calcd for")
             const bare = !calc && /[:)]\s*((?:[A-Z][a-z]?\d*){2,})\s*\[\s*M[^\]]*\]\s*\d?\s*[+\-−–]?\s*[:=]?\s*(\d+\.\d{2,})/.exec(s);
             if (bare) { h.calcd = bare[2]; const neu = neutralFromIon(bare[1], h.adduct); if (neu) { if (!c.formula) c.formula = neu; h.formula = neu; } }
             if (calc) { h.calcd = calc[2]; if (calc[1]) { const ion = calc[1].replace(/[\[\]()]|M[+\-]/g, ''); const neu = neutralFromIon(ion, h.adduct); if (neu) { if (!c.formula) c.formula = neu; h.formula = neu; } } }
             if (found) h.found = found[1];
+            h.raw = '';
+            if (!h.formula || !h.calcd || !h.found) {   // the line is printed as the author wrote it
+                h.raw = s; h.formula = ''; h.calcd = ''; h.found = '';
+                notes.push(`${c.id}: the HRMS line could not be read in full (${!h.calcd ? 'no calculated mass' : !h.found ? 'no found mass' : 'the formula does not match the ion'}); it is kept as written`);
+            }
             return 'hrms';
         }
         if (/^TLC\b/.test(s)) {
             // "TLC (EtOAc/pentane 1:4): Rf = 0.35, UV"
-            const el = /^TLC\s*\(([^)]*)\)/.exec(s), rf = /R\s*_?\{?f\}?\s*[=:]?\s*(\d?\.\d+)/.exec(s);
+            const el = balancedAfter(s, /^TLC\s*\(/), rf = /R\s*_?\{?f\}?\s*[=:]?\s*(\d?\.\d+)/.exec(s);
             if (rf) d.tlc.rf = rf[1];
-            if (el) {
-                const r = /(\d+(?:\.\d+)?\s*:\s*\d+(?:\.\d+)?)\s*(?:v\/v)?/.exec(el[1]);
-                d.tlc.ratio = r ? (/:\s*\d/.test(r[1]) ? r[1].replace(/\s/g, '') : '') : '';
-                d.tlc.eluent = el[1].replace(r ? r[0] : '', '').replace(/[,;\s]+$/, '').replace(/^\s*(SiO2|silica gel)\s*,?\s*/i, '').trim().replace(/\s*:\s*/g, '/');
+            if (el !== null) {
+                // the ratio of the eluent is the last one outside inner brackets ("Et2O:THF(2:1)/pentane, 1:5 v/v" -> 1:5)
+                const outer = el.replace(/\([^()]*\)/g, m => ' '.repeat(m.length));
+                let r = null; const rr = /(\d+(?:\.\d+)?\s*:\s*\d+(?:\.\d+)?)\s*(?:v\/v)?/g; let mm; while ((mm = rr.exec(outer))) r = mm;
+                d.tlc.ratio = r ? r[1].replace(/\s/g, '') : '';
+                const rest = r ? el.slice(0, r.index) + el.slice(r.index + r[0].length) : el;
+                d.tlc.eluent = rest.replace(/[,;\s]+$/, '').replace(/^\s*(SiO2|silica gel)\s*,?\s*/i, '').trim().replace(/(\([^()]*\))|\s*:\s*/g, (m, br) => br || '/');
             }
             const st = rf && /^\s*[,;]?\s*([^.;]+?)\s*\.?\s*$/.exec(s.slice(rf.index + rf[0].length)); if (st && st[1] && d.tlc.stain !== undefined) d.tlc.stain = st[1].replace(/^\(|\)$/g, '');
             return 'tlc';
@@ -449,7 +496,14 @@
             const body = s.replace(/^[^:=]*?(?:cm\s*[-−–]\s*1|cm\^\{[-−–]1\}|cm⁻¹)?\s*[:=]?/, ' ').replace(/cm\s*[-−–]\s*1|cm\^\{[-−–]1\}|cm⁻¹/gi, ' ');
             const bands = []; const re = /\b(\d{3,4})(?:\s*\(?\s*(vs|s|m|w|br|vw|sh|vbr|brs|br s)\b\s*\)?)?/g; let m;
             while ((m = re.exec(body))) { const v = Number(m[1]); if (v >= 400 && v <= 4000) bands.push({ v: m[1], i: (m[2] || '').replace(/\s/g, '').toLowerCase() }); }
-            d.ir.bands = bands;
+            d.ir.bands = bands; d.ir.raw = '';
+            // every listed item must be a band ("1650 (s0", "2950 4 (m)" or "98 (w)" are typos): otherwise the line is kept as written
+            const items = body.replace(/^[^\d]*/, '').replace(/[.\s]+$/, '').split(/\s*[,;]\s*/).filter(x => x.trim());
+            const okItem = x => { const b = /^(\d{3,4})\s*(?:\(\s*(vs|s|m|w|br|vw|sh|vbr|brs|br s|vs, br|s, br|m, br|w, br)\s*\))?$/i.exec(x.trim()); return b && +b[1] >= 400 && +b[1] <= 4000; };
+            if (items.length && !items.every(okItem)) {
+                d.ir.bands = []; d.ir.raw = s;
+                notes.push(`${c.id}: IR band${items.filter(x => !okItem(x)).length === 1 ? '' : 's'} not read (${items.filter(x => !okItem(x)).slice(0, 2).join('; ')}); the IR line is kept as written`);
+            }
             return 'ir';
         }
         if (/^\[\s*[αa]\s*\]/.test(s)) {
@@ -472,10 +526,32 @@
         d.other = (d.other ? d.other + '; ' : '') + s;
         return 'other';
     }
-    function applyYield(c, text) {
+    // a bracket that describes a reagent, not the product: "KH (0.12 g, 3.0 mmol, 1.5 equiv, 30% dispersion in oil)"
+    const REAGENT_BR = /\bequiv|eq\.|dispers|mineral oil|\bin oil\b|w\/w|wt\s*%|v\/v|\bmol\s*%|\baq\b|aqueous|solution|\bM\)|\d\s*M\b|\bmL\b|μL|\buL\b/i;
+    /** The product's own amount bracket in a procedure: the one in the sentence that names the product ("… to afford 5c as a white solid (52 mg, 0.20 mmol, 40%)"). */
+    function productBracket(c, t) {
+        const id = String(c.id || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const amt = /\(([^()]*?(?:\d+(?:\.\d+)?\s*%|\d\s*(?:mg|g|mmol)\b)[^()]*)\)/g;
+        if (id) {
+            const near = new RegExp(`(?:^|[^\\w])\\*{0,2}${id}\\*{0,2}(?![\\w'′])`, 'g'); let m, best = null;
+            while ((m = near.exec(t))) {
+                const after = t.slice(m.index + m[0].length, m.index + m[0].length + 160);
+                amt.lastIndex = 0; const g = amt.exec(after);
+                // the bracket must follow within the same sentence, before another compound is named
+                if (g && !/[.;]\s+[A-Z]/.test(after.slice(0, g.index)) && !REAGENT_BR.test(g[1]) && /%/.test(g[1])) best = g[1];
+            }
+            if (best) return best;
+        }
+        // otherwise: the last bracket with a yield that is not a reagent's
+        let last = null, g; amt.lastIndex = 0;
+        while ((g = amt.exec(t))) if (/%/.test(g[1]) && !REAGENT_BR.test(g[1])) last = g[1];
+        return last;
+    }
+    function applyYield(c, text, inProcedure) {
         const t = text.replace(/\s+/g, ' ');
         const ap = APPEAR.exec(t); if (ap && !c.appearance) { c.appearance = ap[1].toLowerCase(); if (/solid|crystal|powder|needles/i.test(ap[1])) c.solid = true; }
-        const grp = /\(([^()]*?\d+(?:\.\d+)?\s*%[^()]*)\)/.exec(t) || /\b(yield[^;]*?\d+(?:\.\d+)?\s*%(?:[^;.]|\.\d)*)/i.exec(t);
+        const pb = inProcedure ? productBracket(c, t) : null;
+        const grp = inProcedure ? (pb ? [null, pb] : null) : (/\(([^()]*?\d+(?:\.\d+)?\s*%[^()]*)\)/.exec(t) || /\b(yield[^;]*?\d+(?:\.\d+)?\s*%(?:[^;.]|\.\d)*)/i.exec(t));
         if (!grp) return false;
         const g = grp[1];
         const mass = /(\d+(?:\.\d+)?)\s*(mg|g)\b/.exec(g), mm = /(\d+(?:\.\d+)?)\s*mmol/.exec(g), pct = /(\d+(?:\.\d+)?)\s*%(?!\s*ee)/.exec(g);
@@ -492,7 +568,13 @@
         const id = c.id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
         const re = new RegExp(`(?:the\\s+(?:title\\s+)?(?:compound|product)\\s+)?(?:\\*\\*)?\\(?${id}\\)?(?:\\*\\*)?\\s+(?:\\(\\s*[^()]*%[^()]*\\)\\s+as\\s+an?\\s+[^.;()]*?(?:solid|oil|liquid|foam|powder|crystals|needles|gum|wax|syrup)|as\\s+an?\\s+[^.;()]*?(?:solid|oil|liquid|foam|powder|crystals|needles|gum|wax|syrup)\\s*\\(\\s*[^()]*%[^()]*\\))`, 'i');
         const m = re.exec(rich);
-        return m ? rich.slice(0, m.index) + '{{product}}' + rich.slice(m.index + m[0].length) : rich;
+        if (!m) return rich;
+        const at = m[0].search(new RegExp(`(?:\\*\\*)?\\(?${id}`));
+        const clause = m[0].slice(Math.max(0, at)).replace(/[*_]/g, '').replace(/^\(|\)(?=\s)/, '');
+        const F = SIW.fmt, printed = F && F.plainText ? F.plainText(F.productRuns(c)) : '';
+        const norm = x => String(x).replace(/\s+/g, ' ').replace(/[–—−]/g, '-').replace(/\s*([(),])\s*/g, '$1').trim().toLowerCase();
+        if (!printed || norm(clause) !== norm(printed)) return rich;   // printed as the author wrote it
+        return rich.slice(0, m.index + Math.max(0, at)) + '{{product}}' + rich.slice(m.index + m[0].length);
     }
 
     // ------------------------------------------------------------------ the whole document
@@ -506,11 +588,13 @@
         const M = SIW.model, P = M.newProject(), report = [], images = [];
         P.sections = []; P.compounds = []; P.references = [];
         const paras = docx.paras.filter(p => !isEmptyP(p));
+        markTocRuns(paras);
         // ---- title page: everything before the first heading / compound / general procedure
         let i = 0;
         const front = [];
         while (i < paras.length) {
             const p = paras[i], t = plainOf(p.runs).replace(/\s+/g, ' ').trim();
+            if (p.tocRun) { i++; continue; }
             if (p.tbl || (p.head !== null && p.head !== undefined && p.head > 0)) break;
             if (labelHeader(p) || gpHeader(p) || isDataStart(t)) break;
             const h = headingOf(p, t); if (h && (h.num || (h.level === 0 && FRONT_END.test(h.text)))) break;
@@ -634,6 +718,7 @@
         for (; i < paras.length; i++) {
             const p = paras[i], t = plainOf(p.runs).replace(/[ \t]+/g, ' ').trim();
             if (isTocLine(p, t) || /^(table of )?contents$/i.test(t)) continue;
+            if (p.tbl && p.tocRun) continue;
             if (p.tbl) {
                 if (inSpectra) {   // pictures with their captions laid out in a table
                     p.tbl.rows.forEach((r, ri) => {
@@ -751,7 +836,7 @@
                     const cit = /\^\{([\d,\s–\-]+)\}/.exec(x); if (cit) c.knownCite = (c.knownCite || []).concat(cit[1]);
                     return false;
                 });
-                applyYield(c, pre);
+                applyYield(c, pre, true);
                 // "Colorless oil (20.5 mg, 84%)." on its own: printed from the fields
                 const onlyYield = x => { const y = x.replace(/[*_^{}]/g, '').trim(); const a = APPEAR.exec(y); return a && a.index <= 3 && /^\s*(?:an?\s+)?[\w -]+\s*\([^()]*%[^()]*\)\s*\.?\s*$/i.test(y) && c.yield.pct; };
                 const hasProduct = keep.some(x => /\{\{product\}\}/.test(x)) || /\{\{product\}\}/.test(c.procedure || '');
