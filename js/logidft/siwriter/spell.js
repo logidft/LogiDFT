@@ -1,6 +1,6 @@
 /*
  * LogiDFT SI Writer - spelling and SI style check, and the phrase suggestions for procedures.
- * The word lists (lexicon.js, about 400 kB) are loaded the first time they are needed.
+ * The word lists (lexicon.js, about 400 kB) and the chemical names (chemnames.js) are loaded the first time they are needed.
  * check(text) -> [{ kind: 'spell' | 'style', at, len, bad, msg, fixes: [replacement strings] }]
  */
 (function (root) {
@@ -16,12 +16,17 @@
         if (loading) return loading;
         loading = new Promise(res => {
             const done = () => { build(); res(!!dict); };
-            if (SIW.lexicon) return done();
-            const s = document.createElement('script');
+            if (SIW.lexicon && SIW.chemnames) return done();
+            // two files: the word lists, and the chemical names (ChEBI, Wikidata, PubChem); the names are optional
             const me = [...document.scripts].find(x => /siwriter\/spell\.js/.test(x.src));
-            s.src = me ? me.src.replace(/spell\.js(\?.*)?$/, 'lexicon.js?v=1') : 'js/logidft/siwriter/lexicon.js?v=1';
-            s.onload = done; s.onerror = () => res(false);
-            document.head.appendChild(s);
+            const url = f => me ? me.src.replace(/spell\.js(\?.*)?$/, f) : 'js/logidft/siwriter/' + f;
+            const load = f => new Promise(ok => {
+                const s = document.createElement('script');
+                s.src = url(f); s.onload = () => ok(true); s.onerror = () => ok(false);
+                document.head.appendChild(s);
+            });
+            Promise.all([SIW.lexicon ? true : load('lexicon.js?v=1'), SIW.chemnames ? true : load('chemnames.js?v=1')])
+                .then(([lex]) => lex ? done() : res(false));
         });
         return loading;
     }
@@ -29,7 +34,7 @@
     const LIGANDS = 'ppy bpy dtbbpy dtbpy dmbpy phen dmphen tpy terpy dF tmhd TMHD Tp czipn CzIPN acac hfacac cod dba dppf dppe dppp ketal ketals acetal acetals alkylated alkylation alkylations triflic triflate triflates mesylate tosylate nosylate pinacolate'.toLowerCase().split(' ');
     function build() {
         if (dict || !SIW.lexicon) return;
-        dict = new Set(SIW.lexicon.en.split(' ').concat(SIW.lexicon.chem.split(' '), LIGANDS));
+        dict = new Set(SIW.lexicon.en.split(' ').concat(SIW.lexicon.chem.split(' '), LIGANDS, SIW.chemnames ? SIW.chemnames.words.split(' ') : []));
         byLen = {};
         dict.forEach(w => { const k = w.length; (byLen[k] = byLen[k] || []).push(w); });
     }

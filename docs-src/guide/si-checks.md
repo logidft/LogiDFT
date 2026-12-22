@@ -20,4 +20,10 @@ The **Checks** tab lists errors and warnings, each with a link to the place to f
 - **NMR**: peak lists, multiplicities, *J* values and integrals against the formula.
 - **Data present**: missing data, spectra or procedures.
 - **Spelling and style**: chemistry-aware spelling, units and common SI phrasing, with one-click fixes. Both *mol%* and *mol %* are accepted, as journals differ.
+
+### The spelling dictionary
+
+Spelling runs offline. It knows about 40,000 English words, the words of experimental sections, and about 81,000 chemical names: compound and drug names, natural products and name parts such as *sulfinamide*, *oxindole* or *adamantan*. Words that are rare in the sources and one letter away from a common word are left out, so typos such as *filterate* or *Heaxne* are still flagged. Use **Add to Dictionary** for a word of your own; it is kept with the project.
+
+The chemical names come from [ChEBI](https://www.ebi.ac.uk/chebi/) (EMBL-EBI, CC BY 4.0), [Wikidata](https://www.wikidata.org/) (CC0) and [PubChem](https://pubchem.ncbi.nlm.nih.gov/) synonyms (NCBI, public domain), plus a hand-made list of reaction, technique and journal words.
 - **Citations**: references cited and references listed.
