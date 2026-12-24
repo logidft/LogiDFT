@@ -11,6 +11,7 @@
 ### App
 
 - **Start screen**: the app opens on four workspace cards (Builder, Analyse, Job Doctor, SI Writer); pick one to begin. Click the LogiDFT logo at the top left to come back to it, or press <kbd>Esc</kbd> to close it (at launch that opens Analyse). Dropping files on it opens them as before.
+- **SI Writer: HPLC Traces section in a new SI**: a new SI starts with its own **HPLC Traces** section after the NMR spectra, as an imported SI with HPLC traces already did. Saved projects open unchanged.
 - **Install as an app**: Chrome and Edge offer **Install LogiDFT** (the install icon in the address bar), so LogiDFT opens in its own window like a desktop program.
 
 ### Builder

@@ -917,6 +917,7 @@
         if (!P.sections.some(s => s.kind === 'refs')) { const at = P.sections.findIndex(s => s.kind === 'spectra'); P.sections.splice(at < 0 ? P.sections.length : at, 0, { id: M.uid('s'), title: 'References', kind: 'refs', blocks: [] }); }
         if (!P.sections.some(s => s.kind === 'spectra')) P.sections.push({ id: M.uid('s'), title: 'NMR Spectra', kind: 'spectra', blocks: [] });
         // HPLC / SFC traces: their own section after the NMR spectra (the document's own heading, if it had one)
+        P.settings.hplcSection = false;   // only when the document has HPLC traces
         const hplcAt = P.sections.findIndex(s => s.kind === 'hplc');
         if (hplcAt >= 0 || images.some(x => M.isHPLC(x.type))) {
             P.settings.hplcSection = true;

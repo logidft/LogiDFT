@@ -1,27 +1,26 @@
 /* LogiDFT start screen (four workspace cards) */
 .start{position:fixed;inset:0;z-index:900;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:52px;padding:32px;overflow:auto;
-  background:#1b1b1f;font-family:Inter,system-ui,"Segoe UI",sans-serif;
-  --st-card:#202127;--st-icb:rgba(101,117,133,.16);--st-brand:#a8b1ff;--st-t1:rgba(255,255,245,.86);--st-t2:rgba(235,235,245,.6);--st-name:#fff;--st-dft:#facc15;--st-glow:rgba(250,204,21,.13);--st-ring:rgba(168,177,255,.55)}
+  background:#181c22;font-family:Inter,ui-sans-serif,system-ui,sans-serif;
+  --st-card:#1f242c;--st-icb:rgba(101,117,133,.16);--st-brand:#a8b1ff;--st-t1:#dfdfd6;--st-t2:#98989f;--st-name:linear-gradient(100deg,#facc15 15%,#7b93ff 75%);--st-ring:rgba(168,177,255,.55)}
 .start[hidden]{display:none}
 :root[data-theme=light] .start{background:#fff;
-  --st-card:#f6f6f7;--st-icb:rgba(142,150,170,.14);--st-brand:#3451b2;--st-t1:rgba(60,60,67,1);--st-t2:rgba(60,60,67,.78);--st-name:#111;--st-dft:#ca8a04;--st-glow:rgba(234,179,8,.16);--st-ring:rgba(52,81,178,.45)}
+  --st-card:#f6f6f7;--st-icb:rgba(142,150,170,.14);--st-brand:#3451b2;--st-t1:#3c3c43;--st-t2:#67676c;--st-name:linear-gradient(100deg,#d4a40a 15%,#4a64a3 75%);--st-ring:rgba(52,81,178,.45)}
 .start .st-brand{position:relative;display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center}
-.start .st-brand::before{content:"";position:absolute;left:50%;top:42px;width:560px;max-width:100vw;height:340px;transform:translate(-50%,-50%);background:radial-gradient(closest-side,var(--st-glow),transparent);pointer-events:none}
+.start .st-brand::before{content:"";position:absolute;left:50%;top:42px;width:240px;height:240px;border-radius:50%;transform:translate(-50%,-50%);background:linear-gradient(-45deg,#facc15 30%,#3b5bdb 70%);filter:blur(72px);pointer-events:none}
 .start .st-brand>*{position:relative}
 .start .st-logo{width:84px;height:84px}
-.start .st-name{font-weight:800;font-size:38px;line-height:1.1;color:var(--st-name);letter-spacing:-.5px;margin:0}
-.start .st-name span{color:var(--st-dft)}
-.start .st-sub{color:var(--st-t2);font-size:15.5px;margin:0}
-.start .st-grid{display:grid;grid-template-columns:repeat(4,minmax(0,300px));gap:20px;width:100%;justify-content:center}
-.start .st-card{all:unset;box-sizing:border-box;cursor:pointer;background:var(--st-card);border-radius:12px;padding:30px 30px 28px;display:flex;flex-direction:column;min-height:270px;text-align:left;
-  border:1px solid transparent;transition:border-color .15s,transform .15s}
+.start .st-name{font-weight:700;font-size:56px;line-height:64px;letter-spacing:-.4px;margin:0;background:var(--st-name);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent}
+.start .st-sub{color:var(--st-t2);font-size:16px;margin:0}
+.start .st-grid{display:grid;grid-template-columns:repeat(4,minmax(0,276px));gap:16px;width:100%;justify-content:center}
+.start .st-card{all:unset;box-sizing:border-box;cursor:pointer;background:var(--st-card);border-radius:12px;padding:24px;display:flex;flex-direction:column;min-height:262px;text-align:left;
+  border:1px solid var(--st-card);transition:border-color .15s,transform .15s}
 .start .st-card:hover{border-color:var(--st-brand)}
 .start .st-card:focus-visible{outline:2px solid var(--st-ring);outline-offset:2px}
-.start .st-ic{width:56px;height:56px;border-radius:8px;background:var(--st-icb);display:grid;place-items:center;color:var(--st-brand);margin-bottom:22px}
+.start .st-ic{width:56px;height:56px;border-radius:8px;background:var(--st-icb);display:grid;place-items:center;color:var(--st-brand);margin-bottom:20px}
 .start .st-ic svg{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-.start .st-t{color:var(--st-t1);font-size:17px;font-weight:600;margin-bottom:10px}
-.start .st-d{font-size:14.5px;color:var(--st-t2);line-height:1.65}
-.start .st-go{margin-top:auto;padding-top:22px;font-weight:500;font-size:14.5px;color:var(--st-brand);display:flex;align-items:center;gap:8px}
+.start .st-t{color:var(--st-t1);font-size:16px;line-height:24px;font-weight:600;margin-bottom:8px}
+.start .st-d{font-size:14px;color:var(--st-t2);line-height:24px;font-weight:500}
+.start .st-go{margin-top:auto;padding-top:20px;font-weight:500;font-size:14px;color:var(--st-brand);display:flex;align-items:center;gap:8px}
 .start .st-go svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;transition:transform .15s}
 .start .st-card:hover .st-go svg{transform:translateX(3px)}
 @media (max-width:1100px){.start .st-grid{grid-template-columns:repeat(2,minmax(0,300px))}}

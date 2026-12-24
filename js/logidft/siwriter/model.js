@@ -42,7 +42,7 @@
     const SECTION_DEFAULTS = [
         ['General Methods', ''], ['Procedures for Starting Materials Synthesis', ''], ['General Procedures', ''],
         ['Characterization Data of Products', ''], ['Procedures for Applications', ''], ['Mechanistic Studies', ''],
-        ['DFT Calculations', 'dft'], ['Crystallography Data', ''], ['References', 'refs'], ['NMR Spectra of New Compounds', 'spectra']
+        ['DFT Calculations', 'dft'], ['Crystallography Data', ''], ['References', 'refs'], ['NMR Spectra of New Compounds', 'spectra'], ['HPLC Traces', 'hplc']
     ];
 
     function newProject() {
@@ -54,7 +54,7 @@
                 // spectra pages and the links between them and the compound entries
                 linkMode: 'type', linkLook: 'button', linkColor: '', backColor: '', linkLabel: 'View {type}', backLink: true, backLabel: 'View Procedure', dftFromAnalyse: true, dict: [], spell: true, rxLive: true,
                 captionNMR: '{type} ({freq} MHz, {solvent}) spectra of compound {id}.', captionOther: '{type} of compound {id}.', perPage: 2,
-                hplcSection: false   // HPLC and SFC traces in their own section after the NMR spectra
+                hplcSection: true   // HPLC and SFC traces in their own section after the NMR spectra
             },
             style: SIW.style ? SIW.style.preset('acs') : null,
             sections: SECTION_DEFAULTS.map(([title, kind]) => ({ id: uid('s'), title, kind, blocks: [] })),
@@ -109,7 +109,9 @@
         const base = newProject();
         P = Object.assign({}, base, P);
         P.meta = Object.assign({}, base.meta, P.meta);
+        const hadHplc = !!P.settings && Object.prototype.hasOwnProperty.call(P.settings, 'hplcSection');
         P.settings = Object.assign({}, base.settings, P.settings);
+        if (!hadHplc) P.settings.hplcSection = false;   // projects saved before the HPLC section keep their traces with the spectra
         if (SIW.style) P.style = SIW.style.upgrade(P.style);
         P.compounds = (P.compounds || []).map(c => {
             const d = newCompound();

@@ -8,12 +8,12 @@
     function el() { return doc.getElementById('startScreen'); }
     function isOpen() { const s = el(); return !!s && !s.hidden; }
 
-    function show() {
+    function show(kbd) {
         const s = el(); if (!s) return;
         s.hidden = false;
         doc.documentElement.classList.add('start-open');
         const first = s.querySelector('.st-card');
-        if (first) root.requestAnimationFrame(() => first.focus({ preventScroll: true }));
+        if (kbd && first) root.requestAnimationFrame(() => first.focus({ preventScroll: true }));
     }
     function hide() {
         const s = el(); if (!s) return;
@@ -53,11 +53,10 @@
         logo.setAttribute('role', 'button');
         logo.setAttribute('tabindex', '0');
         logo.setAttribute('title', 'Start screen');
-        logo.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); show(); } });
+        logo.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); show(true); } });
     }
 
     root.LogiDFT = root.LogiDFT || {};
     root.LogiDFT.start = { show, hide, open, isOpen };
     if (el() && !el().hidden) doc.documentElement.classList.add('start-open');
-    root.addEventListener('load', () => { if (isOpen()) { const f = el().querySelector('.st-card'); if (f && !el().contains(doc.activeElement)) f.focus({ preventScroll: true }); } });
 })(window);
