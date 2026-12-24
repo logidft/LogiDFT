@@ -332,8 +332,13 @@
             this.viewer.render();
         }
 
+        /** Fits the canvas to its box; several calls in one frame (window, panel and tab changes) draw once. */
         resize() {
-            try { this.viewer.resize(); this.viewer.render(); } catch (e) { /* ignore */ }
+            if (this._resizeFrame) return;
+            this._resizeFrame = root.requestAnimationFrame(() => {
+                this._resizeFrame = 0;
+                try { this.viewer.resize(); this.viewer.render(); } catch (e) { /* ignore */ }
+            });
         }
 
         /** PNG (or, in the publication style, an SVG at 3x) of the current view as a data URL. */
@@ -588,6 +593,7 @@
         // ---- lifecycle ---------------------------------------------------------
 
         destroy() {
+            if (this._resizeFrame) { root.cancelAnimationFrame(this._resizeFrame); this._resizeFrame = 0; }
             this.stopPub();
             try { this.viewer.spin(false); } catch (e) { /* ignore */ }
             this.stopAnimation();

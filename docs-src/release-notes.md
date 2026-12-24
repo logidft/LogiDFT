@@ -12,6 +12,8 @@
 
 - **Start screen**: the app opens on four workspace cards (Builder, Analyse, Job Doctor, SI Writer); pick one to begin. Click the LogiDFT logo at the top left to come back to it, or press <kbd>Esc</kbd> to close it (at launch that opens Analyse). Dropping files on it opens them as before.
 - **SI Writer: HPLC Traces section in a new SI**: a new SI starts with its own **HPLC Traces** section after the NMR spectra, as an imported SI with HPLC traces already did. Saved projects open unchanged.
+- **Faster start**: the page fetches all its scripts at once instead of one after another (a first visit is ready about four times sooner on an ordinary connection), the 3D library no longer holds up the first screen, and the Inter and JetBrains Mono fonts come from LogiDFT itself instead of Google Fonts.
+- **Faster editing of a long SI**: after an edit, the SI Writer measures and redraws only the blocks and pages that changed (typing in a 140-page SI does about a third of the work it did); the Word writer is fetched when the Export tab opens, so the first Word export starts at once; the 3D view is redrawn once per frame when a panel or tab changes size.
 - **Install as an app**: Chrome and Edge offer **Install LogiDFT** (the install icon in the address bar), so LogiDFT opens in its own window like a desktop program.
 
 ### Builder

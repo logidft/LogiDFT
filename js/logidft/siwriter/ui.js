@@ -490,10 +490,38 @@
     };
 
     /** Lays the items out on pages (whole blocks; a compound entry and a spectrum with its caption are kept together when they fit). */
+    /** Heights of the items on a page. A block's height depends only on its own markup, the page style and, for a table
+     *  row, whether a non-row block follows it (CSS: .trow:has(+ .blk:not(.trow))), so heights are remembered and only new
+     *  or changed blocks are measured: typing in one entry of a long SI measures that entry, not the whole document. */
+    const heightMemo = { sig: '', map: new Map() };
+    function measureHeights(items) {
+        const meas = $('#swMeasure'), G = geom(), tag = doc.getElementById('swStyleCss');
+        const sig = [G.W, G.H, G.bodyW, G.bodyH, tag ? tag.textContent : ''].join('|');
+        if (heightMemo.sig !== sig || heightMemo.map.size > 20000) { heightMemo.sig = sig; heightMemo.map = new Map(); }
+        const attrs = items.map(blockAttrs);
+        const keys = items.map((it, i) => attrs[i] + '\u0001' + it.html + (it.kind === 'trow' ? '\u0001' + (i + 1 < items.length && items[i + 1].kind !== 'trow' ? 1 : 0) : ''));
+        const hs = keys.map(k => heightMemo.map.get(k));
+        const todo = []; hs.forEach((h, i) => { if (h === undefined) todo.push(i); });
+        if (todo.length) {
+            // each block to measure, followed by its next block when that decides the row's height
+            const want = new Set(todo), parts = [], at = [];
+            let last = -1;
+            todo.forEach(i => {
+                if (i <= last) return;
+                parts.push(`<div ${attrs[i]}>${items[i].html}</div>`); at.push(i); last = i;
+                if (items[i].kind === 'trow' && i + 1 < items.length && !want.has(i + 1)) { parts.push(`<div ${attrs[i + 1]}>${items[i + 1].html}</div>`); at.push(-1); last = i + 1; }
+            });
+            meas.innerHTML = parts.join('');
+            const els = meas.children;
+            at.forEach((i, j) => { if (i >= 0) { hs[i] = els[j].getBoundingClientRect().height; heightMemo.map.set(keys[i], hs[i]); } });
+            meas.innerHTML = '';
+        }
+        return hs;
+    }
+
     function paginate(items) {
-        const meas = $('#swMeasure'), BODY_H = geom().bodyH;
-        meas.innerHTML = items.map(it => `<div ${blockAttrs(it)}>${it.html}</div>`).join('');
-        const hs = Array.from(meas.children).map(e => e.getBoundingClientRect().height);
+        const BODY_H = geom().bodyH;
+        const hs = measureHeights(items);
         const groupH = {};
         items.forEach((it, i) => { if (it.g) groupH[it.g] = (groupH[it.g] || 0) + hs[i]; });
         const pages = [[]]; let used = 0;
@@ -511,7 +539,6 @@
             }
             pages[pages.length - 1].push(it); used += h;
         });
-        meas.innerHTML = '';
         return pages;
     }
 
@@ -544,6 +571,21 @@
         host.scrollLeft = ax * f - x; host.scrollTop = ay * f - y;
         updatePageNav();
     }
+    /** Puts the pages into the preview, replacing only the pages whose markup changed (the others, with their pictures, stay). */
+    function putPages(host, html) {
+        const old = S.pageHTML, kids = host.children;
+        if (!old || S.pageHost !== host || kids.length !== old.length) { host.innerHTML = html.join(''); }
+        else {
+            const tpl = doc.createElement('template');
+            html.forEach((h, i) => {
+                if (i < old.length && old[i] === h) return;
+                tpl.innerHTML = h;
+                if (i < kids.length) host.replaceChild(tpl.content.firstElementChild, kids[i]); else host.appendChild(tpl.content.firstElementChild);
+            });
+            while (kids.length > html.length) host.removeChild(host.lastElementChild);
+        }
+        S.pageHTML = html; S.pageHost = host;
+    }
     function renderPreview() {
         const host = $('#swPages'); if (!host || $('#siwMain').hidden) return;
         applyStyleCSS();
@@ -554,8 +596,9 @@
         S.pageOf = pageOf; S.pageCount = pages.length; S.items = items;
         const pre = esc(style().page.prefix), start = (Number(style().page.start) || 1) - 1;
         S.pageLabel = n => pre + (n + start);
-        host.innerHTML = pages.map((pg, i) => `<div class="sw-page" data-page="${i + 1}" style="zoom:${S.zoom}"><div class="sw-flow">${pg.map(it =>
-            `<div ${blockAttrs(it)} data-k="${esc(it.k)}" data-el="${EL_OF[it.kind] || 'body'}"${it.anchor ? ` data-anchor="${esc(it.anchor)}" id="${aid(it.anchor)}"` : ''}${it.target ? ` data-goto="${esc(it.target)}"` : ''}>${it.html}</div>`).join('')}</div><div class="pf">${S.pageLabel(i + 1)}</div></div>`).join('');
+        const html = pages.map((pg, i) => `<div class="sw-page" data-page="${i + 1}" style="zoom:${S.zoom}"><div class="sw-flow">${pg.map(it =>
+            `<div ${blockAttrs(it)} data-k="${esc(it.k)}" data-el="${EL_OF[it.kind] || 'body'}"${it.anchor ? ` data-anchor="${esc(it.anchor)}" id="${aid(it.anchor)}"` : ''}${it.target ? ` data-goto="${esc(it.target)}"` : ''}>${it.html}</div>`).join('')}</div><div class="pf">${S.pageLabel(i + 1)}</div></div>`);
+        putPages(host, html);
         $$('[data-pg]', host).forEach(e => { const n = pageOf['section:' + e.dataset.pg]; e.textContent = n ? S.pageLabel(n) : ''; });
         host.scrollTop = scroll;
         $('#swZoom').textContent = Math.round(S.zoom * 100) + '%';
@@ -638,7 +681,7 @@
         else if (S.tab === 'spectra') box.innerHTML = spectraHTML();
         else if (S.tab === 'links') box.innerHTML = linksHTML();
         else if (S.tab === 'style') box.innerHTML = styleHTML();
-        else if (S.tab === 'export') box.innerHTML = exportHTML();
+        else if (S.tab === 'export') { box.innerHTML = exportHTML(); prefetchWord(); }
         else box.innerHTML = editHTML();
         renderInlineIssues();
         if (S.keepScroll) box.scrollTop = top;
@@ -1751,6 +1794,13 @@
     }
 
     // ------------------------------------------------------------------ export
+    /** On the Export tab the Word writer is fetched in the background (once), so the first Word export starts at once. */
+    let wordPrefetched = false;
+    function prefetchWord() {
+        if (wordPrefetched || !SIW.store || !SIW.store.lib) return;
+        wordPrefetched = true;
+        (root.requestIdleCallback || (f => setTimeout(f, 300)))(() => { SIW.store.lib('docx').catch(() => { wordPrefetched = false; }); });
+    }
     async function exportDocx(opts) {
         const o = opts || {};
         toast(o.review ? 'Making the reviewed Word file…' : 'Making the Word file…');
