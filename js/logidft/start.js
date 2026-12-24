@@ -12,13 +12,20 @@
         const s = el(); if (!s) return;
         s.hidden = false;
         doc.documentElement.classList.add('start-open');
+        setInert(true);
         const first = s.querySelector('.st-card');
-        if (kbd && first) root.requestAnimationFrame(() => first.focus({ preventScroll: true }));
+        root.requestAnimationFrame(() => { if (kbd && first) first.focus({ preventScroll: true }); else s.focus({ preventScroll: true }); });
     }
     function hide() {
         const s = el(); if (!s) return;
         s.hidden = true;
         doc.documentElement.classList.remove('start-open');
+        setInert(false);
+    }
+    // While the start screen is open the app behind it takes no focus or clicks (Tab stays on the cards).
+    function setInert(on) {
+        const app = doc.getElementById('app'); if (!app) return;
+        if (on) app.setAttribute('inert', ''); else app.removeAttribute('inert');
     }
     function open(mode) {
         hide();
@@ -58,5 +65,5 @@
 
     root.LogiDFT = root.LogiDFT || {};
     root.LogiDFT.start = { show, hide, open, isOpen };
-    if (el() && !el().hidden) doc.documentElement.classList.add('start-open');
+    if (el() && !el().hidden) { doc.documentElement.classList.add('start-open'); setInert(true); }
 })(window);

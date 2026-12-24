@@ -3,6 +3,7 @@
   background:#181c22;font-family:Inter,ui-sans-serif,system-ui,sans-serif;
   --st-card:#1f242c;--st-icb:rgba(101,117,133,.16);--st-brand:#a8b1ff;--st-t1:#dfdfd6;--st-t2:#98989f;--st-name:linear-gradient(100deg,#facc15 15%,#7b93ff 75%);--st-ring:rgba(168,177,255,.55)}
 .start[hidden]{display:none}
+.start:focus{outline:none}
 :root[data-theme=light] .start{background:#fff;
   --st-card:#f6f6f7;--st-icb:rgba(142,150,170,.14);--st-brand:#3451b2;--st-t1:#3c3c43;--st-t2:#67676c;--st-name:linear-gradient(100deg,#d4a40a 15%,#4a64a3 75%);--st-ring:rgba(52,81,178,.45)}
 .start .st-brand{position:relative;display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center}
