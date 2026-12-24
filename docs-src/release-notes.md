@@ -8,6 +8,11 @@
 
 ## December 2026
 
+### App
+
+- **Start screen**: the app opens on four workspace cards (Builder, Analyse, Job Doctor, SI Writer); pick one to begin. Click the LogiDFT logo at the top left to come back to it, or press <kbd>Esc</kbd> to close it (at launch that opens Analyse). Dropping files on it opens them as before.
+- **Install as an app**: Chrome and Edge offer **Install LogiDFT** (the install icon in the address bar), so LogiDFT opens in its own window like a desktop program.
+
 ### Builder
 
 - **3D tool bar folds away**: the spanner button, or <kbd>T</kbd>, hides the tool bar and its card; remembered between visits.

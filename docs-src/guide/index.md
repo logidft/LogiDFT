@@ -29,8 +29,10 @@ LogiDFT builds Gaussian and ORCA input files, turns their output files into 3D s
 ## Getting started
 
 1. Open [LogiDFT](https://logidft.github.io/LogiDFT/).
-2. Pick a workspace at the top left.
+2. Pick a workspace on the start screen. Later, switch with the icons at the top left, or click the LogiDFT logo to see the start screen again.
 3. Drop your files on the page, or use the workspace's open button.
+
+In Chrome or Edge you can also install LogiDFT (the install icon in the address bar). It then opens in its own window, like a desktop program.
 
 The [Basic Usage](./builder) pages walk through each workspace. In the app, the **About** button (ⓘ, top right) has a link to this guide and to the source code on GitHub.
 
