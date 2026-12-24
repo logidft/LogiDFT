@@ -11,7 +11,7 @@
 .app[data-mode=siwriter] .swhdr{display:flex}
 .swhdr .tb{border:1px solid transparent}
 .swhdr .tb:hover{background:var(--bg5)}
-.swhdr .swt{font:12px var(--mono);color:var(--tx2);padding:0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46vw}
+.swhdr .swt{font:12px var(--mono);color:var(--tx2);padding:0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:min(46vw,calc(100vw - 760px))}   /* leaves room for the top-bar icons on narrow windows */
 
 .swmain{display:grid;grid-template-columns:minmax(220px,286px) minmax(0,1fr) minmax(320px,420px);min-height:0;min-width:0;background:var(--bg0);color:var(--tx)}
 .swmain[hidden]{display:none}
