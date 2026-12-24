@@ -1,5 +1,5 @@
 /* LogiDFT start screen (four workspace cards) */
-.start{position:fixed;inset:0;z-index:900;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:52px;padding:32px;overflow:auto;
+.start{position:fixed;inset:0;z-index:900;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:52px;padding:32px 24px;overflow:auto;
   background:#181c22;font-family:Inter,ui-sans-serif,system-ui,sans-serif;
   --st-card:#1f242c;--st-icb:rgba(101,117,133,.16);--st-brand:#a8b1ff;--st-t1:#dfdfd6;--st-t2:#98989f;--st-name:linear-gradient(100deg,#facc15 15%,#7b93ff 75%);--st-ring:rgba(168,177,255,.55)}
 .start[hidden]{display:none}
@@ -11,19 +11,22 @@
 .start .st-logo{width:84px;height:84px}
 .start .st-name{font-weight:700;font-size:56px;line-height:64px;letter-spacing:-.4px;margin:0;background:var(--st-name);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent}
 .start .st-sub{color:var(--st-t2);font-size:16px;margin:0}
-.start .st-grid{display:grid;grid-template-columns:repeat(4,minmax(0,276px));gap:16px;width:100%;justify-content:center}
-.start .st-card{all:unset;box-sizing:border-box;cursor:pointer;background:var(--st-card);border-radius:12px;padding:24px;display:flex;flex-direction:column;min-height:262px;text-align:left;
+.start .st-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;width:100%;max-width:1152px}
+.start .st-card{all:unset;box-sizing:border-box;cursor:pointer;background:var(--st-card);border-radius:12px;padding:24px;display:flex;flex-direction:column;text-align:left;
   border:1px solid var(--st-card);transition:border-color .15s,transform .15s}
 .start .st-card:hover{border-color:var(--st-brand)}
 .start .st-card:focus-visible{outline:2px solid var(--st-ring);outline-offset:2px}
 .start .st-ic{width:56px;height:56px;border-radius:8px;background:var(--st-icb);display:grid;place-items:center;color:var(--st-brand);margin-bottom:20px}
 .start .st-ic svg{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .start .st-t{color:var(--st-t1);font-size:16px;line-height:24px;font-weight:600;margin-bottom:8px}
-.start .st-d{font-size:14px;color:var(--st-t2);line-height:24px;font-weight:500}
-.start .st-go{margin-top:auto;padding-top:20px;font-weight:500;font-size:14px;color:var(--st-brand);display:flex;align-items:center;gap:8px}
+.start .st-d{flex-grow:1;font-size:14px;color:var(--st-t2);line-height:24px;font-weight:500}
+.start .st-go{padding-top:8px;line-height:24px;font-weight:500;font-size:14px;color:var(--st-brand);display:flex;align-items:center;gap:8px}
 .start .st-go svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;transition:transform .15s}
 .start .st-card:hover .st-go svg{transform:translateX(3px)}
-@media (max-width:1100px){.start .st-grid{grid-template-columns:repeat(2,minmax(0,300px))}}
-@media (max-width:620px){.start{justify-content:flex-start;gap:32px}.start .st-grid{grid-template-columns:minmax(0,1fr)}.start .st-card{min-height:0}}
+/* the same columns and side margins as the docs landing page */
+@media (min-width:640px){.start{padding-left:48px;padding-right:48px}}
+@media (min-width:960px){.start{padding-left:64px;padding-right:64px}}
+@media (max-width:959px){.start .st-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:639px){.start{justify-content:flex-start;gap:32px}.start .st-grid{grid-template-columns:minmax(0,1fr)}}
 @media (prefers-reduced-motion:reduce){.start .st-card,.start .st-go svg{transition:none}}
 #topbar .logo{cursor:pointer}
