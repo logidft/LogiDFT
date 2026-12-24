@@ -266,11 +266,12 @@
                 if (so) runs = [mark(so)];
                 else runs = [new D.ImageRun({ data, transformation: { width: Math.round(it.w * PX_PER_PT), height: Math.round(it.h * PX_PER_PT) } })];
                 Object.assign(pOpts, { alignment: D.AlignmentType.CENTER, spacing: { after: after * 2 } });
-            } else if (it.kind === 'toc') {
+            } else if (it.kind === 'toc' || it.kind === 'toc2') {
                 const target = aid(it.target);
                 runs = [new D.InternalHyperlink({ anchor: target, children: inline(it.html, base) }), new D.TextRun({ text: '\t' + (style.page.prefix || ''), font: base.font, size: base.size * 2 }),
                     new D.PageReference(target, { hyperlink: true })];
                 Object.assign(pOpts, { alignment: D.AlignmentType.LEFT, tabStops: [{ type: D.TabStopType.RIGHT, position: Math.round(G.bodyW * TWIP_PER_PT), leader: 'dot' }] });
+                if (it.kind === 'toc2') pOpts.indent = { left: 360 };   // a subheading, under its section
             } else {
                 runs = inline(it.html, base);
                 if (it.kind === 'bl') { runs.unshift(new D.TextRun({ text: '•\t', font: base.font, size: base.size * 2 })); pOpts.indent = { left: 560, hanging: 280 }; pOpts.tabStops = [{ type: D.TabStopType.LEFT, position: 560 }]; }

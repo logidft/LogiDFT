@@ -96,6 +96,7 @@
 .sw-flow .ttl{text-align:center}
 .sw-flow .toc{display:flex;align-items:baseline;gap:6px;padding:0 0 10px;text-align:left}
 .sw-flow .toc .dots{flex:1;height:0;border-bottom:1.2px dotted #777;margin:0 2px}
+.sw-flow .toc2{padding-left:18px;padding-bottom:6px}
 .sw-flow .ref{padding:0 0 6px 26px;text-indent:-26px;text-align:left}
 .sw-page [data-k]{cursor:pointer}
 .sw-page [data-k]:hover{outline:1px dashed rgba(37,99,235,.45);outline-offset:2px}

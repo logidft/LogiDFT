@@ -422,9 +422,9 @@
                 });
 
                 // ---- 4. bookmarks for the sections
-                pg.querySelectorAll('[data-anchor^="section:"]').forEach(el => {
+                pg.querySelectorAll('[data-anchor^="section:"], .h2[data-anchor^="block:"]').forEach(el => {
                     const t = (el.textContent || '').replace(/\s+/g, ' ').trim();
-                    if (t) outline.push({ title: t.slice(0, 120), page: pi + 1 });
+                    if (t) outline.push({ title: t.slice(0, 120), page: pi + 1, sub: !el.dataset.anchor.startsWith('section:') });
                 });
 
                 if (o.progress) o.progress(pi + 1, pages.length);
@@ -440,7 +440,8 @@
                 else pdf.link(l.x, l.y, l.w, l.h, { pageNumber: l.dest.page, top: l.dest.top, magFactor: 'XYZ', zoom: 0 });
             });
             const pdfText = t => /^[\x20-\x7e]*$/.test(t) ? t : '\u00fe\u00ff' + [...t].map(ch => { const c = ch.codePointAt(0); const u = c > 0xFFFF ? [0xD800 + ((c - 0x10000) >> 10), 0xDC00 + ((c - 0x10000) & 0x3FF)] : [c]; return u.map(v => String.fromCharCode(v >> 8, v & 255)).join(''); }).join('');
-            if (outline.length && pdf.outline) outline.forEach(b => pdf.outline.add(null, pdfText(b.title), { pageNumber: b.page }));
+            // sections, with their subheadings inside them
+            if (outline.length && pdf.outline) { let parent = null; outline.forEach(b => { const n = pdf.outline.add(b.sub ? parent : null, pdfText(b.title), { pageNumber: b.page }); if (!b.sub) parent = n; }); }
             pdf.setPage(1);
             return pdf.output('blob');
         } finally {

@@ -916,11 +916,11 @@
         if (!P.sections.length) P.sections.push({ id: M.uid('s'), title: 'Characterization Data', kind: '', blocks: [] });
         if (!P.sections.some(s => s.kind === 'refs')) { const at = P.sections.findIndex(s => s.kind === 'spectra'); P.sections.splice(at < 0 ? P.sections.length : at, 0, { id: M.uid('s'), title: 'References', kind: 'refs', blocks: [] }); }
         if (!P.sections.some(s => s.kind === 'spectra')) P.sections.push({ id: M.uid('s'), title: 'NMR Spectra', kind: 'spectra', blocks: [] });
-        // HPLC / SFC traces: their own section after the NMR spectra (the document's own heading, if it had one)
-        P.settings.hplcSection = false;   // only when the document has HPLC traces
+        // HPLC, IR and other spectra each get their own section after the NMR spectra, only for the kinds the document has
+        // (an HPLC section keeps the document's own heading, if it had one)
+        P.settings.hplcSection = true;
         const hplcAt = P.sections.findIndex(s => s.kind === 'hplc');
         if (hplcAt >= 0 || images.some(x => M.isHPLC(x.type))) {
-            P.settings.hplcSection = true;
             const hs = hplcAt >= 0 ? P.sections.splice(hplcAt, 1)[0] : null;
             P.sections.filter(s => s.kind === 'hplc').forEach(s => P.sections.splice(P.sections.indexOf(s), 1));
             const sp = P.sections.findIndex(s => s.kind === 'spectra');

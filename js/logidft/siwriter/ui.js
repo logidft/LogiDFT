@@ -49,12 +49,18 @@
         S.saveT = setTimeout(() => { if (!M.save(P()) && !S.saveWarned) { S.saveWarned = true; toast('This browser did not let the SI Writer save its data (storage full or blocked). Use Save Project to keep a copy.', 'error'); } }, 400);
         if (structural) renderAll(); else soft();
     }
+    /** HPLC / IR / other spectra sections follow the spectra in the project (made and taken away automatically). */
+    function syncSpectra() {
+        if (M.syncSpectraSections(P()) && S.sel && S.sel.kind === 'section' && !P().sections.some(x => x.id === S.sel.sid)) S.sel = { kind: 'meta' };
+    }
     function soft() {
+        syncSpectra();
         S.issues = K.all(P());
         renderOutline(); renderTabs(); renderInlineIssues(); renderHeader();
         clearTimeout(S.prevT); S.prevT = setTimeout(renderPreview, 180);
     }
     function renderAll() {
+        syncSpectra();
         S.issues = K.all(P());
         renderHeader(); renderOutline(); renderPreview(); renderInspector();
     }
@@ -183,7 +189,7 @@
                 }
             });
             if (s.kind === 'refs' && q && !secHit) p.references.forEach((r, i) => { if (match(r.text, r.doi)) kids.push({ key: 's:' + s.id, sid: s.id, d: 1, hit: true, cls: 'dim', html: `<span class="num">${esc(refLabel(i + 1))}</span><span class="nm">${mark(esc(r.text.slice(0, 90)), words)}</span>` }); });
-            const tag = s.kind === 'refs' ? `<span class="swtag">${p.references.length}</span>` : s.kind === 'spectra' || s.kind === 'hplc' ? '<span class="swtag">auto</span>' : s.kind === 'dft' ? '<span class="swtag">from Analyse</span>' : '';
+            const tag = s.kind === 'refs' ? `<span class="swtag">${p.references.length}</span>` : M.isSpecKind(s.kind) ? '<span class="swtag">auto</span>' : s.kind === 'dft' ? '<span class="swtag">from Analyse</span>' : '';
             if (!q || kids.length || secHit) {
                 rows.push({ key: 's:' + s.id, sid: s.id, d: 0, cls: 'sec', sec: true, open, hit: secHit, html: `<span class="car">${s.blocks.length ? (open ? '▼' : '▶') : ''}</span><span class="num">${si + 1}</span><span class="nm">${mark(esc(s.title), words)}</span>${tag}` });
                 if (open) rows.push(...kids);
@@ -234,8 +240,8 @@
 
     // ------------------------------------------------------------------ preview: document items
     // kind: what the block is (Word paragraph type and style element); el: the Style tab element it uses
-    const EL_OF = { pc: 'body', dftp: 'body', dftcap: 'cap', dftbl: 'bl', dftfig: 'body', dftname: 'body', dftrows: 'body', dftco: 'body', table: 'body', p: 'body', ttl: 'body', toc: 'body', space: 'body', h1: 'h1', h2: 'h2', cn: 'cn', bl: 'bl', blc: 'bl', cap: 'cap', img: 'cap', ref: 'ref', ph: 'body' };
-    const CLS_OF = { pc: 'blk clab', dftp: 'blk dftp', dftcap: 'blk dftcap', dftbl: 'blk dftbl', dftfig: 'blk dftfig', dftname: 'blk dftname', dftrows: 'blk dftrows', dftco: 'blk dftco', table: 'blk dfttabw', p: 'blk', ttl: 'blk ttl', toc: 'blk toc', space: 'sp', h1: 'blk h1', h2: 'blk h2', cn: 'blk cn', bl: 'blk bl tight', blc: 'blk bl cont', cap: 'blk cap', img: 'blk img', ref: 'blk ref', ph: 'blk', fig: 'blk fig', trow: 'blk trow', tcap: 'blk cap tcap' };
+    const EL_OF = { pc: 'body', dftp: 'body', dftcap: 'cap', dftbl: 'bl', dftfig: 'body', dftname: 'body', dftrows: 'body', dftco: 'body', table: 'body', p: 'body', ttl: 'body', toc: 'body', toc2: 'body', space: 'body', h1: 'h1', h2: 'h2', cn: 'cn', bl: 'bl', blc: 'bl', cap: 'cap', img: 'cap', ref: 'ref', ph: 'body' };
+    const CLS_OF = { pc: 'blk clab', dftp: 'blk dftp', dftcap: 'blk dftcap', dftbl: 'blk dftbl', dftfig: 'blk dftfig', dftname: 'blk dftname', dftrows: 'blk dftrows', dftco: 'blk dftco', table: 'blk dfttabw', p: 'blk', ttl: 'blk ttl', toc: 'blk toc', toc2: 'blk toc toc2', space: 'sp', h1: 'blk h1', h2: 'blk h2', cn: 'blk cn', bl: 'blk bl tight', blc: 'blk bl cont', cap: 'blk cap', img: 'blk img', ref: 'blk ref', ph: 'blk', fig: 'blk fig', trow: 'blk trow', tcap: 'blk cap tcap' };
     const aid = anchor => { if (!anchor) return ''; if (!S.aids[anchor]) S.aids[anchor] = 'swa' + (++S.aidN); return S.aids[anchor]; };
     const style = () => P().style;
     const geom = () => SIW.style.geom(style());
@@ -349,9 +355,10 @@
         const per = Number(st.perPage) === 1 ? 1 : 2;
         const maxH = per === 1 ? G.bodyH - 90 : G.bodyH / 2 - 62;
         let first = true;
-        // with an HPLC section the traces go there (racemate first) and the spectra section keeps the rest
-        const split = p.sections.some(x => x.kind === 'hplc'), hp = s.kind === 'hplc';
-        const mine = c => { const L = (c.spectra || []).filter(sp => !split || M.isHPLC(sp.type) === hp); return hp ? L.filter(x => x.type === 'hplcrac').concat(L.filter(x => x.type !== 'hplcrac')) : L; };
+        // each kind of spectrum goes to its own section when there is one (HPLC racemate first); the spectra section keeps the rest
+        const kinds = new Set(p.sections.map(x => x.kind)), hp = s.kind === 'hplc';
+        const home = t => { const k = M.specKind(t); return kinds.has(k) ? k : 'spectra'; };
+        const mine = c => { const L = (c.spectra || []).filter(sp => home(sp.type) === s.kind); return hp ? L.filter(x => x.type === 'hplcrac').concat(L.filter(x => x.type !== 'hplcrac')) : L; };
         M.orderedCompounds(p).forEach(c => mine(c).forEach(sp => {
             const k = 'c:' + c.id, g = 'sp:' + sp.id;
             const cap = has(sp.caption) ? F.toHTML(F.richText(sp.caption)) : X.caption(X.captionTemplate(st, sp.type), sp, c, F);
@@ -362,7 +369,7 @@
             out.push({ k, g, kind: 'img', sid: sp.id, w, h, ole: sp.ole, html: u ? `<img src="${u}" alt="${esc(X.TYPES[sp.type] ? X.TYPES[sp.type].label : 'Spectrum')} of ${esc(c.id)}" style="width:${w}px;height:${h}px">` : `<div class="sw-noimg" style="width:${w}px;height:${h}px">picture missing</div>` });
             first = false;
         }));
-        if (!out.length) out.push({ k: 's:' + s.id, kind: 'ph', html: hp ? '<span class="swph">No HPLC traces yet. Add them in the Spectra tab (for example 1c_HPLC.png, 1c_rac_HPLC.png).</span>' : '<span class="swph">No spectra yet. Open the Spectra tab and drop the files (for example 1c_1H.png, 1c_13C.pdf).</span>' });
+        if (!out.length) out.push({ k: 's:' + s.id, kind: 'ph', html: hp ? '<span class="swph">No HPLC traces yet. Add them in the Spectra tab (for example 1c_HPLC.png, 1c_rac_HPLC.png).</span>' : s.kind !== 'spectra' ? '<span class="swph">No spectra of this kind yet.</span>' : '<span class="swph">No spectra yet. Open the Spectra tab and drop the files (for example 1c_1H.png, 1c_13C.pdf).</span>' });
         return out;
     }
 
@@ -444,7 +451,12 @@
         if (p.meta.email) t('Email: ' + esc(p.meta.email), E.body.size);
         // table of contents
         items.push({ k: 'toc', kind: 'h1', breakBefore: true, anchor: 'toc', html: 'Table of Contents' });
-        p.sections.forEach((s, i) => items.push({ k: 's:' + s.id, kind: 'toc', target: 'section:' + s.id, html: `<span>${i + 1}. ${esc(s.title)}</span><span class="dots"></span><span class="nopr" data-pg="${esc(s.id)}">S?</span>` }));
+        // sections and their subheadings (compound entries and spectrum captions are not listed)
+        p.sections.forEach((s, i) => {
+            items.push({ k: 's:' + s.id, kind: 'toc', target: 'section:' + s.id, html: `<span>${i + 1}. ${esc(s.title)}</span><span class="dots"></span><span class="nopr" data-pga="section:${esc(s.id)}">S?</span>` });
+            let sub = 0;
+            s.blocks.forEach(b => { if (b.type !== 'h2') return; sub++; items.push({ k: 's:' + s.id, kind: 'toc2', target: 'block:' + b.id, html: `<span>${i + 1}.${sub} ${esc(b.text || '')}</span><span class="dots"></span><span class="nopr" data-pga="block:${esc(b.id)}">S?</span>` }); });
+        });
         // sections
         p.sections.forEach((s, si) => {
             const n = si + 1, sk = 's:' + s.id;
@@ -454,7 +466,7 @@
                 p.references.forEach((r, i) => items.push({ k: sk, kind: 'ref', anchor: 'ref:' + r.id, html: `${esc(refLabel(i + 1))}&nbsp;&nbsp;${F.toHTML(F.richText(r.text))}${r.doi ? ` DOI: ${esc(r.doi)}` : ''}` }));
                 return;
             }
-            if (s.kind === 'spectra' || s.kind === 'hplc') { items.push(...spectraItems(p, s)); return; }
+            if (M.isSpecKind(s.kind)) { items.push(...spectraItems(p, s)); return; }
             const dft = s.kind === 'dft' ? dftItems(p, s) : null;
             let sub = 0;
             s.blocks.forEach(b => {
@@ -530,8 +542,15 @@
         items.forEach((it, i) => {
             const h = hs[i];
             if (it.breakBefore) newPage();
-            if (it.g && (i === 0 || items[i - 1].g !== it.g)) { const gh = groupH[it.g]; if (gh <= BODY_H && used + gh > BODY_H) newPage(); }
-            if (it.keepNext && i + 1 < items.length && used + h + Math.min(hs[i + 1], 60) > BODY_H) newPage();
+            // a spectrum with its caption, a table or a DFT block is kept on one page when it fits; a compound entry flows on
+            // from the previous one and may continue on the next page (its name is kept with its first lines)
+            if (it.g && !it.g.startsWith('g:') && (i === 0 || items[i - 1].g !== it.g)) { const gh = groupH[it.g]; if (gh <= BODY_H && used + gh > BODY_H) newPage(); }
+            if (it.keepNext && it.g && it.g.startsWith('g:') && (i === 0 || !items[i - 1].keepNext || items[i - 1].g !== it.g)) {
+                // the start of a compound entry (name, structure, first paragraph) moves to the next page as one piece
+                let chain = 0, j = i;
+                while (j < items.length && items[j].g === it.g) { chain += hs[j]; if (!items[j].keepNext) break; j++; }
+                if (chain <= BODY_H && used + chain > BODY_H) newPage();
+            } else if (it.keepNext && i + 1 < items.length && used + h + Math.min(hs[i + 1], 60) > BODY_H) newPage();
             if (used + h > BODY_H) newPage();
             if (it.tid) {
                 if (it.thead) (heads[it.tid] = heads[it.tid] || []).push(i);
@@ -599,7 +618,7 @@
         const html = pages.map((pg, i) => `<div class="sw-page" data-page="${i + 1}" style="zoom:${S.zoom}"><div class="sw-flow">${pg.map(it =>
             `<div ${blockAttrs(it)} data-k="${esc(it.k)}" data-el="${EL_OF[it.kind] || 'body'}"${it.anchor ? ` data-anchor="${esc(it.anchor)}" id="${aid(it.anchor)}"` : ''}${it.target ? ` data-goto="${esc(it.target)}"` : ''}>${it.html}</div>`).join('')}</div><div class="pf">${S.pageLabel(i + 1)}</div></div>`);
         putPages(host, html);
-        $$('[data-pg]', host).forEach(e => { const n = pageOf['section:' + e.dataset.pg]; e.textContent = n ? S.pageLabel(n) : ''; });
+        $$('[data-pga]', host).forEach(e => { const n = pageOf[e.dataset.pga]; e.textContent = n ? S.pageLabel(n) : ''; });
         host.scrollTop = scroll;
         $('#swZoom').textContent = Math.round(S.zoom * 100) + '%';
         updatePageNav();
@@ -713,15 +732,16 @@
           <div class="sw-ph" style="padding:0;border:0;height:24px">Title page</div>
           <div class="sw-fl" style="--c:1">${fld('Title of the paper', 'meta|title', p.meta.title)}${fld('Authors (mark the corresponding author with *)', 'meta|authors', p.meta.authors)}${fld('Affiliation', 'meta|affiliation', p.meta.affiliation)}${fld('Email of the corresponding author', 'meta|email', p.meta.email)}</div>
           <p class="sw-help">Pages are numbered S1, S2 … The Table of Contents is made from the sections.</p>`;
-        if (s.kind === 'toc') return '<div class="sw-empty">The Table of Contents is generated from the section titles, with their page numbers.<br>Rename or reorder sections in the outline.</div>';
+        if (s.kind === 'toc') return '<div class="sw-empty">The Table of Contents is generated from the section titles and their subheadings, with their page numbers.<br>Rename or reorder sections in the outline.</div>';
         if (s.kind === 'compound') return compoundHTML(selCompound());
         if (s.kind === 'section' || s.kind === 'refs') {
             const sec = p.sections.find(x => x.id === s.sid); if (!sec) return '';
             const i = p.sections.indexOf(sec);
             let body = `<div class="sw-fl" style="--c:1">${fld(`Section ${i + 1} title`, 'sec|title', sec.title)}</div><div class="sw-gi" data-f="title"></div>`;
             if (sec.kind === 'refs') body += refsHTML();
-            else if (sec.kind === 'hplc') body += '<p class="sw-help">Filled from the HPLC and SFC traces attached to each compound, the racemate first. Turn it off in the Links tab to show the traces with the other spectra.</p>';
-            else if (sec.kind === 'spectra') body += '<p class="sw-help">Spectra pages are generated from the spectra attached to each compound (spectra manager comes in the next stage).</p>';
+            else if (sec.kind === 'hplc') body += '<p class="sw-help">Filled from the HPLC and SFC traces attached to each compound, the racemate first. It appears when the first HPLC trace is added and goes when the last one is removed. Turn it off in the Links tab to show the traces with the NMR spectra.</p>';
+            else if (sec.kind === 'ir' || sec.kind === 'otherspec') body += `<p class="sw-help">Filled from the ${sec.kind === 'ir' ? 'IR spectra' : 'spectra of type Other'} attached to each compound. It appears when the first one is added and goes when the last one is removed.</p>`;
+            else if (sec.kind === 'spectra') body += '<p class="sw-help">Filled from the NMR spectra attached to each compound (¹H, ¹³C, ¹⁹F, ³¹P, 2D …). HPLC, IR and other spectra get their own sections after this one.</p>';
             else {
                 if (sec.kind === 'dft') {
                     const A = NS.AnalyseSI, n = A ? A.count() : 0, ch = A ? A.choices() : {};
@@ -1308,7 +1328,7 @@
               ${fld('Label', 'set|linkLabel', st.linkLabel)}
               <label>Back link on spectra${sel('set|backLink', st.backLink ? '1' : '', [['1', 'Yes'], ['', 'No']], 'data-rr="1"')}</label>
               ${fld('Back link label', 'set|backLabel', st.backLabel, '', 'span2')}</div>
-            <div class="sw-chk" style="margin:6px 0 2px">${chk('HPLC traces in their own section, after the NMR spectra', 'set|hplcSection', !!st.hplcSection)}</div>
+            <div class="sw-chk" style="margin:6px 0 2px">${chk('HPLC, IR and other spectra each in their own section, after the NMR spectra', 'set|hplcSection', !!st.hplcSection)}</div>
             <div class="sw-lkcol"><span class="sw-mini">Link colour</span>
               ${SIW.style.LINK_PRESETS.map(([v, l, c]) => `<button type="button" class="sw-lkdot" data-sw="link-col" data-v="${v}" style="--c:${c}" title="${esc(l)}" aria-label="${esc(l)}" aria-pressed="${String((st.linkColor || '') === v)}"></button>`).join('')}
               <label class="sw-lkcus${st.linkColor && !SIW.style.LINK_PRESETS.some(x => x[0] === st.linkColor) ? ' on' : ''}" title="Custom colour"><input type="color" data-b="set|linkColor" data-rr="1" value="${esc(SIW.style.linkColors(st.linkColor).bg)}" aria-label="Custom link colour"></label>
@@ -1902,7 +1922,7 @@
         if (j >= 0 && j < f.s.blocks.length) { if (dry) return true; [f.s.blocks[i], f.s.blocks[j]] = [f.s.blocks[j], f.s.blocks[i]]; changed(true); return true; }
         // past the end of the section: move into the neighbouring section
         const secs = P().sections, si = secs.indexOf(f.s), t = secs[si + dir];
-        if (!t || t.kind === 'refs' || t.kind === 'spectra' || t.kind === 'hplc') return false;
+        if (!t || t.kind === 'refs' || M.isSpecKind(t.kind)) return false;
         if (dry) return true;
         f.s.blocks.splice(i, 1);
         if (dir < 0) t.blocks.push(f.b); else t.blocks.unshift(f.b);
@@ -2075,7 +2095,7 @@
             if (!r || !bid) return;
             e.preventDefault();
             if (r.dataset.bid) moveBlock(bid, { beforeBid: r.dataset.bid });
-            else { const s = P().sections.find(x => x.id === r.dataset.sid); if (s && (s.kind === 'refs' || s.kind === 'spectra' || s.kind === 'hplc')) { toast('Compounds and text cannot go into that section.', 'error'); return; } moveBlock(bid, { sid: r.dataset.sid }); }
+            else { const s = P().sections.find(x => x.id === r.dataset.sid); if (s && (s.kind === 'refs' || M.isSpecKind(s.kind))) { toast('Compounds and text cannot go into that section.', 'error'); return; } moveBlock(bid, { sid: r.dataset.sid }); }
         });
         tree.addEventListener('dragend', () => { S.dragBid = null; });
         // header actions

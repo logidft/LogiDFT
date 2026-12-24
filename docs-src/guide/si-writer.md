@@ -44,7 +44,22 @@ The CAS No. field is checked: a number whose check digit does not match is flagg
 
 Drop spectrum pictures (PNG, JPEG, PDF pages) on a compound, or paste one copied from MestReNova with <kbd>Ctrl</kbd>+<kbd>V</kbd>. Each spectrum gets a caption and a link from its compound (**View ¹H**, **View ¹³C** …); a compound's HPLC traces, racemic and enantioenriched, share one **View HPLC** link. See [Spectra links and checks](./si-checks).
 
-HPLC and SFC traces have their own section, **HPLC Traces**, after the NMR spectra (racemate first). It is on in a new SI and in a Word SI imported with HPLC traces. To show the traces with the other spectra instead, untick **HPLC traces in their own section** in the Links tab. Projects saved before this section existed keep their traces with the spectra until you tick it.
+Spectra pages are sorted into sections by kind, after the other sections:
+
+| Section | What goes in it |
+| --- | --- |
+| **NMR Spectra** | every NMR spectrum: ¹H, ¹³C, ¹⁹F, ³¹P, ¹¹B, ²⁹Si, DEPT and 2D (COSY, HSQC, HMBC, NOESY) |
+| **HPLC Traces** | HPLC and SFC traces, the racemate first |
+| **IR Spectra** | IR spectra |
+| **Other Spectra** | spectra of type *Other* |
+
+The NMR section is always there. The HPLC, IR and Other sections appear by themselves when the first spectrum of that kind is added, and go again when the last one is removed. Rename them like any section. To show every spectrum in the one spectra section instead, untick **HPLC, IR and other spectra each in their own section** in the Links tab. Projects saved before this keep their spectra as they were until you tick it.
+
+### Pages
+
+The pages flow like a Word document: each compound entry starts right after the previous one ends and may continue on the next page. A compound's name, structure and first paragraph are kept together, so a name is never left alone at the bottom of a page. A spectrum stays on one page with its caption.
+
+The **Table of Contents** lists the sections and their sub-headings (2.1, 2.2 …) with page numbers; compound entries and spectrum captions are not listed. In the Word file the sub-headings are Heading 2, so they also appear in Word's navigation pane, and the PDF has bookmarks for the sections with their sub-headings inside them.
 
 ## Paragraphs, figures and tables
 

@@ -12,6 +12,10 @@
 
 - **Start screen**: the app opens on four workspace cards (Builder, Analyse, Job Doctor, SI Writer); pick one to begin. Click the LogiDFT logo at the top left to come back to it, or press <kbd>Esc</kbd> to close it (at launch that opens Analyse). Dropping files on it opens them as before.
 - **SI Writer: HPLC Traces section in a new SI**: a new SI starts with its own **HPLC Traces** section after the NMR spectra, as an imported SI with HPLC traces already did. Saved projects open unchanged.
+- **SI Writer: spectra sections by kind**: all NMR spectra share one section; HPLC, IR and other spectra each get their own section, made automatically when the first one is added (a new SI no longer starts with an empty HPLC section).
+- **SI Writer: subheadings in the Table of Contents**: the contents page lists the sub-headings (2.1, 2.2 …) with page numbers, and the PDF bookmarks show them inside their sections; compound entries and spectrum captions are not listed.
+- **SI Writer: compound entries flow**: in the preview and the PDF each compound starts right after the previous one instead of on a new page (as in the Word file); a compound's name, structure and first paragraph stay together.
+- **SI Writer: top bar on narrower windows**: the project title shortens so the top-bar icons stay on one row.
 - **Faster start**: the page fetches all its scripts at once instead of one after another (a first visit is ready about four times sooner on an ordinary connection), the 3D library no longer holds up the first screen, and the Inter and JetBrains Mono fonts come from LogiDFT itself instead of Google Fonts.
 - **Faster editing of a long SI**: after an edit, the SI Writer measures and redraws only the blocks and pages that changed (typing in a 140-page SI does about a third of the work it did); the Word writer is fetched when the Export tab opens, so the first Word export starts at once; the 3D view is redrawn once per frame when a panel or tab changes size.
 - **Install as an app**: Chrome and Edge offer **Install LogiDFT** (the install icon in the address bar), so LogiDFT opens in its own window like a desktop program.

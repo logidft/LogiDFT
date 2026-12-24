@@ -42,7 +42,7 @@
     const SECTION_DEFAULTS = [
         ['General Methods', ''], ['Procedures for Starting Materials Synthesis', ''], ['General Procedures', ''],
         ['Characterization Data of Products', ''], ['Procedures for Applications', ''], ['Mechanistic Studies', ''],
-        ['DFT Calculations', 'dft'], ['Crystallography Data', ''], ['References', 'refs'], ['NMR Spectra of New Compounds', 'spectra'], ['HPLC Traces', 'hplc']
+        ['DFT Calculations', 'dft'], ['Crystallography Data', ''], ['References', 'refs'], ['NMR Spectra of New Compounds', 'spectra']
     ];
 
     function newProject() {
@@ -54,7 +54,7 @@
                 // spectra pages and the links between them and the compound entries
                 linkMode: 'type', linkLook: 'button', linkColor: '', backColor: '', linkLabel: 'View {type}', backLink: true, backLabel: 'View Procedure', dftFromAnalyse: true, dict: [], spell: true, rxLive: true,
                 captionNMR: '{type} ({freq} MHz, {solvent}) spectra of compound {id}.', captionOther: '{type} of compound {id}.', perPage: 2,
-                hplcSection: true   // HPLC and SFC traces in their own section after the NMR spectra
+                hplcSection: true   // HPLC, IR and other spectra each in their own section after the NMR spectra (made when the first such spectrum is added)
             },
             style: SIW.style ? SIW.style.preset('acs') : null,
             sections: SECTION_DEFAULTS.map(([title, kind]) => ({ id: uid('s'), title, kind, blocks: [] })),
@@ -175,14 +175,34 @@
     const toJSON = P => JSON.stringify(P, null, 1);
 
     const isHPLC = t => t === 'hplc' || t === 'hplcrac';
-    /** The HPLC section follows the setting: added after the spectra section when on, removed when off. */
-    function syncHplcSection(p, title) {
-        const at = p.sections.findIndex(s => s.kind === 'hplc');
-        if (p.settings.hplcSection && at < 0) {
-            const sp = p.sections.findIndex(s => s.kind === 'spectra');
-            p.sections.splice(sp < 0 ? p.sections.length : sp + 1, 0, { id: uid('s'), title: title || 'HPLC Traces', kind: 'hplc', blocks: [] });
-        } else if (!p.settings.hplcSection && at >= 0) p.sections.splice(at, 1);
+    // Spectra sections: 'spectra' holds every NMR spectrum; HPLC, IR and other spectra get their own section after it.
+    const SPEC_KINDS = ['spectra', 'hplc', 'ir', 'otherspec'];
+    const SPEC_TITLE = { hplc: 'HPLC Traces', ir: 'IR Spectra', otherspec: 'Other Spectra' };
+    const isSpecKind = k => SPEC_KINDS.includes(k);
+    /** The section a spectrum of type t belongs in. */
+    const specKind = t => isHPLC(t) ? 'hplc' : t === 'ir' ? 'ir' : t === 'other' ? 'otherspec' : 'spectra';
+    /**
+     * With the setting on, an HPLC / IR / other section is there exactly while the project has spectra of that kind:
+     * made (after the NMR spectra) when the first one is added, taken away when the last one goes. With it off, those
+     * sections go and every spectrum is shown in the spectra section. Returns true when the sections changed.
+     */
+    function syncSpectraSections(p) {
+        let changed = false;
+        const have = new Set();
+        if (p.settings.hplcSection) p.compounds.forEach(c => (c.spectra || []).forEach(sp => have.add(specKind(sp.type))));
+        ['hplc', 'ir', 'otherspec'].forEach(k => {
+            const at = p.sections.findIndex(s => s.kind === k);
+            if (have.has(k) && at < 0) {
+                // after the last spectra section that comes before it in the order NMR, HPLC, IR, other
+                let after = -1;
+                SPEC_KINDS.slice(0, SPEC_KINDS.indexOf(k)).forEach(q => { const i = p.sections.findIndex(s => s.kind === q); if (i > after) after = i; });
+                p.sections.splice(after < 0 ? p.sections.length : after + 1, 0, { id: uid('s'), title: SPEC_TITLE[k], kind: k, blocks: [] });
+                changed = true;
+            } else if (!have.has(k) && at >= 0) { p.sections.splice(at, 1); changed = true; }
+        });
+        return changed;
     }
-    SIW.model = { KEY, isHPLC, syncHplcSection, VERSION, ROLES, uid, cleanReview, newProject, newCompound, compoundById, sectionOf, sectionNumber, refNumber, orderedCompounds,
+    const syncHplcSection = p => syncSpectraSections(p);
+    SIW.model = { KEY, isHPLC, isSpecKind, specKind, syncSpectraSections, syncHplcSection, VERSION, ROLES, uid, cleanReview, newProject, newCompound, compoundById, sectionOf, sectionNumber, refNumber, orderedCompounds,
         addCompound, renameCompound, removeCompound, upgrade, load, save, fromJSON, toJSON };
 })(typeof window !== 'undefined' ? window : globalThis);
