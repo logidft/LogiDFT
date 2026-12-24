@@ -319,7 +319,7 @@
 
     // ------------------------------------------------------------------ recognisers
     const LABEL = "\\d{1,3}[a-z]{0,3}['′]?";
-    const DATA_KEY = new RegExp("(?:^|(?<=[;.:]\\s{0,3})|(?<=\\n))\\s*(?:(?:1H|¹H|13C|¹³C|19F|¹⁹F|31P|³¹P|11B|¹¹B|29Si|²⁹Si|15N|¹⁵N)\\s*(?:\\{\\s*1H\\s*\\}\\s*)?NMR|HRMS|HR-?MS|(?:FT-?)?IR\\b|TLC\\b|R\\s*f\\b|Rf\\b|m\\.\\s?p\\.|M\\.p\\.|mp\\b|Mp\\b|Melting point|\\[\\s*[αa]\\s*\\]|Anal\\.|Elemental analysis|HPLC\\b|SFC\\b|ee\\b|Yield\\b)", 'g');
+    const DATA_KEY = new RegExp("(?:^|(?<=[;.:]\\s{0,3})|(?<=\\n))\\s*(?:(?:1H|¹H|13C|¹³C|19F|¹⁹F|31P|³¹P|11B|¹¹B|29Si|²⁹Si|15N|¹⁵N)\\s*(?:\\{\\s*1H\\s*\\}\\s*)?NMR|HRMS|HR-?MS|(?:FT-?)?IR\\b|TLC\\b|R\\s*f\\b|Rf\\b|m\\.\\s?p\\.|M\\.p\\.|mp\\b|Mp\\b|Melting point|\\[\\s*[αa]\\s*\\]|Anal\\.|Elemental analysis|Enantiomeric ratio\\b|HPLC\\b|SFC\\b|ee\\b|Yield\\b)", 'g');
     const isDataStart = t => { DATA_KEY.lastIndex = 0; const m = DATA_KEY.exec(t); return !!m && m.index === 0; };
     const COLOUR_W = '(?:(?:pale|light|dark|bright|off|deep)[ -])?(?:white|colou?rless|yellow(?:ish)?|orange|red(?:dish)?|brown(?:ish)?|green|blue|purple|pink|beige|tan|black|grey|gray)(?:[ -](?:white|yellow|orange|red|brown|green|blue))?';
     const TEXTURE_W = '(?:amorphous|crystalline|viscous|waxy|sticky|gummy|thick|clear|low[ -]melting|low)';
@@ -516,6 +516,29 @@
             const f = /found\s*[:=]?(.*)$/i.exec(s);
             if (f) ['C', 'H', 'N', 'S'].forEach(el => { const m = new RegExp(`\\b${el}\\s*,?\\s*(\\d+\\.\\d+)`).exec(f[1]); if (m) d.ea.found[el] = m[1]; });
             return 'ea';
+        }
+        if (/enantiomeric ratio/i.test(s)) {
+            // "Enantiomeric ratio: 96:4. The enantiomeric ratio was determined by HPLC analysis using Daicel Chiralcel OD-H
+            //  column (98:2 n-hexane/i-PrOH, 1.0 mL/min, 20 °C, 254 nm, τminor = 3.9 min, τmajor = 4.2 min)."
+            const t = s.replace(/[_^]\{([^}]*)\}/g, '$1').replace(/[*_]/g, '');
+            const r = /enantiomeric ratio\s*(?:\(er\))?\s*[:=]?\s*(\d+(?:\.\d+)?\s*[:/]\s*\d+(?:\.\d+)?)/i.exec(t);
+            const e = { ratio: r ? r[1].replace(/\s*[:/]\s*/, ':') : '', method: /\bSFC\b/.test(t) ? 'SFC' : 'HPLC', column: '', eluent: '', flow: '', temp: '', lambda: '', tMinor: '', tMajor: '' };
+            const col = /\busing\s+(?:an?\s+)?(.+?)\s+column\b/i.exec(t); if (col) e.column = col[1].trim();
+            const br = /\(([^()]*)\)\s*\.?\s*$/.exec(t);
+            let left = [];
+            if (br) br[1].split(/\s*,\s*/).forEach(x => {
+                let m;
+                if ((m = /^([\d.]+)\s*mL\s*\/\s*min$/i.exec(x))) e.flow = m[1];
+                else if ((m = /^([\d.]+)\s*°\s*C$/i.exec(x))) e.temp = m[1];
+                else if ((m = /^(?:λ\s*=?\s*)?([\d.]+)\s*nm$/i.exec(x))) e.lambda = m[1];
+                else if ((m = /^(?:τ|t)\s*\(?\s*minor\s*\)?\s*=\s*([\d.]+)\s*min$/i.exec(x))) e.tMinor = m[1];
+                else if ((m = /^(?:τ|t)\s*\(?\s*major\s*\)?\s*=\s*([\d.]+)\s*min$/i.exec(x))) e.tMajor = m[1];
+                else if (!e.eluent && /[A-Za-z]/.test(x) && /[/:]/.test(x)) e.eluent = x.trim();
+                else left.push(x);
+            });
+            if (e.ratio && !left.length) { d.er = e; c.chiral = true; return 'er'; }
+            d.other = (d.other ? d.other + '; ' : '') + s;   // not in the expected form: kept as written
+            return 'other';
         }
         if (/^(HPLC|SFC|ee)\b/i.test(s) || /%\s*ee\b/.test(s)) {
             const ee = /(\d+(?:\.\d+)?)\s*%\s*ee/.exec(s); if (ee) { c.ee = ee[1]; c.chiral = true; }

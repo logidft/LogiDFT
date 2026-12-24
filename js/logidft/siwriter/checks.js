@@ -69,7 +69,14 @@
         }
         if (c.chiral) {
             if (!has(d.rot.value)) add('warn', 'rot', 'Enantioenriched: give the optical rotation [α]D.');
-            if (!has(c.ee)) add('warn', 'ee', 'Enantioenriched: give the ee (with the HPLC/SFC traces and the racemic sample).');
+            const er = d.er || {};
+            if (!has(c.ee) && !has(er.ratio)) add('warn', 'er', 'Enantioenriched: give the enantiomeric ratio (with the HPLC/SFC traces and the racemic sample).');
+            if (has(er.ratio) && !has(er.column)) add('info', 'er', 'Enantiomeric ratio: give the column and conditions it was measured with.');
+        }
+        if (d.er && has(d.er.ratio)) {
+            const eeEr = SIW.fmt && SIW.fmt.eeOfEr(d.er.ratio);
+            if (eeEr === null) add('warn', 'er', `Enantiomeric ratio "${String(d.er.ratio).trim()}" is not a ratio such as 96:4.`);
+            else if (has(c.ee) && Math.abs(Number(String(c.ee).replace(',', '.')) - eeEr) > 1) add('warn', 'er', `The ee in the yield (${String(c.ee).trim()}% ee) does not match the enantiomeric ratio ${String(d.er.ratio).trim()} (${Math.round(eeEr)}% ee).`);
         }
         if (has(c.dr) && !has(c.drMethod)) add('info', 'dr', 'Say how the dr was determined (e.g. by ¹H NMR of the crude mixture).');
         if (has(c.cas) && SIW.draw && !SIW.draw.isCAS(c.cas)) add('warn', 'cas', `CAS No. ${String(c.cas).trim()} is not valid (form 100-06-1; the last digit is a check digit).`);
@@ -275,7 +282,7 @@
     /** Status dots of a compound: procedure written, data complete (no error / warning about data), spectra attached. */
     function status(P, c, issues) {
         const mine = (issues || compoundIssues(P, c)).filter(i => i.cid === c.id);
-        const dataFields = ['h1', 'c13', 'f19', 'p31', 'b11', 'hrms', 'ea', 'mp', 'rot', 'ee', 'formula', 'appearance', 'refs', 'yield'];
+        const dataFields = ['h1', 'c13', 'f19', 'p31', 'b11', 'hrms', 'ea', 'mp', 'rot', 'ee', 'er', 'formula', 'appearance', 'refs', 'yield'];
         return {
             procedure: has(c.procedure) ? 'ok' : 'no',
             data: mine.some(i => i.level === 'error' && dataFields.includes(i.field)) ? 'no' : mine.some(i => i.level === 'warn' && dataFields.includes(i.field)) ? 'warn' : 'ok',

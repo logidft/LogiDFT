@@ -133,6 +133,7 @@
         parts.push(['¹H NMR', nmr('h1')], ['¹³C NMR', nmr('c13')], ['¹⁹F NMR', nmr('f19')], ['³¹P NMR', nmr('p31')]);
         if (d.hrms) parts.push(['HRMS', [d.hrms.source, d.hrms.formula, d.hrms.adduct, d.hrms.found].join(' ')]);
         if (d.tlc) parts.push(['TLC', [d.tlc.eluent, d.tlc.ratio, d.tlc.rf, d.tlc.stain].join(' ')]);
+        if (d.er && d.er.ratio) parts.push(['er', [d.er.ratio, d.er.method, d.er.column, d.er.eluent].join(' ')]);
         if (d.ir) parts.push(['IR', (d.ir.bands || []).join(' ')]);
         if (d.mp) parts.push(['mp', [d.mp.lo, d.mp.hi, d.mp.solvent].join(' ')]);
         parts.push(['other data', d.other], ['spectra', (c.spectra || []).map(x => x.file + ' ' + (x.caption || '')).join(' ')]);
@@ -337,9 +338,11 @@
         }
         else out.push({ k, g, kind: links ? 'p' : 'ph', html: '<span class="swph">Procedure not written yet.</span>' + links });
         const d = c.data, bullets = [
-            F.mpRuns(d.mp), F.tlcRuns(d.tlc), F.nmrRuns('h1', d.h1), F.nmrRuns('c13', d.c13), F.nmrRuns('f19', d.f19), F.nmrRuns('p31', d.p31),
+            // melting point, TLC, optical rotation and enantiomeric ratio first, then the spectra data
+            F.mpRuns(d.mp), F.tlcRuns(d.tlc), F.rotationRuns(d.rot), F.erRuns(d.er),
+            F.nmrRuns('h1', d.h1), F.nmrRuns('c13', d.c13), F.nmrRuns('f19', d.f19), F.nmrRuns('p31', d.p31),
             F.nmrRuns('b11', d.b11), F.nmrRuns('si29', d.si29), F.irRuns(d.ir), F.hrmsRuns(d.hrms, C), F.eaRuns(d.ea, C, c.formula),
-            F.rotationRuns(d.rot), has(d.other) ? F.richText(d.other, { refNumber: refNum }) : null
+            has(d.other) ? F.richText(d.other, { refNumber: refNum }) : null
         ].filter(Boolean);
         bullets.forEach(r => out.push({ k, g, kind: 'bl', html: F.toHTML(r) }));
         if (c.known) {
@@ -712,6 +715,7 @@
     }
 
     const inp = (bind, val, attrs) => `<input data-b="${esc(bind)}" value="${esc(val)}" ${attrs || ''}>`;
+    const CHIRAL_COLUMNS = ['Daicel Chiralcel OD-H', 'Daicel Chiralcel OJ-H', 'Daicel Chiralcel OZ-H', 'Daicel Chiralpak AD-H', 'Daicel Chiralpak AS-H', 'Daicel Chiralpak IA', 'Daicel Chiralpak IB', 'Daicel Chiralpak IC', 'Daicel Chiralpak ID', 'Daicel Chiralpak IE', 'Daicel Chiralpak IF', 'Daicel Chiralpak IG', 'Daicel Chiralpak IH', 'Phenomenex Lux Cellulose-1', 'Phenomenex Lux Cellulose-2', 'Phenomenex Lux Amylose-1', 'Regis (S,S)-Whelk-O 1'];
     const fld = (label, bind, val, attrs, cls) => `<label class="${cls || ''}"><span class="lt">${label}</span>${inp(bind, val, attrs)}</label>`;
     const sel = (bind, val, opts, attrs) => `<select data-b="${esc(bind)}" ${attrs || ''}>${opts.map(o => { const [v, l] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(v)}"${String(v) === String(val) ? ' selected' : ''}>${esc(l)}</option>`; }).join('')}</select>`;
     const chk = (label, bind, on, attrs) => `<label><input type="checkbox" data-b="${esc(bind)}"${on ? ' checked' : ''} ${attrs || ''}> ${label}</label>`;
@@ -1123,6 +1127,13 @@
         const ea = C.analysis(c.formula) || {};
         h += grp('Elemental analysis', 'ea', `<div class="sw-fl" style="--c:4;margin:0">${['C', 'H', 'N', 'S'].map(el => fld(`${el} found${ea[el] !== undefined ? ` (calcd ${ea[el].toFixed(2)})` : ''}`, `c|data.ea.found.${el}`, d.ea.found[el])).join('')}</div>`);
         if (c.chiral || has(d.rot.value)) h += grp('Optical rotation [α]<sub>D</sub>', 'rot,ee', `<div class="sw-fl" style="--c:4;margin:0">${fld('Value', 'c|data.rot.value', d.rot.value, 'placeholder="+12.3"')}${fld('T (°C)', 'c|data.rot.temp', d.rot.temp)}${fld('c (g/100 mL)', 'c|data.rot.c', d.rot.c)}${fld('Solvent', 'c|data.rot.solvent', d.rot.solvent)}</div>`);
+        if (c.chiral || has(d.er && d.er.ratio)) {
+            const e = d.er || {};
+            h += grp('Enantiomeric ratio (er)', 'er', `<div class="sw-fl" style="--c:4;margin:0">${fld('Ratio (major:minor)', 'c|data.er.ratio', e.ratio, 'placeholder="96:4"')}<label>Method${sel('c|data.er.method', e.method || 'HPLC', ['HPLC', 'SFC'])}</label>${fld('Column', 'c|data.er.column', e.column, 'list="swChiralCol" placeholder="Daicel Chiralcel OD-H"', 'w2')}</div>`
+                + `<div class="sw-fl" style="--c:4;margin:8px 0 0">${fld('Eluent', 'c|data.er.eluent', e.eluent, 'placeholder="98:2 n-hexane/i-PrOH"', 'w2')}${fld('Flow (mL/min)', 'c|data.er.flow', e.flow, 'placeholder="1.0"')}${fld('T (°C)', 'c|data.er.temp', e.temp, 'placeholder="20"')}</div>`
+                + `<div class="sw-fl" style="--c:4;margin:8px 0 0">${fld('λ (nm)', 'c|data.er.lambda', e.lambda, 'placeholder="254"')}${fld('τ<sub>minor</sub> (min)', 'c|data.er.tMinor', e.tMinor, 'placeholder="3.9"')}${fld('τ<sub>major</sub> (min)', 'c|data.er.tMajor', e.tMajor, 'placeholder="4.2"')}</div>`
+                + `<datalist id="swChiralCol">${CHIRAL_COLUMNS.map(x => `<option value="${esc(x)}">`).join('')}</datalist>`);
+        }
         h += grp('Other data line', 'other', `<input data-b="c|data.other" value="${esc(d.other)}" style="width:100%" placeholder="e.g. UV-vis (MeCN): λmax 410 nm" aria-label="Other data line">`);
         h += `<datalist id="swReag">${P().compounds.map(x => `<option value="${esc(x.id)}">${esc(x.name || '')}</option>`).join('')}${(SIW.auto ? SIW.auto.NAMED : []).map(n => `<option value="${esc(n[0].split('|')[0])}">`).join('')}</datalist>`;
         h += `<datalist id="swRxSolv">${['toluene', 'THF', 'CH2Cl2', 'MeCN', 'DMF', 'DMSO', '1,4-dioxane', 'DCE', 'MeOH', 'EtOH', 'EtOAc', 'Et2O', 'DMA', 'acetone', 'HFIP', 'TFE', 'PhCF3', 'DMC', 'water'].map(x => `<option value="${x}">`).join('')}</datalist>`;

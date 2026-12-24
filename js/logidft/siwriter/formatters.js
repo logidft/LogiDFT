@@ -240,6 +240,47 @@
         return merge(join(label('Optical rotation:'), [run(' [\u03b1]'), run('D', { sub: true }), r.temp ? run(String(r.temp), { sup: true }) : null,
             run(' = ' + sign + ' ('), run('c', { i: true }), run(' ' + (r.c || '?') + ', ')].filter(Boolean), chemRuns(r.solvent || 'CHCl3'), [run(').')]));
     }
+    /** Eluent with italic locants: "98:2 n-hexane/i-PrOH", "90:10 CO2/MeOH" (formula numbers as subscripts). */
+    function eluentRuns(text) {
+        const out = [];
+        String(text).split(/\b((?:n|i|t|s|sec|tert|iso|neo)-)(?=[A-Za-z])/).forEach((part, k) => {
+            if (!part) return;
+            if (k % 2) out.push(run(part.slice(0, -1), { i: true }), run('-'));
+            else out.push(...chemRuns(part));
+        });
+        return merge(out);
+    }
+    /**
+     * "Enantiomeric ratio: 96:4. The enantiomeric ratio was determined by HPLC analysis using Daicel Chiralcel OD-H
+     * column (98:2 n-hexane/i-PrOH, 1.0 mL/min, 20 °C, 254 nm, τminor = 3.9 min, τmajor = 4.2 min)."
+     * Empty fields are left out; without any condition only the ratio is written.
+     */
+    function erRuns(er) {
+        if (!er || !String(er.ratio || '').trim()) return null;
+        const v = k => String(er[k] || '').trim();
+        const ratio = v('ratio').replace(/\s*[:/]\s*/, ':');
+        const out = join(label('Enantiomeric ratio:'), [run(' ' + ratio + '.')]);
+        const conds = [];
+        if (v('eluent')) conds.push(eluentRuns(v('eluent')));
+        if (v('flow')) conds.push([run(v('flow') + ' mL/min')]);
+        if (v('temp')) conds.push([run(v('temp') + ' \u00b0C')]);
+        if (v('lambda')) conds.push([run(v('lambda') + ' nm')]);
+        if (v('tMinor')) conds.push([run('\u03c4'), run('minor', { sub: true }), run(' = ' + v('tMinor') + ' min')]);
+        if (v('tMajor')) conds.push([run('\u03c4'), run('major', { sub: true }), run(' = ' + v('tMajor') + ' min')]);
+        if (v('column') || conds.length) {
+            out.push(run(` The enantiomeric ratio was determined by ${v('method') || 'HPLC'} analysis` + (v('column') ? ` using ${v('column')} column` : '')));
+            if (conds.length) { out.push(run(' (')); conds.forEach((c, i) => { if (i) out.push(run(', ')); out.push(...c); }); out.push(run(')')); }
+            out.push(run('.'));
+        }
+        return merge(out);
+    }
+    /** ee (%) from an enantiomeric ratio "96:4" (null when it cannot be read). */
+    function eeOfEr(ratio) {
+        const m = /^\s*(\d+(?:\.\d+)?)\s*[:/]\s*(\d+(?:\.\d+)?)\s*$/.exec(String(ratio || ''));
+        if (!m) return null;
+        const a = +m[1], b = +m[2];
+        return a + b > 0 ? Math.abs(a - b) / (a + b) * 100 : null;
+    }
     function eaRuns(ea, chem, formula) {
         if (!ea || !ea.found || !Object.values(ea.found).some(v => String(v || '').trim())) return null;
         const calc = chem.analysis(formula) || {};
@@ -298,5 +339,5 @@
     }
 
     SIW.fmt = { solventRuns: (s, base) => solvent(normSolvent(s), base || {}), run, merge, toHTML, plainText, chemRuns, formulaRuns, nmrHead, nmrRuns, h1PeakRuns, xPeakRuns, parsePeakList, normSolvent,
-        tlcRuns, irRuns, hrmsRuns, mpRuns, rotationRuns, eaRuns, richText, productRuns, NUCLEI, esc };
+        tlcRuns, irRuns, hrmsRuns, mpRuns, rotationRuns, erRuns, eluentRuns, eeOfEr, eaRuns, richText, productRuns, NUCLEI, esc };
 })(typeof window !== 'undefined' ? window : globalThis);

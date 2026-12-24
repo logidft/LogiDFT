@@ -14,6 +14,7 @@ SI Writer can read an existing SI written in Word (`.docx`) and turn it into an 
 | Pictures and ChemDraw drawings | Figures, compound schemes and table pictures |
 | Spectra and their captions | Spectra, matched to their compound and type |
 | "View Spectra" / "View Procedure" links | Removed from the text; each entry gets one link per spectrum (**View ¹H**, **View ¹³C**, **View HPLC** …) in the document's link colour |
+| "Enantiomeric ratio: 96:4. The enantiomeric ratio was determined by HPLC analysis using … column (…)" | Read into the Enantiomeric ratio fields (ratio, method, column, eluent, flow, temperature, wavelength, τminor, τmajor); a line in another form is kept as written under Other data |
 | HPLC / SFC traces, IR and other spectra | Each kind in its own section after the NMR spectra (HPLC racemate first); NMR spectra share one section |
 | Cartesian coordinates | Compact coordinate blocks |
 | Short centred labels (e.g. under DFT structures) | Centred labels |

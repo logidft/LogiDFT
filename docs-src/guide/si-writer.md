@@ -15,10 +15,11 @@ The **SI Writer** workspace writes the Supporting Information of a synthesis pap
 
 ## A compound entry
 
-For each compound you enter the name, label, procedure, appearance, yield and data (TLC, ¹H / ¹³C / ¹⁹F NMR, IR, HRMS, melting point, optical rotation). SI Writer formats them in the usual SI style:
+For each compound you enter the name, label, procedure, appearance, yield and data (TLC, ¹H / ¹³C / ¹⁹F NMR, IR, HRMS, melting point, optical rotation, enantiomeric ratio). SI Writer formats them in the usual SI style, in this order: melting point, TLC, optical rotation, enantiomeric ratio, then the NMR, IR, HRMS and elemental analysis data.
 
 - NMR peak lists are written in order with *J* values and integrals; a note after a list (such as *"Two carbons were not resolved"*) is kept.
 - The HRMS calculated mass follows the formula you enter.
+- **Enantiomeric ratio** (for a compound ticked *Enantioenriched*): enter the ratio and, each in its own field, the method (HPLC or SFC), column, eluent, flow, temperature, wavelength and the retention times of the minor and major enantiomers. It is written as *Enantiomeric ratio: 96:4. The enantiomeric ratio was determined by HPLC analysis using Daicel Chiralcel OD-H column (98:2 n-hexane/i-PrOH, 1.0 mL/min, 20 °C, 254 nm, τ<sub>minor</sub> = 3.9 min, τ<sub>major</sub> = 4.2 min).* Empty fields are left out. The check flags a missing ratio, and an ee in the yield that does not match the ratio (96:4 is 92% ee).
 - **Auto-writing** drafts the procedure from the scale, reagents and isolated mass, with mmol and % yield worked out.
 - While **Keep the procedure in step with this table** is ticked, the procedure is rewritten whenever the table changes. Once you edit the procedure yourself it stops following the table, apart from filling blanks such as ‹eluent›; **Write the Procedure** rewrites it from the table.
 

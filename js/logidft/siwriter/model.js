@@ -32,6 +32,8 @@
                 ea: { found: { C: '', H: '', N: '', S: '' } },
                 mp: { lo: '', hi: '', solvent: '' },
                 rot: { value: '', temp: '', c: '', solvent: 'CHCl3' },
+                // enantiomeric ratio and the chiral HPLC / SFC conditions it was measured with
+                er: { ratio: '', method: 'HPLC', column: '', eluent: '', flow: '', temp: '', lambda: '', tMinor: '', tMajor: '' },
                 other: ''
             },
             spectra: [],
