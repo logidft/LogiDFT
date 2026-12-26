@@ -126,6 +126,13 @@
 .sw-badge input{width:46px;background:transparent!important;border:0!important;color:#fff!important;font-weight:800;font-size:13px;padding:0!important;height:24px!important}
 .sw-fl{display:grid;grid-template-columns:repeat(var(--c,2),minmax(0,1fr));gap:6px 8px;margin-bottom:8px}
 .sw-fl > .w2{grid-column:span 2}
+.sw-psize{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin:4px 0}
+.sw-psize label{display:flex;align-items:center;gap:3px}
+.sw-psize .lt{font-size:11px;color:var(--tx2)}
+.sw-psize input{width:58px;padding:3px 5px}
+.sw-psize select{width:auto;padding:3px 4px}
+.sw-psize .sw-lock{padding:0 6px;min-width:0}
+.sw-psize .sw-lock:not(.on){opacity:.65}
 .sw-fl label{display:flex;flex-direction:column;gap:3px;color:var(--tx2);font-size:10.5px;min-width:0}
 .sw-fl label.span2{grid-column:span 2}.sw-fl label.span3{grid-column:span 3}.sw-fl label.all{grid-column:1/-1}
 .sw-fl label>input,.sw-fl label>select{width:100%}
@@ -314,6 +321,9 @@ table.sw-pk td.x button:hover{color:var(--sw-err)}
 .sw-figt{display:flex;flex-direction:column;align-items:center;gap:3px;padding:5px;border:1px solid var(--sw-line);border-radius:4px;background:#fff;max-width:150px}
 .sw-figt img{max-width:138px;max-height:90px;object-fit:contain}
 .sw-figt .sw-mini{color:#555}
+.sw-figt:has(.sw-psize){max-width:none;width:290px}
+.sw-figt:has(.sw-psize) img{max-width:270px;max-height:110px}
+.sw-figt .sw-psize{flex-wrap:nowrap}
 .sw-tedit{display:flex;flex-direction:column;gap:2px;margin:6px 0;overflow-x:auto}
 .sw-terow{display:grid;grid-template-columns:26px repeat(var(--n),minmax(70px,1fr));gap:2px;align-items:stretch}
 .sw-terow.h input{font-weight:700}

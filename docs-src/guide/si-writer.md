@@ -42,6 +42,10 @@ New compounds are usually not in PubChem, so name them yourself. Looking up a dr
 
 The CAS No. field is checked: a number whose check digit does not match is flagged under **Checks**.
 
+## Picture size
+
+Each picture under **Structure / Scheme** and in a figure has **W** and **H** fields, in **%** of its own size or in **px** (1 px = 1 pt on the page). With the lock (🔒) on, changing one keeps the aspect ratio; unlock it to stretch the picture in one direction only. **Reset** returns to the picture's own size. A picture wider than the text is still scaled down to the text width.
+
 ## Editing on the page
 
 Double-click a section title, sub-heading, paragraph, general procedure or compound procedure on a page and type there, as in Word. **Ctrl+B** and **Ctrl+I** make text bold or italic, **Ctrl+=** subscript and **Ctrl+Shift+=** superscript. Compound numbers, reference numbers and the product clause stay linked. Pasted text comes in as plain text. **Enter** or a click elsewhere keeps the change, **Esc** drops it. The data lines (NMR, HRMS …) are made from the fields: click one to open its field.

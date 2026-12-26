@@ -321,11 +321,13 @@
     }
     // ------------------------------------------------------------------ figures and tables (also imported from Word)
     /** Pictures side by side at their own size (points), scaled down to the text width. */
+    /** The size a picture is printed at (points = px on the page): the width / height set for it, else its own size. */
+    const picW = im => Number(im.dw) > 0 ? Number(im.dw) : (im.w || 100), picH = im => Number(im.dh) > 0 ? Number(im.dh) : (im.h || 100);
     function figLayout(imgs, scale, maxW) {
         const G = geom(), avail = maxW || G.bodyW, gap = 10, list = (imgs || []).filter(Boolean);
-        const tw = list.reduce((a, im) => a + (im.w || 100), 0) + gap * Math.max(0, list.length - 1);
+        const tw = list.reduce((a, im) => a + picW(im), 0) + gap * Math.max(0, list.length - 1);
         const sc = Math.min(1, avail / (tw || 1)) * Math.min(1, Number(scale) || 1);
-        return list.map(im => ({ id: im.id, w: Math.max(4, Math.round((im.w || 100) * sc)), h: Math.max(4, Math.round((im.h || 100) * sc)), ole: im.ole }));
+        return list.map(im => ({ id: im.id, w: Math.max(4, Math.round(picW(im) * sc)), h: Math.max(4, Math.round(picH(im) * sc)), ole: im.ole }));
     }
     // gap: points between pictures (and below the row, vb); without it the older fixed spacing applies
     const picHTML = (L, alt, gap, vb) => L.map((im, i) => { const u = SIW.store.url(im.id), m = gap === undefined ? '' : `;margin:0 0 ${vb || 0}px ${i ? gap : 0}px`; return u ? `<img src="${u}" alt="${esc(alt || 'Figure')}" style="width:${im.w}px;height:${im.h}px${m}">` : `<span class="sw-noimg" style="display:inline-flex;width:${im.w}px;height:${im.h}px${m}">picture missing</span>`; }).join('');
@@ -334,7 +336,7 @@
     function figRows(b) {
         const G = geom(), n = Math.max(1, Math.min(3, Number(b.perRow) || 3)), gap = Number(b.gap) >= 0 ? Number(b.gap) : 12;
         const slot = (G.bodyW - 1 - gap * (n - 1)) / n, sc0 = Math.min(1, Number(b.scale) || 1), list = (b.imgs || []).filter(Boolean), rows = [];
-        for (let i = 0; i < list.length; i += n) rows.push(list.slice(i, i + n).map(im => { const w = im.w || 100, h = im.h || 100, sc = Math.min(1, slot / w) * sc0; return { id: im.id, w: Math.max(4, Math.floor(w * sc)), h: Math.max(4, Math.floor(h * sc)), ole: im.ole }; }));
+        for (let i = 0; i < list.length; i += n) rows.push(list.slice(i, i + n).map(im => { const w = picW(im), h = picH(im), sc = Math.min(1, slot / w) * sc0; return { id: im.id, w: Math.max(4, Math.floor(w * sc)), h: Math.max(4, Math.floor(h * sc)), ole: im.ole }; }));
         return { rows, gap };
     }
     // a figure still waiting for its picture keeps its caption on the page
@@ -847,9 +849,20 @@
     }
 
     // picture list editor, for a figure block ('blk') or the structure / scheme pictures of a compound ('cfig')
+    /** Width and height of a picture in % of its own size or in px (points on the page), with the aspect ratio locked or not. */
+    function sizeFields(im, scope, i) {
+        const pct = im.unit !== 'px', lock = im.lock !== false, w = picW(im), h = picH(im);
+        const v = (x, own) => pct ? Math.round(x / (own || 1) * 1000) / 10 : Math.round(x * 10) / 10;
+        const b = k => `fimg|${scope}:${i}:${k}`;
+        return `<span class="sw-psize"><label title="Width"><span class="lt">W</span><input type="number" min="1" step="any" data-b="${b('w')}" value="${v(w, im.w)}" aria-label="Width"></label>`
+            + `<button type="button" class="sw-bt sm sw-lock${lock ? ' on' : ''}" data-sw="fig-lock" data-s="${scope}" data-i="${i}" title="${lock ? 'Aspect ratio locked: click to unlock' : 'Aspect ratio free: click to lock'}" aria-pressed="${lock}" aria-label="Lock aspect ratio">${lock ? '🔒' : '🔓'}</button>`
+            + `<label title="Height"><span class="lt">H</span><input type="number" min="1" step="any" data-b="${b('h')}" value="${v(h, im.h)}" aria-label="Height"></label>`
+            + `<select data-b="${b('unit')}" data-rr="1" aria-label="Unit"><option value="%"${pct ? ' selected' : ''}>%</option><option value="px"${pct ? '' : ' selected'}>px</option></select>`
+            + `${Number(im.dw) > 0 ? `<button type="button" class="sw-bt sm" data-sw="fig-size0" data-s="${scope}" data-i="${i}" title="Back to the picture's own size (${Math.round(im.w)} × ${Math.round(im.h)} px)">Reset</button>` : ''}</span>`;
+    }
     function figEditor(b, scope) {
         const imgs = b.imgs || [];
-        let h = `<div class="sw-figs">${imgs.map((im, i) => { const u = SIW.store.url(im.id); return `<div class="sw-figt">${u ? `<img src="${u}" alt="">` : '<span class="sw-noimg">missing</span>'}<span class="sw-mini">${Math.round(im.w)} × ${Math.round(im.h)} pt</span><span class="sw-row" style="gap:3px">${i ? `<button type="button" class="sw-bt sm" data-sw="fig-mv" data-s="${scope}" data-i="${i}" data-d="-1" title="Move left" aria-label="Move left">←</button>` : ''}<button type="button" class="sw-bt sm danger" data-sw="fig-del" data-s="${scope}" data-i="${i}" title="Remove picture" aria-label="Remove picture">✕</button></span></div>`; }).join('')}</div>`;
+        let h = `<div class="sw-figs">${imgs.map((im, i) => { const u = SIW.store.url(im.id); return `<div class="sw-figt">${u ? `<img src="${u}" alt="">` : '<span class="sw-noimg">missing</span>'}${sizeFields(im, scope, i)}<span class="sw-row" style="gap:3px">${i ? `<button type="button" class="sw-bt sm" data-sw="fig-mv" data-s="${scope}" data-i="${i}" data-d="-1" title="Move left" aria-label="Move left">←</button>` : ''}<button type="button" class="sw-bt sm danger" data-sw="fig-del" data-s="${scope}" data-i="${i}" title="Remove picture" aria-label="Remove picture">✕</button></span></div>`; }).join('')}</div>`;
         h += `<div class="sw-row" style="margin:6px 0"><button type="button" class="sw-bt sm" data-sw="fig-add" data-s="${scope}">+ Picture…</button><span class="sw-mini">PNG, JPEG, EMF/WMF (ChemDraw), PDF</span></div>`;
         if (scope === 'blk') {
             h += `<div class="sw-fl" style="--c:3"><label>Pictures per row<select data-b="blk|perRow" data-rr="1">${[['', 'All in one row'], [1, '1'], [2, '2'], [3, '3']].map(([v, l]) => `<option value="${v}"${String(b.perRow || '') === String(v) ? ' selected' : ''}>${l}</option>`).join('')}</select></label>`
@@ -1007,7 +1020,7 @@
             <div class="sw-fl" style="--c:3;margin-bottom:6px"><label class="span2"><span class="lt">Written as</span>${sel('rxmode', rx.mode === 'gp' ? rx.gp : 'own', modeOpts, 'data-rr="1"')}</label>${fld('Scale (mmol of 1.0 equiv)', 'c|rx.scale', rx.scale, 'placeholder="0.20"')}</div>
             <table class="sw-pk sw-rx"><colgroup><col><col style="width:12%"><col style="width:10%"><col style="width:16%"><col style="width:21%"><col style="width:26px"></colgroup>
               <tr><th>Reagent or compound</th><th>equiv</th><th>M</th><th>MW</th><th>Amount</th><th></th></tr>${rowsH}</table>
-            <div class="sw-row" style="margin:6px 0 8px"><button type="button" class="sw-bt sm" data-sw="rx-add">+ Reagent</button><span class="sw-mini">MW comes from the name or formula (Pd(OAc)2, Et3N, PhB(OH)2, tBuOK …) or, for a compound number, from its formula. Liquids are given in µL/mL.</span></div>
+            <div class="sw-row" style="margin:6px 0 8px"><button type="button" class="sw-bt sm" data-sw="rx-add">+ Reagent</button></div>
             <div class="sw-fl" style="--c:4">
               ${fld('Solvent', 'c|rx.solvent', rx.solvent, 'list="swRxSolv" placeholder="toluene"', 'span2')}${fld('Conc. (M)', 'c|rx.conc', rx.conc, 'placeholder="0.10"')}${fld('or volume (mL)', 'c|rx.vol', rx.vol, 'placeholder="auto"')}
               <label class="all"><span class="lt">Vessel</span>${inp('c|rx.vessel', rx.vessel, 'list="swVessel"')}</label>
@@ -1018,8 +1031,8 @@
               ${fld('Eluent', 'c|rx.eluent', rx.eluent, `placeholder="${esc(c.data.tlc.eluent ? `${c.data.tlc.eluent.replace(/\s*:\s*/g, '/')}${c.data.tlc.ratio ? ', ' + c.data.tlc.ratio : ''} (from TLC)` : 'hexane/EtOAc, 10:1')}"`, 'all')}
             </div>
             <div class="sw-chk" style="margin-top:6px">${chk('Dry solvent', 'c|rx.dry', rx.dry)}${chk('Keep the procedure in step with this table', 'set|rxLive', live)}</div>
-            <div class="sw-row" style="margin-top:6px"><button type="button" class="sw-bt sm pri" data-sw="rx-write">Write the Procedure</button><span class="sw-mini">The yield (mmol and %) is worked out from the isolated mass and the scale.</span></div>
-            ${live && has(c.procedure) && c.procedure !== c.procAuto ? '<p class="sw-help" data-rxhand="1" style="margin:6px 0 0">The procedure was changed by hand, so it no longer follows this table; blanks such as ‹eluent› are still filled in. <b>Write the Procedure</b> rewrites it from the table.</p>' : ''}`);
+            <div class="sw-row" style="margin-top:6px"><button type="button" class="sw-bt sm pri" data-sw="rx-write">Write the Procedure</button></div>
+            ${live && has(c.procedure) && c.procedure !== c.procAuto ? '<p class="sw-help" data-rxhand="1" style="margin:6px 0 0"><b>Write the Procedure</b> rewrites it from the table.</p>' : ''}`);
     }
     function refreshRx(c) {
         if (!c || !c.rx) return;
@@ -1137,7 +1150,7 @@
           <div class="sw-gi" data-f="id,name,formula,section" style="margin:-4px 0 8px"></div>`;
         // structure / scheme pictures printed under the name (ChemDraw from a Word file, or added here)
         const nf = (c.figs || []).reduce((a, f) => a + (f.imgs || []).length, 0);
-        h += `<details class="sw-grp sw-det"${nf ? ' open' : ''}><summary class="gh">Structure / Scheme<span class="r">${nf ? nf + ' picture' + (nf === 1 ? '' : 's') : 'none'}</span></summary><div class="gb">${figEditor((c.figs && c.figs[0]) || { imgs: [] }, 'cfig')}<p class="sw-help">Printed between the compound name and the procedure, at its own size (scaled down to the text width).</p></div></details>`;
+        h += `<details class="sw-grp sw-det"${nf ? ' open' : ''}><summary class="gh">Structure / Scheme<span class="r">${nf ? nf + ' picture' + (nf === 1 ? '' : 's') : 'none'}</span></summary><div class="gb">${figEditor((c.figs && c.figs[0]) || { imgs: [] }, 'cfig')}</div></details>`;
         // reaction table: writes the procedure and the yield
         h += reactionHTML(c);
         // procedure and yield
@@ -1472,6 +1485,21 @@
         histLabelFrom(t);
         const p = P(), val = t.type === 'checkbox' ? t.checked : t.value;
         const [scope, path] = b.split('|');
+        if (scope === 'fimg') {
+            // fimg|<figure scope>:<picture>:<w | h | unit>
+            const [fs, pi, key] = path.split(':'), g = figTarget(fs), im = g && (g.imgs || [])[Number(pi)];
+            if (!im) return false;
+            const own = { w: im.w || 100, h: im.h || 100 }, pct = im.unit !== 'px', lock = im.lock !== false;
+            if (key === 'unit') { im.unit = val === 'px' ? 'px' : '%'; return 'structural'; }
+            const n = Number(val); if (!(n > 0)) return false;
+            const x = pct ? own[key] * n / 100 : n;
+            if (key === 'w') { im.dw = Math.round(x * 10) / 10; im.dh = lock ? Math.round(x * own.h / own.w * 10) / 10 : (Number(im.dh) > 0 ? im.dh : own.h); }
+            else { im.dh = Math.round(x * 10) / 10; im.dw = lock ? Math.round(x * own.w / own.h * 10) / 10 : (Number(im.dw) > 0 ? im.dw : own.w); }
+            // the other field follows at once; the field being typed in keeps its text and cursor
+            const other = key === 'w' ? 'h' : 'w', o = $(`#swIns [data-b="fimg|${fs}:${pi}:${other}"]`);
+            if (o) { const ov = other === 'w' ? im.dw : im.dh; o.value = pct ? Math.round(ov / own[other] * 1000) / 10 : Math.round(ov * 10) / 10; }
+            S.keepScroll = true; return true;
+        }
         if (scope === 'meta') p.meta[path] = val;
         else if (scope === 'set') { p.settings[path] = ['backLink', 'dftFromAnalyse', 'spell', 'rxLive', 'hplcSection'].includes(path) ? !!val : path === 'perPage' ? Number(val) : val; if (path === 'rxLive' && val) { const c = selCompound(); if (c && rxHasRows(c)) { c.procAuto = c.procedure; autoCompound(c, 'rx.scale'); } } if (path === 'spell' && val) loadSpell(); if (path === 'hplcSection') { M.syncHplcSection(p); return 'structural'; } }
         else if (scope === 'sty') {
@@ -1587,6 +1615,8 @@
         },
         // pictures of a figure block / compound
         'fig-add': t => pickPictures(t.dataset.s),
+        'fig-lock': t => { const g = figTarget(t.dataset.s), im = g && g.imgs[Number(t.dataset.i)]; if (!im) return; im.lock = im.lock === false; if (im.lock && Number(im.dw) > 0) im.dh = Math.round(im.dw * (im.h || 100) / (im.w || 100) * 10) / 10; S.keepScroll = true; changed(true); },
+        'fig-size0': t => { const g = figTarget(t.dataset.s), im = g && g.imgs[Number(t.dataset.i)]; if (!im) return; delete im.dw; delete im.dh; S.keepScroll = true; changed(true); },
         'fig-del': t => { const g = figTarget(t.dataset.s); if (!g) return; const [im] = g.imgs.splice(Number(t.dataset.i), 1); S.keepScroll = true; changed(true); },
         'fig-mv': t => { const g = figTarget(t.dataset.s); if (!g) return; const i = Number(t.dataset.i); const [im] = g.imgs.splice(i, 1); g.imgs.splice(i - 1, 0, im); S.keepScroll = true; changed(true); },
         // tables

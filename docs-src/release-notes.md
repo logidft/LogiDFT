@@ -15,6 +15,7 @@
 - **SI Writer: undo and redo**: Undo / Redo arrows in the preview header and Ctrl+Z / Ctrl+Y for every change, typing grouped into one step, the last 100 steps kept.
 - **Ctrl+S in every workspace**: saves the project in Analyse and SI Writer, opens Save as… in the Builder and saves the report in the Job Doctor (it used to open the browser's own "Save page" in SI Writer and the Builder).
 - **SI Writer: edit on the page**: double-click a title, sub-heading, paragraph or procedure on the page and type there; bold, italic, sub- and superscripts and the compound / reference / product links are kept.
+- **SI Writer: picture size in % or px**: width and height fields with an aspect-ratio lock and Reset for structures, schemes and figure pictures; three long help notes in the compound editor were removed.
 - **SI Writer: numbering check**: compound numbers out of order within a number (3c before 3b) are flagged, and missing letters (3d between 3c and 3e) noted.
 - **Fix:** the "dr determined by" field was not written; it now follows the dr in the product clause (4:1 dr by crude ¹H NMR).
 - **SI Writer: enantiomeric ratio**: for an enantioenriched compound, the ratio with its HPLC / SFC conditions (column, eluent, flow, temperature, wavelength, τ<sub>minor</sub>, τ<sub>major</sub>), written after the optical rotation; checked against the ee in the yield and read back from a Word SI. The compound data now run: melting point, TLC, optical rotation, enantiomeric ratio, then NMR, IR, HRMS.
