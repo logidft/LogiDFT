@@ -2291,10 +2291,10 @@
         doc.addEventListener('keydown', e => {
             if (!(e.ctrlKey || e.metaKey) || e.altKey || $('#siwMain').hidden) return;
             const k = e.key.toLowerCase();
-            if (k === 's') { e.preventDefault(); if (S.editing) endEdit(true); saveProject(); return; }   // Ctrl+S: Save Project, as in Analyse
+            if (k === 's') { e.preventDefault(); if (doc.querySelector('dialog[open]')) return; if (S.editing) endEdit(true); saveProject(); return; }   // Ctrl+S: Save Project, as in Analyse
             if (k !== 'z' && k !== 'y') return;
             const t = e.target; if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
-            if ([...doc.querySelectorAll('.swd-ov, .sw-modal')].some(x => !x.hidden && x.offsetParent)) return;
+            if (doc.querySelector('dialog[open]') || (t && t.closest && t.closest('dialog'))) return;   // a dialog (Draw or Find a Structure …) has its own undo
             e.preventDefault(); if (k === 'y' || e.shiftKey) redo(); else undo();
         });
         histButtons();
