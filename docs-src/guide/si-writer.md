@@ -53,38 +53,25 @@ Open chains up to 40 carbons; aromatic, saturated and partly hydrogenated hetero
 
 ## Drawing a scheme
 
-**Draw Scheme…** (under **Structure / Scheme** of a compound, or in a figure) opens the same drawing tools, plus:
+**Draw Scheme…** (under **Structure / Scheme**, or in a figure) opens a full-window sketcher laid out like ChemDraw: menus on top, a tool palette on the left, a white page drawn exactly as it will print, the SI panel on the right and a status bar with the formula, MW and exact mass of the selection.
 
-| Tool | Use |
+| Part | What it holds |
 | --- | --- |
-| **Arrow** | Drag from tail to head (15° steps; <kbd>Shift</kbd>: any angle). A click makes a standard arrow. |
-| **Plus** | Click to place a plus sign. |
-| **Text** | Click and type. Numbers after a letter become subscripts (CH2Cl2 → CH₂Cl₂); `**3a**` is bold, `*n*-Bu` italic. <kbd>Enter</kbd> keeps, <kbd>Shift</kbd>+<kbd>Enter</kbd> new line; double-click to edit. |
-| **R** (label) | Click a bond end and type a group (CO2Me, OTBS, NHBoc). Written as in ChemDraw (MeO₂C on the left) and counted in the formula. |
-| **Arrow type** | Arrow, dashed, equilibrium, resonance, retrosynthetic, no reaction, curved (2 e⁻), curved (1 e⁻, fishhook). Double-click a curved arrow to bend it the other way. |
-| **Chain** | Drag from an atom or empty space; the bond count follows the drag (<kbd>Shift</kbd>: zigzag to the other side). |
-| **Brackets** `[ ]` `( )` | Drag around a structure; double-click a bracket to write its label (n, ‡, +). |
-| **Box** | Drag to frame part of the scheme, solid or dashed. Click a box at its edge to select it. |
-| **Lone pair** | Click an atom to add a pair of dots, up to three (<kbd>Shift</kbd>: remove one). |
-| **Bond style** | Bold, hollow wedge, wavy, dashed or dative: pick it, then click a bond (again for plain). |
-| **Align…** | Lines up the selected structures and objects (edges, centres, middles) or spaces them evenly. |
-| **Template** | Rings (chair cyclohexane, heteroaromatics, morpholine …), the L-amino acids and sugars, with correct wedges; pick one and click to place it. |
-| **Text size** | 8–18 pt for the selected text and new text. |
-| **Arrange…** | Group / Ungroup (a group is selected and moved as one), Bring to front, Send to back, Expand label (CO2Me → atoms; the formula stays the same). |
-| ***R/S*** | Shows the R / S label of each stereocentre drawn with a wedge, also in the picture. |
-| **TLC plate** | Drag to place, then type one lane per line: `Co: 0.55, 0.30`. Double-click to change. |
-| **Table** | Drag to place, then type rows with cells separated by `|` (first row = header, journal rules). |
-| **Orbital** | p, s, sp³ or d, on an atom or anywhere; double-click turns it 45°. |
-| **Mass fragmentation** | Click a bond: a cut line with the formula and exact mass of each side (H as in the whole molecule). The labels are text grouped with the line. Ring bonds need two cuts and are refused. |
-| **Atom map** | Click atoms in order to number them (reaction mapping); click again to remove. |
-| **Font** / **More…** | Arial, Helvetica, Times New Roman, Calibri or Courier New for text; Contract to label… (selected atoms → CO2Me, checked against the formula), Number the arrows. Arrow types also include a plain **Line**; boxes can be **Oval**. |
-| **Templates** | Also adamantane and norbornane. |
+| **Menus** | **File** (New, Open, Save as .cdxml, Copy for ChemDraw, Insert into SI) · **Edit** (Undo, Redo, Cut, Copy, Paste, Copy As CDXML / MOL, Select All) · **View** (zoom, 100% = print size, Show R/S) · **Object** (Group, front / back, Align, Distribute, Flip, Rotate…, Scale…, number arrows) · **Structure** (Expand / Contract Label, Clean Up, Show R/S, Check, Analysis, Structure to Name, Name to Structure via PubChem, Atom Map, Mass Fragmentation, Fill Reaction Table) · **Text** (bold, italic, sub-, superscript, Formula style, size, font) |
+| **Bar** | New, Open, Save, Undo, Redo, Copy for ChemDraw, Zoom, Font, Size, **B** *I* X₂ X², Formula style, alignment, Colour, Align, Rotate by a typed angle, Flip, Group |
+| **Palette** | Lasso, Marquee, Eraser, Move · Bonds ◢ · Chain · Text **A** · Elements ◢ · Arrows ◢ · Plus · Brackets ◢ · Charges / radical / lone pair / atom map ◢ · Boxes ◢ · Orbitals ◢ · TLC plate · Table · Mass fragmentation · Groups ◢ · Templates ◢ · Clean Up · rings (3–8, chair, benzene) |
 
-- **Rotate**: select (lasso; double-click = a whole structure), then type an angle and click ↺ / ↻, use ±15°, or drag the blue handle (<kbd>Shift</kbd>: 15° steps). Text stays upright.
-- **Colour**: select atoms, bonds, a part or a whole structure, arrows or text, then a swatch or **Custom…**. The default swatch prints black.
-- **Read from the Scheme** (right) lists each structure and text with a guessed role: left of the arrow = starting material, above / below = reagents, catalysts (< 0.5 equiv), solvent and conditions, right = product. Compound numbers, equiv, mol % and yield are read from the text under each structure. Change any role with its menu.
-- **Fill Reaction Table** puts the reagents (equiv, mol % → equiv), solvent (and M), temperature, time, light and atmosphere into the compound's table. Filled rows are replaced only after you confirm.
-- **Insert into SI** adds a sharp picture (one bond = 14.4 pt, as ChemDraw's ACS style; white paper, black lines). Set its size in % or px first, or later under the picture. **✎ Edit** under the picture opens the drawing again; **Update in SI** replaces it.
+A tool with ◢ has a sub-palette: click the tool again (or right-click it) to open it. The choice stays on the button.
+
+**Drawing as in ChemDraw**
+
+- **Bonds:** click empty paper for a bond, click an atom to grow one, click a bond to raise its order, drag for any direction. The Bonds sub-palette also has wedges, bold, hollow wedge, wavy, dashed and dative bonds; these can be drawn directly or clicked onto a bond.
+- **Atom text:** over an atom type a letter (C N O S F P B I, L = Cl, R = Br), or press <kbd>Enter</kbd> (or double-click, or click with the Text tool) and type an element or a group label (Me, CO2Me, OTBS). Group labels go on bond ends, written as ChemDraw does (MeO₂C on the left) and counted in the formula.
+- **Text:** click empty paper with **A**. Numbers after a letter become subscripts; select characters and use **B**, *I*, X₂, X² in the bar (or `**3a**`, `*n*-Bu`).
+- **Selection:** lasso or marquee; drag to move, a corner handle to scale, the blue dot to rotate (<kbd>Shift</kbd>: 15° steps); arrow keys nudge (<kbd>Shift</kbd>: further).
+- **Arrows** (eight kinds, curved electron-pushing included), **brackets** with labels, **boxes**, **TLC plates**, **tables**, **orbitals**, **mass-fragmentation cuts** and **templates** (rings, L-amino acids, sugars, cages) work as before; double-click an object to edit it.
+
+**The SI panel** lists each structure and text with a guessed role (left of the arrow = starting material, above / below = reagents, catalysts, solvent and conditions, right = product). **Fill Reaction Table** puts them into the compound's table; **Insert into SI** adds a sharp picture (white, black, your document style) that **✎ Edit** opens again.
 
 ### ChemDraw
 
