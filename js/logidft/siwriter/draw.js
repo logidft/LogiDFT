@@ -465,5 +465,7 @@
         return true;
     }
 
-    SIW.draw = { open, isCAS, readStructure, worked, cleanMol, _state: S };
+    // for the scheme sketcher (siwriter/scheme.js): the same toolbar, groups, periodic table and PubChem look-up
+    const kit = { RINGS, groupSmiles, ptGrid, ensure: () => { if (!S.dlg) build(); return S.dlg; }, findCids, properties, sdf2d };
+    SIW.draw = { open, isCAS, readStructure, worked, cleanMol, kit, _state: S };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -133,6 +133,10 @@
             return out;
         });
         P.sections = (P.sections || []).map(s => Object.assign({ id: uid('s'), title: '', kind: '', blocks: [] }, s));
+        // a scheme drawing kept with a picture comes from a project file: only known elements, finite numbers, short text
+        const cleanImgs = list => (Array.isArray(list) ? list : []).forEach(im => { if (im && typeof im === 'object' && im.scheme !== undefined) { const m = SIW.scheme ? SIW.scheme.cleanScheme(im.scheme) : null; if (m) im.scheme = m; else delete im.scheme; } });
+        P.compounds.forEach(c => (Array.isArray(c.figs) ? c.figs : []).forEach(f => cleanImgs(f && f.imgs)));
+        P.sections.forEach(s => (Array.isArray(s.blocks) ? s.blocks : []).forEach(b => cleanImgs(b && b.imgs)));
         P.references = Array.isArray(P.references) ? P.references : [];
         P.review = cleanReview(P.review);
         const RI = SIW.refimport;

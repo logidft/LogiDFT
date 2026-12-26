@@ -1,6 +1,6 @@
 # Running LogiDFT locally
 
-LogiDFT is a static web page: HTML, CSS and JavaScript with no build step and no server code. You can run your own copy.
+LogiDFT is a static page (HTML, CSS, JavaScript): no build step, no server code.
 
 ## Get the code
 
@@ -11,23 +11,23 @@ cd LogiDFT
 
 ## Serve it
 
-Any static web server works. With Python:
+Use any static web server, e.g. Python:
 
 ```bash
 python3 -m http.server 8000
 ```
 
-Then open `http://localhost:8000` in your browser.
+Then open `http://localhost:8000`.
 
-Opening `index.html` directly from the folder (a `file://` address) is not supported: browsers block some of what the app needs on such pages.
+Opening `index.html` directly (`file://`) is not supported: browsers block features the app needs.
 
 ## Internet access
 
-The page loads two libraries from public CDNs: **3Dmol.js** (the 3D viewer) and **docx** (the Word writer). Without internet these parts do not load; everything else works.
+**3Dmol.js** (3D viewer) and **docx** (Word writer) load from public CDNs. Offline, only these parts fail.
 
 ## This guide
 
-The guide is built with [VitePress](https://vitepress.dev) from the `docs-src` folder:
+Built with [VitePress](https://vitepress.dev) from `docs-src`:
 
 ```bash
 cd docs-src

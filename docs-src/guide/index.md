@@ -4,51 +4,44 @@ A browser workspace for building molecules, analysing and checking DFT jobs, and
 
 ---
 
-LogiDFT builds Gaussian and ORCA input files, turns their output files into 3D structures, energy tables, reaction energy profiles and Supporting-Information text, checks finished jobs, and writes the Supporting Information (SI) of a synthesis paper. It has four workspaces, switched with the icons at the top left of the app:
+Four workspaces, switched with the icons at the top left:
 
 | Workspace | What it does |
 | --- | --- |
-| **Builder** | Draws a molecule in 2D, edits it directly in 3D (atoms, groups, bonds, symmetry, coordinates) and writes Gaussian or ORCA input files. |
-| **Analyse** | Reads log files: energies, thermochemistry, the energy profile, 3D structures, properties and the DFT part of the SI. |
-| **Job Doctor** | Checks a folder of finished jobs (errors, convergence, imaginary frequencies, transition-state modes, duplicates, mixed levels of theory) and writes corrected inputs. |
-| **SI Writer** | Writes the whole SI: procedures, characterization data, spectra and references, with checks and Word / PDF export. |
+| **Builder** | Draw in 2D, edit in 3D (atoms, groups, bonds, symmetry, coordinates), write Gaussian or ORCA inputs. |
+| **Analyse** | Read log files: energies, thermochemistry, energy profile, 3D structures, properties, DFT part of the SI. |
+| **Job Doctor** | Check finished jobs (errors, convergence, imaginary frequencies, transition-state modes, duplicates, mixed levels of theory); write corrected inputs. |
+| **SI Writer** | Write the Supporting Information (SI): procedures, characterization data, spectra, references, checks, Word / PDF export. |
 
 ## Requirements
 
-### Browser
-
-- **Chrome, Edge, Firefox or Safari**: a recent version on a desktop or laptop.
-- **Internet**: the page loads its 3D viewer and the Word writer from public code libraries (CDNs). Your files are not sent anywhere.
-
-### Files
-
-- **Gaussian** (`.log`, `.out`) and **ORCA** (`.out`, plus `.hess`) output files.
-- **Word** (`.docx`) to import an existing SI. See [Importing a Word SI](./word-import).
-- **Spectra** as PNG, JPEG or PDF, or pasted from MestReNova.
+- **Browser**: a recent Chrome, Edge, Firefox or Safari on a desktop or laptop.
+- **Internet**: loads the 3D viewer and Word writer from public CDNs. Your files are not sent anywhere.
+- **Files**: **Gaussian** (`.log`, `.out`) and **ORCA** (`.out`, `.hess`) outputs; **Word** (`.docx`) SI to import ([Importing a Word SI](./word-import)); **Spectra** as PNG, JPEG, PDF or pasted from MestReNova.
 
 ## Getting started
 
 1. Open [LogiDFT](https://logidft.github.io/LogiDFT/).
-2. Pick a workspace on the start screen. Later, switch with the icons at the top left, or click the LogiDFT logo to see the start screen again.
+2. Pick a workspace on the start screen. Click the LogiDFT logo to return to it.
 3. Drop your files on the page, or use the workspace's open button.
 
-In Chrome or Edge you can also install LogiDFT (the install icon in the address bar). It then opens in its own window, like a desktop program.
+In Chrome or Edge, install it (address-bar icon) to open it in its own window.
 
-The [Basic Usage](./builder) pages walk through each workspace. In the app, the **About** button (ⓘ, top right) has a link to this guide and to the source code on GitHub.
+See [Basic Usage](./builder) for each workspace. **About** (ⓘ, top right) links to this guide and the GitHub source.
 
 ## Your data and privacy
 
-Files are read in your browser. LogiDFT has no upload, no server-side storage and no login, so unpublished data never leave your computer. The one exception is a Builder lookup by name or CAS number: only the name you type is sent to PubChem.
+Files are read in your browser: no upload, no server storage, no login. Unpublished data never leave your computer, except that a Builder lookup by name or CAS number sends the typed name to PubChem.
 
-- **Analyse and Builder** keep their work until the page is closed. Save a project to keep it (Analyse: **Save Project**, a `.logidft` file).
-- **SI Writer** saves the open project in the browser as you type (pictures included), so it is still there when you open the page again. Use **Save Project** for a `.json` file you can move to another computer or back up.
-- **On a shared computer**, remove your SI Writer work when you finish: **Save Project** to keep a copy, then **New** empties the project and deletes its pictures from the browser. Opening another project or importing a Word SI also deletes the pictures the previous project used.
-- **Only open project files from people you trust.** LogiDFT checks what it reads from them, but a project file is still someone else's data.
+- **Analyse and Builder** keep work until the page closes (Analyse: **Save Project** saves a `.logidft` file).
+- **SI Writer** saves the project in the browser as you type, pictures included. **Save Project** gives a `.json` backup.
+- **On a shared computer**: **Save Project**, then **New** to empty the project and delete its pictures from the browser. Opening another project or importing a Word SI also deletes the old pictures.
+- **Only open project files from people you trust.** LogiDFT checks them, but they remain someone else's data.
 
 ## Citing LogiDFT
 
-If LogiDFT helped your work, please mention it in your Supporting Information, with a link to the [source code](https://github.com/logidft/LogiDFT).
+If LogiDFT helped, please mention it in your SI with a link to the [source code](https://github.com/logidft/LogiDFT).
 
 ## Licence
 
-LogiDFT is free for academic and industry work, including research, teaching and internal R&D. Commercial use (selling it, bundling it into a paid product or offering it as a paid service) needs written permission from the author. See the [licence](https://github.com/logidft/LogiDFT#license).
+Free for academic and industry work (research, teaching, internal R&D). Selling it, bundling it into a paid product or offering it as a paid service needs the author's written permission. See the [licence](https://github.com/logidft/LogiDFT#license).

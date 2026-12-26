@@ -862,8 +862,8 @@
     }
     function figEditor(b, scope) {
         const imgs = b.imgs || [];
-        let h = `<div class="sw-figs">${imgs.map((im, i) => { const u = SIW.store.url(im.id); return `<div class="sw-figt">${u ? `<img src="${u}" alt="">` : '<span class="sw-noimg">missing</span>'}${sizeFields(im, scope, i)}<span class="sw-row" style="gap:3px">${i ? `<button type="button" class="sw-bt sm" data-sw="fig-mv" data-s="${scope}" data-i="${i}" data-d="-1" title="Move left" aria-label="Move left">←</button>` : ''}<button type="button" class="sw-bt sm danger" data-sw="fig-del" data-s="${scope}" data-i="${i}" title="Remove picture" aria-label="Remove picture">✕</button></span></div>`; }).join('')}</div>`;
-        h += `<div class="sw-row" style="margin:6px 0"><button type="button" class="sw-bt sm" data-sw="fig-add" data-s="${scope}">+ Picture…</button><span class="sw-mini">PNG, JPEG, EMF/WMF (ChemDraw), PDF</span></div>`;
+        let h = `<div class="sw-figs">${imgs.map((im, i) => { const u = SIW.store.url(im.id); return `<div class="sw-figt">${u ? `<img src="${u}" alt="">` : '<span class="sw-noimg">missing</span>'}${sizeFields(im, scope, i)}<span class="sw-row" style="gap:3px">${im.scheme ? `<button type="button" class="sw-bt sm" data-sw="fig-scheme" data-s="${scope}" data-i="${i}" title="Edit the scheme" aria-label="Edit the scheme">✎ Edit</button>` : ''}${i ? `<button type="button" class="sw-bt sm" data-sw="fig-mv" data-s="${scope}" data-i="${i}" data-d="-1" title="Move left" aria-label="Move left">←</button>` : ''}<button type="button" class="sw-bt sm danger" data-sw="fig-del" data-s="${scope}" data-i="${i}" title="Remove picture" aria-label="Remove picture">✕</button></span></div>`; }).join('')}</div>`;
+        h += `<div class="sw-row" style="margin:6px 0"><button type="button" class="sw-bt sm" data-sw="fig-add" data-s="${scope}">+ Picture…</button>${SIW.scheme ? `<button type="button" class="sw-bt sm" data-sw="fig-scheme" data-s="${scope}" title="Draw a reaction scheme, or paste one from ChemDraw">Draw Scheme…</button>` : ''}<span class="sw-mini">PNG, JPEG, EMF/WMF (ChemDraw), PDF</span></div>`;
         if (scope === 'blk') {
             h += `<div class="sw-fl" style="--c:3"><label>Pictures per row<select data-b="blk|perRow" data-rr="1">${[['', 'All in one row'], [1, '1'], [2, '2'], [3, '3']].map(([v, l]) => `<option value="${v}"${String(b.perRow || '') === String(v) ? ' selected' : ''}>${l}</option>`).join('')}</select></label>`
                 + `<label>Gap<select data-b="blk|gap" data-rr="1"${b.perRow ? '' : ' disabled title="Choose 1, 2 or 3 pictures per row to set the gap"'}>${FIG_GAPS.map(([v, l]) => `<option value="${v}"${Number(b.gap === undefined ? 12 : b.gap) === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>`
@@ -912,6 +912,39 @@
         const inp = doc.createElement('input'); inp.type = 'file'; inp.multiple = true; inp.accept = 'image/*,.emf,.wmf,.emz,.wmz,.pdf';
         inp.onchange = async () => { const t = figTarget(scope); if (!t) return; const got = await storePictures([...inp.files]); if (got.length) { t.imgs = (t.imgs || []).concat(got); S.keepScroll = true; changed(true); } };
         inp.click();
+    }
+    /** "Draw a Scheme": a new scheme picture for a figure or a compound, or the drawing of picture i again. */
+    function openScheme(scope, i) {
+        const t0 = figTarget(scope); if (!t0 || !SIW.scheme) return;
+        const old = i >= 0 ? t0.imgs[i] : null, c = scope === 'cfig' ? selCompound() : null;
+        const size = old ? (Number(old.dw) > 0 ? { unit: old.unit === 'px' ? 'px' : '%', lock: old.lock !== false, w: old.unit === 'px' ? Math.round(old.dw) : Math.round(old.dw / (old.w || 1) * 1000) / 10, h: old.unit === 'px' ? Math.round(old.dh) : Math.round(old.dh / (old.h || 1) * 1000) / 10 } : { unit: old.unit === 'px' ? 'px' : '%', lock: old.lock !== false, w: old.unit === 'px' ? Math.round(old.w) : 100, h: old.unit === 'px' ? Math.round(old.h) : 100 }) : null;
+        SIW.scheme.open({
+            label: c ? `Structure / Scheme of compound ${c.id}` : 'Figure', P: P(), compound: c, scheme: old && old.scheme, size, editing: !!old, fileName: c ? `scheme_${c.id}` : 'scheme',
+            onInsert: async r => {
+                const t = figTarget(scope); if (!t) return false;
+                const id = M.uid('fg');
+                try { await SIW.store.put(id, r.blob); } catch (e) { toast('Could not store the picture: ' + (e.message || e), 'error'); return false; }
+                const im = Object.assign({ id, w: Math.round(r.w * 10) / 10, h: Math.round(r.h * 10) / 10, scheme: r.scheme }, r.size);
+                if (!(Number(im.dw) > 0)) { delete im.dw; delete im.dh; }
+                const k = old ? t.imgs.indexOf(old) : -1;
+                if (k >= 0) t.imgs[k] = im; else t.imgs = (t.imgs || []).concat([im]);
+                H.label = old ? 'editing a scheme' : 'adding a scheme'; S.keepScroll = true; changed(true);
+                toast(old ? 'Scheme updated.' : 'Scheme added. ✎ Edit under the picture opens it again.');
+                return true;
+            },
+            onFill: rx => {
+                const cc = selCompound(); if (!cc) return false;
+                if (!cc.rx && SIW.auto) cc.rx = SIW.auto.newReaction();
+                const R = cc.rx, filled = (R.rows || []).some(r => has(r.name));
+                if (rx.product && rx.product.id && rx.product.id !== cc.id && !root.confirm(`The product in the scheme is ${rx.product.id}, but this is the reaction table of ${cc.id}. Fill it anyway?`)) return false;
+                if (filled && rx.rows.length && !root.confirm(`Replace the ${R.rows.filter(r => has(r.name)).length} reagent rows of ${cc.id} with the ${rx.rows.length} from the scheme?`)) return false;
+                if (rx.rows.length) R.rows = rx.rows;
+                Object.keys(rx.fields).forEach(k => { R[k] = rx.fields[k]; });
+                if (rx.fields.vol) R.conc = ''; else if (rx.fields.conc) R.vol = '';
+                H.label = 'filling the reaction table from the scheme'; S.keepScroll = true; changed(true);
+                return true;
+            }
+        });
     }
     /** Every stored picture id the project uses: spectra, figures, table pictures and compound schemes. */
     /** Stored ids of a picture's embedded objects: its own (ChemDraw, MestReNova) and each ChemDraw structure floating on it (data and preview). */
@@ -1617,6 +1650,7 @@
         'fig-add': t => pickPictures(t.dataset.s),
         'fig-lock': t => { const g = figTarget(t.dataset.s), im = g && g.imgs[Number(t.dataset.i)]; if (!im) return; im.lock = im.lock === false; if (im.lock && Number(im.dw) > 0) im.dh = Math.round(im.dw * (im.h || 100) / (im.w || 100) * 10) / 10; S.keepScroll = true; changed(true); },
         'fig-size0': t => { const g = figTarget(t.dataset.s), im = g && g.imgs[Number(t.dataset.i)]; if (!im) return; delete im.dw; delete im.dh; S.keepScroll = true; changed(true); },
+        'fig-scheme': t => openScheme(t.dataset.s, t.dataset.i === undefined ? -1 : Number(t.dataset.i)),
         'fig-del': t => { const g = figTarget(t.dataset.s); if (!g) return; const [im] = g.imgs.splice(Number(t.dataset.i), 1); S.keepScroll = true; changed(true); },
         'fig-mv': t => { const g = figTarget(t.dataset.s); if (!g) return; const i = Number(t.dataset.i); const [im] = g.imgs.splice(i, 1); g.imgs.splice(i - 1, 0, im); S.keepScroll = true; changed(true); },
         // tables

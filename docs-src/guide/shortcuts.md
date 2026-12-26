@@ -15,13 +15,13 @@ On a Mac, use <kbd>⌘</kbd> for <kbd>Ctrl</kbd>.
 | Keys | Action |
 | --- | --- |
 | <kbd>Ctrl</kbd>+<kbd>V</kbd> | Paste a structure (MOL, SMILES or CDXML text, e.g. from ChemDraw) |
-| <kbd>Ctrl</kbd>+<kbd>S</kbd> | Save as… (the structure or input file) |
+| <kbd>Ctrl</kbd>+<kbd>S</kbd> | Save as… (structure or input file) |
 | <kbd>Ctrl</kbd>+<kbd>C</kbd> / <kbd>Ctrl</kbd>+<kbd>X</kbd> | Copy / cut the selection as MOL text |
-| <kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd> | Undo / redo (also for 3D edits, with the pointer over the 3D view) |
+| <kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd> | Undo / redo (3D edits too, pointer over the 3D view) |
 | <kbd>Del</kbd> | Delete the atoms picked in 3D |
 | <kbd>Esc</kbd> | Clear the 3D selection |
 | <kbd>Alt</kbd>+drag | Rotate the 3D view in the Pick and Move tools |
-| <kbd>T</kbd> | Show or hide the 3D tool bar |
+| <kbd>T</kbd> | Show / hide the 3D tool bar |
 | <kbd>G</kbd> / <kbd>R</kbd> | Move / rotate the picked atoms (then <kbd>X</kbd> <kbd>Y</kbd> <kbd>Z</kbd> for an axis, a number for an exact value, <kbd>Enter</kbd> to apply, <kbd>Esc</kbd> to cancel) |
 | <kbd>A</kbd> / <kbd>Alt</kbd>+<kbd>A</kbd> | Pick all / none in 3D |
 | <kbd>L</kbd> | Pick the molecule under the pointer |
@@ -31,18 +31,30 @@ On a Mac, use <kbd>⌘</kbd> for <kbd>Ctrl</kbd>.
 | Middle-drag / <kbd>Shift</kbd>+middle-drag | Turn / pan the 3D view |
 | <kbd>Alt</kbd>+click | Grow an atom (Build) or break a bond (Link) |
 
-The 3D keys work with the pointer over the 3D view, not while typing in a field.
+3D keys work with the pointer over the 3D view, not while typing in a field.
 
 ## SI Writer
 
 | Keys | Action |
 | --- | --- |
 | <kbd>Ctrl</kbd>+<kbd>S</kbd> | Save Project (`.json`) |
-| <kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd> | Undo / redo (inside a text box, its own typing first) |
-| Double-click on the page | Edit a title, sub-heading, paragraph or procedure there (<kbd>Enter</kbd> keeps, <kbd>Esc</kbd> drops) |
+| <kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd> | Undo / redo (in a text box, its own typing first) |
+| Double-click on the page | Edit the title, sub-heading, paragraph or procedure there (<kbd>Enter</kbd> keeps, <kbd>Esc</kbd> drops) |
 | <kbd>Ctrl</kbd>+<kbd>K</kbd> | Search compounds, data and text |
 | <kbd>Ctrl</kbd>+<kbd>V</kbd> | Paste a spectrum picture into the selected compound |
-| <kbd>Ctrl</kbd>+mouse wheel | Zoom the pages in or out, around the pointer (a trackpad pinch works too) |
+| <kbd>Ctrl</kbd>+mouse wheel | Zoom the pages around the pointer (or pinch on a trackpad) |
+
+### Draw a Scheme (SI Writer)
+
+| Keys | Action |
+| --- | --- |
+| <kbd>Enter</kbd> / <kbd>Esc</kbd> | Keep / drop a text or label |
+| <kbd>Shift</kbd>+<kbd>Enter</kbd> | New line in a text |
+| Double-click a text | Edit it |
+| <kbd>Shift</kbd>+drag an arrow | Any angle (otherwise 15° steps) |
+| <kbd>Shift</kbd>+drag the rotation handle | Rotate in 15° steps |
+| <kbd>Ctrl</kbd>+<kbd>C</kbd> (nothing selected) | Copy the whole scheme as CDXML for ChemDraw |
+| <kbd>Ctrl</kbd>+<kbd>V</kbd> | Paste CDXML, MOL text or SMILES |
 
 ## Job Doctor
 
