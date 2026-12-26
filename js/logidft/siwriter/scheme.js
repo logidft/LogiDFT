@@ -25,6 +25,13 @@
     const isCol = c => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c);
     const TWO = ['arrow', 'bracket', 'box'];          // objects defined by two points
     const ARROWS = ['full', 'dash', 'eq', 'res', 'retro', 'nogo', 'curve', 'fish'], BOND_DISP = ['bold', 'hollow', 'wavy', 'dash', 'dative'];
+    /** Templates: [name, SMILES or 'chair', [[atom index in the SMILES, wanted CIP label], …]] (wedges are set to give these). */
+    const TEMPLATES = [
+        ['Rings', [['Cyclohexane (chair)', 'chair'], ['Cyclooctane', 'C1CCCCCCC1'], ['Cyclopentadiene', 'C1=CCC=C1'], ['Naphthalene', 'c1ccc2ccccc2c1'], ['Indole', 'c1ccc2[nH]ccc2c1'], ['Pyridine', 'c1ccncc1'], ['Pyrrole', 'c1cc[nH]c1'], ['Furan', 'c1ccoc1'], ['Thiophene', 'c1ccsc1'], ['Imidazole', 'c1cnc[nH]1'], ['Piperidine', 'C1CCNCC1'], ['Morpholine', 'C1COCCN1'], ['Tetrahydrofuran', 'C1CCOC1']]],
+        ['Amino acids (L)', [['Glycine', 'NCC(=O)O'], ['Alanine', 'NC(C)C(=O)O', [[1, 'S']]], ['Valine', 'NC(C(C)C)C(=O)O', [[1, 'S']]], ['Leucine', 'NC(CC(C)C)C(=O)O', [[1, 'S']]], ['Isoleucine', 'NC(C(C)CC)C(=O)O', [[1, 'S'], [2, 'S']]], ['Phenylalanine', 'NC(Cc1ccccc1)C(=O)O', [[1, 'S']]], ['Tyrosine', 'NC(Cc1ccc(O)cc1)C(=O)O', [[1, 'S']]], ['Tryptophan', 'NC(Cc1c[nH]c2ccccc12)C(=O)O', [[1, 'S']]], ['Serine', 'NC(CO)C(=O)O', [[1, 'S']]], ['Threonine', 'NC(C(O)C)C(=O)O', [[1, 'S'], [2, 'R']]], ['Cysteine', 'NC(CS)C(=O)O', [[1, 'R']]], ['Methionine', 'NC(CCSC)C(=O)O', [[1, 'S']]], ['Aspartic acid', 'NC(CC(=O)O)C(=O)O', [[1, 'S']]], ['Glutamic acid', 'NC(CCC(=O)O)C(=O)O', [[1, 'S']]], ['Lysine', 'NC(CCCCN)C(=O)O', [[1, 'S']]], ['Proline', 'OC(=O)C1CCCN1', [[3, 'S']]]]],
+        ['Sugars', [['β-D-Glucopyranose', 'OCC1OC(O)C(O)C(O)C1O', [[2, 'R'], [4, 'R'], [6, 'R'], [8, 'S'], [10, 'S']]], ['β-D-Ribofuranose', 'OCC1OC(O)C(O)C1O', [[2, 'R'], [4, 'R'], [6, 'R'], [8, 'S']]]]]
+    ];
+    const EXPAND = { Me: 'C', Et: 'CC', nPr: 'CCC', iPr: 'C(C)C', nBu: 'CCCC', tBu: 'C(C)(C)C', Ph: 'c1ccccc1', Bn: 'Cc1ccccc1', OH: 'O', OMe: 'OC', OEt: 'OCC', OPh: 'Oc1ccccc1', OBn: 'OCc1ccccc1', SH: 'S', SMe: 'SC', NH2: 'N', NHMe: 'NC', NMe2: 'N(C)C', NHAc: 'NC(C)=O', NHBoc: 'NC(=O)OC(C)(C)C', NHCbz: 'NC(=O)OCc1ccccc1', CN: 'C#N', NO2: '[N+](=O)[O-]', CF3: 'C(F)(F)F', CHO: 'C=O', Ac: 'C(C)=O', CO2H: 'C(=O)O', CO2Me: 'C(=O)OC', CO2Et: 'C(=O)OCC', CO2tBu: 'C(=O)OC(C)(C)C', CONH2: 'C(N)=O', OAc: 'OC(C)=O', Bz: 'C(=O)c1ccccc1', OBz: 'OC(=O)c1ccccc1', Boc: 'C(=O)OC(C)(C)C', Cbz: 'C(=O)OCc1ccccc1', Ts: 'S(=O)(=O)c1ccc(C)cc1', OTs: 'OS(=O)(=O)c1ccc(C)cc1', Ms: 'S(=O)(=O)C', OMs: 'OS(=O)(=O)C', Tf: 'S(=O)(=O)C(F)(F)F', OTf: 'OS(=O)(=O)C(F)(F)F', SO2Me: 'S(=O)(=O)C', SO2Ph: 'S(=O)(=O)c1ccccc1', TMS: '[Si](C)(C)C', OTMS: 'O[Si](C)(C)C', TBS: '[Si](C)(C)C(C)(C)C', OTBS: 'O[Si](C)(C)C(C)(C)C', TIPS: '[Si](C(C)C)(C(C)C)C(C)C', OTIPS: 'O[Si](C(C)C)(C(C)C)C(C)C', Bpin: 'B1OC(C)(C)C(C)(C)O1', 'B(OH)2': 'B(O)O', PPh2: 'P(c1ccccc1)c1ccccc1', N3: 'N=[N+]=[N-]', OCF3: 'OC(F)(F)F', Cy: 'C1CCCCC1', vinyl: 'C=C', allyl: 'CC=C' };
     const segDist = (px, py, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((px - a[0]) * dx + (py - a[1]) * dy) / L2)); return Math.hypot(px - (a[0] + dx * t), py - (a[1] + dy * t)); };
 
     // ------------------------------------------------------------------ text: sub- and superscripts
@@ -308,6 +315,7 @@
             const t = this.tool, ai = this.hitAtom(px, py), oi = ai < 0 ? this.hitObj(px, py) : -1;
             if (t === 'arrow' || t === 'bracket' || t === 'box') { this.drag = { kind: t, px, py, cur: [px, py] }; this.cv.setPointerCapture(e.pointerId); return; }
             if (t === 'chain') { this.drag = { kind: 'chain', from: ai, px: ai >= 0 ? this.sx(this.mol.atoms[ai].x) : px, py: ai >= 0 ? this.sy(this.mol.atoms[ai].y) : py, cur: [px, py] }; this.cv.setPointerCapture(e.pointerId); return; }
+            if (t === 'tpl') { const m = this.hooks.template && this.hooks.template(); if (m && m.atoms.length) { const [x0, y0, x1, y1] = extentOf(m); this._add(m, this.mx(px) - (x0 + x1) / 2, this.my(py) - (y0 + y1) / 2); this.commit('paste'); } return; }
             if (t === 'lp') { if (ai >= 0) { const a = this.mol.atoms[ai]; a.lp = ((a.lp || 0) + (e.shiftKey ? 3 : 1)) % 4; if (!a.lp) delete a.lp; this.commit('charge'); } return; }
             if (t === 'bstyle') {
                 const bj = ai < 0 ? this.hitBond(px, py) : -1;
@@ -319,7 +327,7 @@
             if (t === 'label') { if (ai >= 0) this.editLabel(ai); else if (this.hooks.say) this.hooks.say('Click the end of a bond (an atom) to write a group on it.', true); return; }
             if (oi >= 0) {
                 if (t === 'erase') { this.O().splice(oi, 1); this.osel = new Set(); this.commit('erase'); return; }
-                if (t === 'lasso' && !this.osel.has(oi) && !e.shiftKey) { this.sel = new Set(); this.osel = new Set([oi]); this._selChanged(); }
+                if (t === 'lasso' && !this.osel.has(oi) && !e.shiftKey) { this.sel = new Set(); this.osel = new Set([oi]); this._selChanged(); this._expandGroups(); }
                 else if (t === 'lasso' && e.shiftKey) { if (this.osel.has(oi)) this.osel.delete(oi); else this.osel.add(oi); this._selChanged(); this.draw(); return; }
                 const moveAll = t === 'lasso' && this.osel.has(oi);
                 this.drag = { kind: 'moveObj', px, py, moved: false, objs: (moveAll ? Array.from(this.osel) : [oi]).map(k => [k, clone(this.O()[k])]), atoms: moveAll ? Array.from(this.sel).map(i => [i, this.mol.atoms[i].x, this.mol.atoms[i].y]) : [] };
@@ -399,6 +407,7 @@
             }
             if (d && d.kind === 'moveSel' && d.moved && d.objs && d.objs.length && !this.sel.size) { this.drag = null; this.commit('move'); return; }
             super._up(e);
+            if (d && d.kind === 'lasso') this._expandGroups();
         }
         /** The zigzag of a chain being dragged: model points, one bond = 1, 120°, as many bonds as the drag is long. */
         _chainPts(d) {
@@ -408,6 +417,81 @@
             const ux = Math.cos(ang), uy = Math.sin(ang), side = d.shift ? 1 : -1, vx = -uy * side, vy = ux * side;
             const P = []; for (let k = 0; k <= n; k++) P.push([x0 + ux * 0.866 * k + (k % 2 ? vx * 0.5 : 0), y0 + uy * 0.866 * k + (k % 2 ? vy * 0.5 : 0)]);
             return P;
+        }
+        /** Atoms and objects of the same group are selected and moved together (Group / Ungroup). */
+        _expandGroups() {
+            const gs = new Set(); this.sel.forEach(i => { const g = this.mol.atoms[i] && this.mol.atoms[i].g; if (g) gs.add(g); }); this.osel.forEach(k => { const g = this.O()[k] && this.O()[k].g; if (g) gs.add(g); });
+            if (!gs.size) return;
+            const sel = new Set(this.sel), osel = new Set(this.osel);
+            this.mol.atoms.forEach((a, i) => { if (a.g && gs.has(a.g)) sel.add(i); }); this.O().forEach((o, k) => { if (o.g && gs.has(o.g)) osel.add(k); });
+            this.sel = sel; this.osel = osel; this._selChanged(); this.draw();
+        }
+        group(on) {
+            if (!this.hasSel()) { if (this.hooks.say) this.hooks.say('Select what to group first.', true); return false; }
+            const g = on ? 'g' + Date.now().toString(36).slice(-6) + Math.floor(Math.random() * 1e3) : null;
+            const set = o => { if (g) o.g = g; else delete o.g; };
+            this.sel.forEach(i => set(this.mol.atoms[i])); this.osel.forEach(k => set(this.O()[k]));
+            this.commit('colour'); return true;
+        }
+        /** Objects to the front (drawn last) or the back. */
+        order(front) {
+            if (!this.osel.size) { if (this.hooks.say) this.hooks.say('Select arrows, text, boxes or brackets first.', true); return false; }
+            const O = this.O(), pick = O.filter((o, k) => this.osel.has(k)), rest = O.filter((o, k) => !this.osel.has(k));
+            this.mol.objs = front ? rest.concat(pick) : pick.concat(rest);
+            this.osel = new Set(pick.map((o, k) => front ? rest.length + k : k));
+            this.commit('colour'); return true;
+        }
+        /** Labels (CO2Me, OTBS …) of the selected atoms, or all, drawn out as atoms and bonds. */
+        expandLabels() {
+            const ids = this.mol.atoms.map((a, i) => i).filter(i => this.mol.atoms[i].lab && (!this.sel.size || this.sel.has(i))).sort((p, q) => q - p);
+            let n = 0, skipped = [];
+            ids.forEach(i => {
+                const a = this.mol.atoms[i], sm = EXPAND[a.lab], nb = this.neighbours(i);
+                if (!sm || nb.length !== 1) { skipped.push(a.lab); return; }
+                const j = nb[0], col = a.col, before = this.mol.atoms.length;
+                this.removeAtom(i);
+                const jj = j > i ? j - 1 : j;
+                this.placeGroup(sm, jj, 0, 0);
+                if (col) for (let k = before - 1; k < this.mol.atoms.length; k++) this.mol.atoms[k].col = col;
+                n++;
+            });
+            if (n) { this.sel = new Set(); this.osel = new Set(); this._selChanged(); this.commit('group'); }
+            if (this.hooks.say) this.hooks.say(n ? `Expanded ${n} label${n === 1 ? '' : 's'}.${skipped.length ? ' Not known: ' + skipped.join(', ') + '.' : ''}` : (skipped.length ? 'Not a known group: ' + skipped.join(', ') + '.' : 'Select a label (CO2Me, OTBS …) to expand.'), !n);
+            return n > 0;
+        }
+        setTextSize(size) {
+            const T = Array.from(this.osel).map(k => this.O()[k]).filter(o => o.t === 'text');
+            this.textSize0 = size;
+            if (!T.length) return false;
+            T.forEach(o => { if (size === 1) delete o.size; else o.size = size; });
+            this.commit('colour'); return true;
+        }
+        /** CIP labels of the stereocentres drawn with wedges (from the IUPAC name code), for "Show R/S". */
+        _drawRS() {
+            if (!this.showRS || !SIW.iupac || !SIW.iupac._stereo) return;
+            // one structure at a time (the name code reads one molecule), only those with a wedge or hash
+            const m = this.mol, seen = new Set(), list = [];
+            m.atoms.forEach((a0, i0) => {
+                if (seen.has(i0)) return;
+                const comp = Array.from(this.component(i0)).sort((p, q) => p - q); comp.forEach(k => seen.add(k));
+                const map = new Map(comp.map((v, k) => [v, k])), bs = m.bonds.filter(b => map.has(b.a) && map.has(b.b));
+                if (!bs.some(b => b.stereo)) return;
+                const sub = { atoms: comp.map(i => { const a = m.atoms[i]; return { el: a.lab ? 'C' : a.el, x: a.x, y: a.y, charge: a.charge || 0, radical: a.radical || 0 }; }), bonds: bs.map(b => ({ a: map.get(b.a), b: map.get(b.b), order: b.order, stereo: b.stereo || 0 })) };
+                try { (SIW.iupac._stereo(sub) || []).forEach(([k, d]) => list.push([comp[k], d])); } catch (e) { /* not namable */ }
+            });
+            const ctx = this._real, fs = this.fsPrint() * 0.72;
+            ctx.save(); ctx.font = `italic ${fs}px Arial, Helvetica, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            list.forEach(([i, d]) => {
+                const a = m.atoms[i]; if (!a || !/^[RSrs]$|^(Ra|Sa)$/.test(String(d))) return;
+                // outside the ring: away from the mean of the neighbours, turned off any bond that points the same way
+                const nb = this.neighbours(i), bx = nb.reduce((q, k) => q + m.atoms[k].x - a.x, 0), by = nb.reduce((q, k) => q + m.atoms[k].y - a.y, 0);
+                let ang = nb.length ? Math.atan2(-by, -bx) : -Math.PI / 2;
+                const dirs = nb.map(k => Math.atan2(m.atoms[k].y - a.y, m.atoms[k].x - a.x)), close = t => dirs.some(q => Math.abs(Math.atan2(Math.sin(q - t), Math.cos(q - t))) < 0.55);
+                for (const off of [0, 0.7, -0.7, 1.3, -1.3]) { if (!close(ang + off)) { ang += off; break; } }
+                const x = this.sx(a.x) + Math.cos(ang) * this.scale * 0.6, y = this.sy(a.y) + Math.sin(ang) * this.scale * 0.6;
+                ctx.fillStyle = this.exporting ? '#000000' : SEL[this.theme]; ctx.fillText(`(${d})`, x, y);
+            });
+            ctx.restore();
         }
         /** Align or space the selected structures and objects (a structure counts whole when any of its atoms is selected). */
         align(mode) {
@@ -486,7 +570,8 @@
         newText(x, y) {
             this._editor('textarea', this.sx(x) - 60, this.sy(y) - this.fsPrint(), '', this.fsPrint(), v => {
                 if (v === null || !v.trim()) return;
-                this.O().push({ t: 'text', x, y, s: v.slice(0, 500), al: 'c' }); this.commit('text');
+                const o = { t: 'text', x, y, s: v.slice(0, 500), al: 'c' }; if (this.textSize0 && this.textSize0 !== 1) o.size = this.textSize0;
+                this.O().push(o); this.commit('text');
             });
         }
         editText(k) {
@@ -658,6 +743,7 @@
                 ctx.restore();
             });
             this._drawLonePairs();
+            this._drawRS();
             const d = this.drag;
             if (d && d.kind === 'arrow') {
                 ctx.save(); ctx.strokeStyle = SEL[this.theme]; ctx.setLineDash([5, 4]); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(d.px, d.py); ctx.lineTo(d.cur[0], d.cur[1]); ctx.stroke(); ctx.restore();
@@ -753,6 +839,7 @@
             if (typeof a.lab === 'string' && /^[A-Za-z0-9()[\]·•+\-']{1,24}$/.test(a.lab)) o.lab = a.lab;
             if (isCol(a.col)) o.col = a.col;
             if ([1, 2, 3].includes(a.lp)) o.lp = a.lp;
+            if (typeof a.g === 'string' && /^[a-z0-9]{1,16}$/.test(a.g)) o.g = a.g;
             atoms.push(o);
         }
         for (const b of m.bonds.slice(0, MAX_ATOMS * 2)) {
@@ -778,6 +865,7 @@
             }
             if (!o) continue;
             if (isCol(x.col)) o.col = x.col;
+            if (typeof x.g === 'string' && /^[a-z0-9]{1,16}$/.test(x.g)) o.g = x.g;
             objs.push(o);
         }
         const out = { atoms, bonds, objs }, st = m.style;
@@ -1107,6 +1195,30 @@
         return { rows: rows.map(r => Object.assign({ conc: '', amount: '' }, r)), fields: fx, product: prod ? { id: prod.id, yield: prod.yield } : null };
     }
 
+    /** A template as a drawing: chair coordinates, or a SMILES laid out with wedges chosen to give the wanted R/S. */
+    function templateMol(name) {
+        let t = null; TEMPLATES.forEach(g => g[1].forEach(x => { if (x[0] === name) t = x; }));
+        if (!t) return null;
+        if (t[1] === 'chair') {
+            const P = [[1, -0.24], [0.5, 0.465], [-0.5, -0.017], [-1, 0.24], [-0.5, -0.465], [0.5, 0.017]].map(([x, y]) => [x * 1.15, y * 1.15]);
+            return { atoms: P.map(([x, y]) => ({ el: 'C', x, y, charge: 0, radical: 0 })), bonds: P.map((q, k) => ({ a: k, b: (k + 1) % 6, order: 1, stereo: 0 })), objs: [] };
+        }
+        const m = SIW.draw.readStructure(t[1]); if (!m) return null;
+        m.objs = [];
+        const want = t[2] || [];
+        if (want.length && SIW.iupac && SIW.iupac._stereo) {
+            const ring = new Set(); try { NS.chem.buildGraph(m).rings.forEach(r => r.forEach(k => ring.add(k))); } catch (e) { /* no rings */ }
+            const rsOf = i => { try { const e = SIW.iupac._stereo(m).find(x => x[0] === i); return e ? e[1] : null; } catch (x) { return null; } };
+            want.forEach(([i, lab]) => {
+                const nb = m.bonds.map((b, j) => [b, j]).filter(([b]) => (b.a === i || b.b === i) && !b.stereo && b.order === 1);
+                const pick = nb.find(([b]) => !ring.has(b.a === i ? b.b : b.a)) || nb[0]; if (!pick) return;
+                const b = pick[0]; if (b.b === i) { b.b = b.a; b.a = i; }
+                b.stereo = 1; if (rsOf(i) !== lab) b.stereo = -1; if (rsOf(i) !== lab) b.stereo = 0;
+            });
+        }
+        return m;
+    }
+
     // ------------------------------------------------------------------ the dialog
     const S = { dlg: null, sk: null, opts: null, over: {}, R: null, timer: 0, size: { unit: '%', w: 100, h: 100, lock: true } };
     const ROLES = [['reactant', 'starting material'], ['reagent', 'reagent'], ['catalyst', 'catalyst'], ['solvent', 'solvent'], ['conditions', 'conditions'], ['product', 'product'], ['ignore', 'not in the table']];
@@ -1155,6 +1267,10 @@
             ${btn(['box', 'Box: drag to frame or highlight part of the scheme', '<rect x="4" y="6" width="16" height="12" rx="2"/>'])}${opt('swsBoxK', 'Box line', [['solid', 'Solid'], ['dash', 'Dashed']])}
             ${btn(['lp', 'Lone pair: click an atom to add a pair of dots (up to three; Shift: remove one)', '<circle cx="9" cy="12" r="1.600" fill="currentColor" stroke="none"/><circle cx="15" cy="12" r="1.600" fill="currentColor" stroke="none"/>'])}
             <span class="bsep"></span>${btn(['bstyle', 'Bond style: pick a style, then click a bond (click again for a plain bond)', '<path d="M5 19L19 5" stroke-width="4"/>'])}${opt('swsBondK', 'Bond style', [['bold', 'Bold'], ['hollow', 'Hollow wedge'], ['wavy', 'Wavy'], ['dash', 'Dashed'], ['dative', 'Dative'], ['plain', 'Plain']])}
+            <span class="bsep"></span>${btn(['tpl', 'Template: pick one, then click on the drawing to place it', '<path d="M4 15l4-7h8l4 7-4 5H8z"/>'])}<select id="swsTpl" class="bsel" aria-label="Template">${TEMPLATES.map(g => `<optgroup label="${esc(g[0])}">${g[1].map(x => `<option value="${esc(x[0])}">${esc(x[0])}</option>`).join('')}</optgroup>`).join('')}</select>
+            ${opt('swsTsize', 'Text size of the selected text (and new text)', [['1', 'Text 10 pt'], ['0.8', '8 pt'], ['0.9', '9 pt'], ['1.2', '12 pt'], ['1.4', '14 pt'], ['1.8', '18 pt']])}
+            ${opt('swsArr', 'Arrange the selection', [['', 'Arrange…'], ['group', 'Group'], ['ungroup', 'Ungroup'], ['front', 'Bring to front'], ['back', 'Send to back'], ['expand', 'Expand label']])}
+            <button type="button" class="bt2 wide" data-sws="rs" aria-pressed="false" title="Show the R / S label of each stereocentre drawn with a wedge (also in the picture)"><i>R/S</i></button>
             <span class="bsep"></span>${opt('swsAlign', 'Align the selection', [['', 'Align…'], ['left', 'Left edges'], ['centre', 'Centres (vertical line)'], ['right', 'Right edges'], ['top', 'Tops'], ['middle', 'Middles (horizontal line)'], ['bottom', 'Bottoms'], ['hspace', 'Space evenly across'], ['vspace', 'Space evenly down']])}</div>`);
         // the selection bar: a typed angle and colours next to the existing buttons
         const bar = $('#swsSelBar', d), rotr = bar.querySelector('[data-swd=sel-rotr]');
@@ -1167,6 +1283,9 @@
             else if (e.target.id === 'swsBrK') { S.sk.bracketKind = e.target.value; pickTool('bracket'); }
             else if (e.target.id === 'swsBoxK') { S.sk.boxKind = e.target.value; pickTool('box'); }
             else if (e.target.id === 'swsBondK') { S.sk.bondStyle = e.target.value; pickTool('bstyle'); }
+            else if (e.target.id === 'swsTpl') pickTool('tpl');
+            else if (e.target.id === 'swsTsize') { S.sk.setTextSize(Number(e.target.value)); }
+            else if (e.target.id === 'swsArr') { const v = e.target.value; e.target.value = ''; ({ group: () => S.sk.group(true), ungroup: () => S.sk.group(false), front: () => S.sk.order(true), back: () => S.sk.order(false), expand: () => S.sk.expandLabels() }[v] || (() => {}))(); }
             else if (e.target.id === 'swsAlign') { if (e.target.value && S.sk.align(e.target.value)) say(''); e.target.value = ''; }
             else if (e.target.id === 'swsCustom') { if (S.sk.setColour(e.target.value)) say(''); }
             else if (e.target.matches('[data-role]')) { S.over[e.target.dataset.role] = e.target.value; renderRead(); }
@@ -1182,6 +1301,7 @@
         S.dlg = d;
         S.sk = new SchemeSketcher($('#swsCanvas', d), {
             onChange: () => { clearTimeout(S.timer); S.timer = setTimeout(renderRead, 120); },
+            template: () => templateMol($('#swsTpl', d).value),
             onSelect: (n, k) => { const b = $('#swsSelBar', d); if (!b) return; b.hidden = !(n + k); $('#swsSelN', d).textContent = [n ? n + (n === 1 ? ' atom' : ' atoms') : '', k ? k + (k === 1 ? ' object' : ' objects') : ''].filter(Boolean).join(', ') + ' selected'; },
             onPasted: r => say(r.mol ? `Pasted ${r.mol.atoms.length} atoms${r.mol.objs && r.mol.objs.length ? ` and ${r.mol.objs.length} arrows / texts` : ''}${r.mol.ignored ? ` (${r.mol.ignored} other ChemDraw objects left out)` : ''}.` : r.error ? 'Could not paste: ' + r.error.message : r.image ? 'Only a picture came from the clipboard. In ChemDraw use Edit ▸ Copy As ▸ CDXML Text (or MOL Text) for an editable scheme, or add the picture with + Picture….' : 'The clipboard holds no structure as text.', !r.mol),
             say
@@ -1316,6 +1436,7 @@
         if (a === 'search') { search(); return; }
         if (a === 'rot') { const v = Number($('#swsDeg', S.dlg).value); if (Number.isFinite(v) && v) S.sk.rotateSel(v * Number(t.dataset.dir)); return; }
         if (a === 'col') { S.sk.setColour(t.dataset.c || null); return; }
+        if (a === 'rs') { S.sk.showRS = !S.sk.showRS; t.setAttribute('aria-pressed', String(S.sk.showRS)); t.classList.toggle('on', S.sk.showRS); S.sk.draw(); return; }
         if (a === 'open') { openFile(); return; }
         if (a === 'copy') {
             const part = S.sk.hasSel() ? S.sk.part() : S.sk.part(true);
@@ -1356,5 +1477,5 @@
         return true;
     }
 
-    SIW.scheme = { open, cleanScheme, readCDXML, toCDXML, readAny, readScheme, toReaction, classify, runs, labelParts, formulaInfo, SchemeSketcher, _state: S };
+    SIW.scheme = { templateMol, TEMPLATES, EXPAND, open, cleanScheme, readCDXML, toCDXML, readAny, readScheme, toReaction, classify, runs, labelParts, formulaInfo, SchemeSketcher, _state: S };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -68,6 +68,10 @@ Open chains up to 40 carbons; aromatic, saturated and partly hydrogenated hetero
 | **Lone pair** | Click an atom to add a pair of dots, up to three (<kbd>Shift</kbd>: remove one). |
 | **Bond style** | Bold, hollow wedge, wavy, dashed or dative: pick it, then click a bond (again for plain). |
 | **Align…** | Lines up the selected structures and objects (edges, centres, middles) or spaces them evenly. |
+| **Template** | Rings (chair cyclohexane, heteroaromatics, morpholine …), the L-amino acids and sugars, with correct wedges; pick one and click to place it. |
+| **Text size** | 8–18 pt for the selected text and new text. |
+| **Arrange…** | Group / Ungroup (a group is selected and moved as one), Bring to front, Send to back, Expand label (CO2Me → atoms; the formula stays the same). |
+| ***R/S*** | Shows the R / S label of each stereocentre drawn with a wedge, also in the picture. |
 
 - **Rotate**: select (lasso; double-click = a whole structure), then type an angle and click ↺ / ↻, use ±15°, or drag the blue handle (<kbd>Shift</kbd>: 15° steps). Text stays upright.
 - **Colour**: select atoms, bonds, a part or a whole structure, arrows or text, then a swatch or **Custom…**. The default swatch prints black.
