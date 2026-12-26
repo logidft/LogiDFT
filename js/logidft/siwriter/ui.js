@@ -928,6 +928,13 @@
                 if (!(Number(im.dw) > 0)) { delete im.dw; delete im.dh; }
                 const k = old ? t.imgs.indexOf(old) : -1;
                 if (k >= 0) t.imgs[k] = im; else t.imgs = (t.imgs || []).concat([im]);
+                // the compound's name, formula and structure from the drawing (the structure, or the scheme's product)
+                const nt = r.name, cc = scope === 'cfig' ? selCompound() : null;
+                if (cc && nt && nt.ok && okToReplace([['Name', cc.name, nt.name], ['Formula', cc.formula, nt.formula]])) {
+                    cc.name = nt.name;
+                    if (has(nt.formula)) { if (!has(cc.data.hrms.formula) || cc.data.hrms.formula === cc.formula) cc.data.hrms.formula = nt.formula; cc.formula = nt.formula; autoCompound(cc, 'formula'); }
+                    if (!cc.mol && nt.mol) cc.mol = nt.mol;
+                }
                 H.label = old ? 'editing a scheme' : 'adding a scheme'; S.keepScroll = true; changed(true);
                 toast(old ? 'Scheme updated.' : 'Scheme added. ✎ Edit under the picture opens it again.');
                 return true;

@@ -154,7 +154,12 @@
                 },
                 set(t, p, v) {
                     if (p === 'lineWidth') t.lineWidth = me._print() ? Math.max(0.8, v * (me._lw() * me.scale / me._bond()) / 2) : v;
-                    else if (p === 'font') { const k = me.fsPrint() / Math.max(12, Math.min(19, me.scale * 0.38)); t.font = String(v).replace(/([\d.]+)px/, (x, n) => (Number(n) * k).toFixed(2) + 'px'); }
+                    else if (p === 'font') {
+                        const k = me.fsPrint() / Math.max(12, Math.min(19, me.scale * 0.38));
+                        let f = String(v).replace(/([\d.]+)px/, (x, n) => (Number(n) * k).toFixed(2) + 'px');
+                        if (me._print()) f = f.replace(/^600 /, (me._curBold ? 700 : 400) + ' ').replace(/Inter, system-ui, sans-serif/, 'Arial, Helvetica, sans-serif');
+                        t.font = f;
+                    }
                     else t[p] = v;
                     return true;
                 }
@@ -599,6 +604,12 @@
             if (this.hooks.say) this.hooks.say(n ? `Expanded ${n} label${n === 1 ? '' : 's'}.${skipped.length ? ' Not known: ' + skipped.join(', ') + '.' : ''}` : (skipped.length ? 'Not a known group: ' + skipped.join(', ') + '.' : 'Select a label (CO2Me, OTBS …) to expand.'), !n);
             return n > 0;
         }
+        /** Bold or regular atom labels: the selected atoms, or the whole drawing when none is selected. */
+        setLabelBold(on) {
+            if (this.sel.size) this.sel.forEach(i => { this.mol.atoms[i].bold = on; });
+            else { this.mol.style = Object.assign({}, this.mol.style, { labBold: on }); this.mol.atoms.forEach(a => { delete a.bold; }); }
+            this.commit('colour'); return true;
+        }
         setTextSize(size) {
             const T = Array.from(this.osel).map(k => this.O()[k]).filter(o => o.t === 'text');
             this.textSize0 = size;
@@ -765,7 +776,62 @@
         // -------------------------------------------------------- drawing
         _ink() { return this._print() ? '#000000' : INK[this.theme]; }
         _labelled(i, info) { return this.mol.atoms[i].lab ? true : super._labelled(i, info); }
+        /** Half width and height (px) of the letters at atom i, so a bond stops at them as in ChemDraw; null when unlabelled. */
+        _glyphBox(i) {
+            const a = this.mol.atoms[i], ctx = this._real, fs = this.fsPrint(), margin = this.scale * 1.6 / this._bond();   // ChemDraw's 2 pt margin, a little tighter
+            let txt = a.el;
+            if (a.lab) { const nb = this.neighbours(i), left = nb.length === 1 && this.mol.atoms[nb[0]].x > a.x + 0.01, parts = labelParts(a.lab); txt = (left ? parts[parts.length - 1] : parts[0]).replace(/\d+$/, ''); }
+            ctx.font = `${this._labWeight(a)} ${fs}px Arial, Helvetica, sans-serif`;
+            return [ctx.measureText(txt).width / 2 + margin, fs * 0.36 + margin];
+        }
+        _labWeight(a) { const st = this.mol.style || {}; return (a && a.bold !== undefined ? a.bold : st.labBold) ? 700 : 400; }
+        _drawBondPrint(b, j, labelled, info, col) {
+            const ctx = this._real, m = this.mol, A = m.atoms[b.a], B = m.atoms[b.b];
+            const X1 = this.sx(A.x), Y1 = this.sy(A.y), X2 = this.sx(B.x), Y2 = this.sy(B.y), L = Math.hypot(X2 - X1, Y2 - Y1) || 1, ux = (X2 - X1) / L, uy = (Y2 - Y1) / L, nx = -uy, ny = ux;
+            const lw = Math.max(0.8, this._lw() * this.scale / this._bond()), sp = ((m.style && m.style.sp) || 0.18) * this.scale;
+            const cutAt = i => { if (!labelled[i]) return 0; const [hw, hh] = this._glyphBox(i); return Math.min(Math.abs(ux) > 1e-6 ? hw / Math.abs(ux) : 1e9, Math.abs(uy) > 1e-6 ? hh / Math.abs(uy) : 1e9); };
+            const c1 = cutAt(b.a), c2 = cutAt(b.b);
+            const sx1 = X1 + ux * c1, sy1 = Y1 + uy * c1, sx2 = X2 - ux * c2, sy2 = Y2 - uy * c2;
+            ctx.save(); ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = lw; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+            const line = (ax, ay, bx, by) => { ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke(); };
+            const ww = Math.max(lw * 1.4, sp * 0.6);   // half width of a wedge's wide end
+            if (b.stereo === 1 || b.disp === 'hollow') {
+                ctx.beginPath(); ctx.moveTo(sx1, sy1); ctx.lineTo(sx2 + nx * ww, sy2 + ny * ww); ctx.lineTo(sx2 - nx * ww, sy2 - ny * ww); ctx.closePath();
+                if (b.disp === 'hollow') ctx.stroke(); else ctx.fill();
+            } else if (b.stereo === -1) {
+                const gap = Math.max(2, 2.7 * this.scale / this._bond()), len = Math.hypot(sx2 - sx1, sy2 - sy1), n = Math.max(3, Math.floor(len / gap));
+                for (let k = 1; k <= n; k++) { const t = k / n, px = sx1 + (sx2 - sx1) * t, py = sy1 + (sy2 - sy1) * t, w = ww * t; line(px + nx * w, py + ny * w, px - nx * w, py - ny * w); }
+            } else if (b.disp === 'bold') { ctx.lineWidth = Math.max(lw * 2, 2 * this.scale / this._bond()); ctx.lineCap = 'butt'; line(sx1, sy1, sx2, sy2); }
+            else if (b.disp === 'dash') { ctx.setLineDash([this.scale * 0.1, this.scale * 0.08]); line(sx1, sy1, sx2, sy2); }
+            else if (b.disp === 'wavy') {
+                const len = Math.hypot(sx2 - sx1, sy2 - sy1), n = Math.max(2, Math.round(len / (this.scale * 0.17))), am = this.scale * 0.07;
+                ctx.beginPath(); ctx.moveTo(sx1, sy1); for (let k = 1; k <= n * 8; k++) { const t = k / (n * 8), w = Math.sin(t * n * Math.PI * 2) * am; ctx.lineTo(sx1 + (sx2 - sx1) * t + nx * w, sy1 + (sy2 - sy1) * t + ny * w); } ctx.stroke();
+            } else if (b.disp === 'dative') {
+                const hl = this.scale * 0.22; line(sx1, sy1, sx2 - ux * hl * 0.8, sy2 - uy * hl * 0.8);
+                ctx.beginPath(); ctx.moveTo(sx2, sy2); ctx.lineTo(sx2 - ux * hl + nx * ww, sy2 - uy * hl + ny * ww); ctx.lineTo(sx2 - ux * hl - nx * ww, sy2 - uy * hl - ny * ww); ctx.closePath(); ctx.fill();
+            } else if (b.order === 3) { line(sx1, sy1, sx2, sy2); line(sx1 + nx * sp, sy1 + ny * sp, sx2 + nx * sp, sy2 + ny * sp); line(sx1 - nx * sp, sy1 - ny * sp, sx2 - nx * sp, sy2 - ny * sp); }
+            else if (b.order === 2) {
+                // ChemDraw: in a ring the second line goes inside, shortened; a double bond to an end atom (C=O, =CH2) is centred;
+                // otherwise the second line goes to the side with more substituents
+                const rc = info.ringCentre.get(j);
+                let side = 0, centred = false;
+                if (rc) side = ((this.sx(rc[0]) - X1) * nx + (this.sy(rc[1]) - Y1) * ny) >= 0 ? 1 : -1;
+                else {
+                    const nbA = this.neighbours(b.a).filter(k => k !== b.b), nbB = this.neighbours(b.b).filter(k => k !== b.a);
+                    if (!nbA.length || !nbB.length) centred = true;
+                    else { [...nbA, ...nbB].forEach(k => { const q = m.atoms[k]; side += Math.sign((this.sx(q.x) - X1) * nx + (this.sy(q.y) - Y1) * ny); }); side = side >= 0 ? 1 : -1; }
+                }
+                if (centred) { const h = sp / 2; line(sx1 + nx * h, sy1 + ny * h, sx2 + nx * h, sy2 + ny * h); line(sx1 - nx * h, sy1 - ny * h, sx2 - nx * h, sy2 - ny * h); }
+                else {
+                    line(sx1, sy1, sx2, sy2);
+                    const t1 = labelled[b.a] ? 0 : sp * 0.62, t2 = labelled[b.b] ? 0 : sp * 0.62;   // shortened ends meet the neighbouring bonds
+                    line(sx1 + ux * t1 + nx * sp * side, sy1 + uy * t1 + ny * sp * side, sx2 - ux * t2 + nx * sp * side, sy2 - uy * t2 + ny * sp * side);
+                }
+            } else line(sx1, sy1, sx2, sy2);
+            ctx.restore();
+        }
         _drawBond(b, j, labelled, info, pal) {
+            if (this._print()) { this._drawBondPrint(b, j, labelled, info, b.col || '#000000'); return; }
             const col = b.col || (this._print() ? '#000000' : pal.bond);
             if (!b.disp || b.order !== 1) { super._drawBond(b, j, labelled, info, Object.assign({}, pal, { bond: col })); return; }
             const ctx = this.ctx, m = this.mol, A = m.atoms[b.a], B = m.atoms[b.b];
@@ -901,16 +967,19 @@
         }
         _drawLabel(a, i, x, y, info, pal) {
             if (a.lab) { this._drawLab(a, i, x, y, pal); return; }
+            this._curBold = this._labWeight(a) === 700;
             const col = a.col || (this._print() ? '#000000' : null);
-            if (!col) { super._drawLabel(a, i, x, y, info, pal); return; }
+            if (!col) { super._drawLabel(a, i, x, y, info, pal); this._curBold = false; return; }
             super._drawLabel(a, i, x, y, info, Object.assign({}, pal, { el: Object.assign({}, pal.el, { [a.el]: col, def: col }) }));
+            this._curBold = false;
         }
         _drawLab(a, i, x, y, pal) {
             const ctx = this._real, fs = this.fsPrint();
             const nb = this.neighbours(i), left = nb.length === 1 && this.mol.atoms[nb[0]].x > a.x + 0.01;
             let parts = labelParts(a.lab); if (left) parts = parts.slice().reverse();
             const pieces = parts.map(p => { const m = /^(.*?)(\d*)$/.exec(p); return { t: m[1], n: m[2] }; });
-            const wOf = p => { ctx.font = `600 ${fs}px Inter, Arial, sans-serif`; let w = ctx.measureText(p.t).width; if (p.n) { ctx.font = `600 ${fs * 0.72}px Inter, Arial, sans-serif`; w += ctx.measureText(p.n).width; } return w; };
+            const wt = this._print() ? this._labWeight(a) : 600, fam = this._print() ? 'Arial, Helvetica, sans-serif' : 'Inter, Arial, sans-serif';
+            const wOf = p => { ctx.font = `${wt} ${fs}px ${fam}`; let w = ctx.measureText(p.t).width; if (p.n) { ctx.font = `${wt} ${fs * 0.72}px ${fam}`; w += ctx.measureText(p.n).width; } return w; };
             const ws = pieces.map(wOf), total = ws.reduce((s, w) => s + w, 0);
             const ai = left ? pieces.length - 1 : 0;   // the piece on the atom
             let x0 = x - ws.slice(0, ai).reduce((s, w) => s + w, 0) - ws[ai] / 2;
@@ -918,8 +987,8 @@
             ctx.fillStyle = this._print() ? '#ffffff' : pal.bg; ctx.fillRect(x0 - 2, y - fs * 0.62, total + 4, fs * 1.3);
             ctx.fillStyle = a.col || this._ink(); ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
             pieces.forEach((p, k) => {
-                ctx.font = `600 ${fs}px Inter, Arial, sans-serif`; ctx.fillText(p.t, x0, y + 1); let w = ctx.measureText(p.t).width;
-                if (p.n) { ctx.font = `600 ${fs * 0.72}px Inter, Arial, sans-serif`; ctx.fillText(p.n, x0 + w, y + fs * 0.3); }
+                ctx.font = `${wt} ${fs}px ${fam}`; ctx.fillText(p.t, x0, y + 1); let w = ctx.measureText(p.t).width;
+                if (p.n) { ctx.font = `${wt} ${fs * 0.72}px ${fam}`; ctx.fillText(p.n, x0 + w, y + fs * 0.3); }
                 x0 += ws[k];
             });
             ctx.restore();
@@ -1083,6 +1152,7 @@
             if ([1, 2, 3].includes(a.lp)) o.lp = a.lp;
             if (typeof a.g === 'string' && /^[a-z0-9]{1,16}$/.test(a.g)) o.g = a.g;
             if (Number.isInteger(a.map) && a.map > 0 && a.map < 1000) o.map = a.map;
+            if (typeof a.bold === 'boolean') o.bold = a.bold;
             atoms.push(o);
         }
         for (const b of m.bonds.slice(0, MAX_ATOMS * 2)) {
@@ -1118,7 +1188,7 @@
         const out = { atoms, bonds, objs }, st = m.style;
         if (st && typeof st === 'object') {
             const v = (x, lo, hi) => Number.isFinite(x) && x >= lo && x <= hi;
-            const o = {}; if (v(st.lw, 0.1, 5)) o.lw = st.lw; if (v(st.lab, 4, 30)) o.lab = st.lab; if (v(st.bond, 5, 60)) o.bond = st.bond;
+            const o = {}; if (v(st.lw, 0.1, 5)) o.lw = st.lw; if (v(st.lab, 4, 30)) o.lab = st.lab; if (v(st.bond, 5, 60)) o.bond = st.bond; if (v(st.sp, 0.05, 0.4)) o.sp = st.sp; if (typeof st.labBold === 'boolean') o.labBold = st.labBold;
             if (Object.keys(o).length) out.style = o;
         }
         return atoms.length || objs.length ? out : null;
@@ -1175,6 +1245,7 @@
                 const t = Array.from(n.children).find(c => c.nodeName === 't');
                 if (t && type !== 'Element') { const lab = textOf(t, true).replace(/[_^]\{([^}]*)\}/g, '$1').replace(/\*\*/g, '').replace(/\s+/g, ''); if (/^[A-Za-z0-9()[\]·•+\-']{1,24}$/.test(lab)) { a.lab = lab; a.el = 'C'; a.charge = 0; } }
                 const col = colOf(n) || (t ? sCol(t) : null); if (col) a.col = col;
+                const s1 = t && t.getElementsByTagName('s')[0]; if (s1 && s1.getAttribute('face') !== null) a.bold = !!(Number(s1.getAttribute('face')) & 1);
                 idMap.set(n.getAttribute('id'), atoms.length); atoms.push(a);
             });
             Array.from(f.children).forEach(b => {
@@ -1242,8 +1313,8 @@
         if (atoms.length > MAX_ATOMS || objs.length > MAX_OBJS) throw new Error('The scheme is too large.');
         // the document's own style (ChemDraw: File > Document Settings): kept for the picture in the SI
         const nv = (k, lo, hi) => { const v = Number(top.getAttribute(k)); return Number.isFinite(v) && v >= lo && v <= hi ? v : null; };
-        const style = {}; const lw = nv('LineWidth', 0.1, 5), ls = nv('LabelSize', 4, 30), bl = nv('BondLength', 5, 60);
-        if (lw) style.lw = lw; if (ls) style.lab = ls; if (bl) style.bond = bl;
+        const style = {}; const lw = nv('LineWidth', 0.1, 5), ls = nv('LabelSize', 4, 30), bl = nv('BondLength', 5, 60), bs = nv('BondSpacing', 5, 40), lf = nv('LabelFace', 0, 255);
+        if (lw) style.lw = lw; if (ls) style.lab = ls; if (bl) style.bond = bl; if (bs) style.sp = bs / 100; if (lf !== null) style.labBold = !!(lf & 1);
         // scale: the median bond becomes 1 unit; text sits a little lower in our model (we anchor text on its baseline too)
         const L = bonds.map(b => Math.hypot(atoms[b.a].x - atoms[b.b].x, atoms[b.a].y - atoms[b.b].y)).filter(v => v > 0).sort((p, q) => p - q);
         const unit = L.length ? L[Math.floor(L.length / 2)] : PT_PER_UNIT, f = 1 / unit;
@@ -1282,7 +1353,7 @@
                 const a = m.atoms[i], k = nid(); ids.set(i, k);
                 const z = a.lab ? 0 : C.Z(a.el);
                 f += `<n id="${k}" p="${X(a.x)} ${Y(a.y)}"${z && z !== 6 ? ` Element="${z}"` : ''}${a.charge ? ` Charge="${a.charge}"` : ''}${a.lab ? ' NodeType="Unspecified"' : ''}${ci(a.col)}`;
-                if (a.lab) { const left = nb[i].length === 1 && m.atoms[nb[i][0]].x > a.x + 0.01; f += `><t p="${X(a.x - 0.25)} ${Y(a.y + 0.25)}"${left ? ' LabelJustification="Right" LabelAlignment="Right"' : ''}><s font="3" size="10" face="96"${ci(a.col)}>${xa(a.lab)}</s></t></n>`; }
+                if (a.lab) { const left = nb[i].length === 1 && m.atoms[nb[i][0]].x > a.x + 0.01; f += `><t p="${X(a.x - 0.25)} ${Y(a.y + 0.25)}"${left ? ' LabelJustification="Right" LabelAlignment="Right"' : ''}><s font="3" size="10" face="${96 + (a.bold ?? (m.style && m.style.labBold) ? 1 : 0)}"${ci(a.col)}>${xa(a.lab)}</s></t></n>`; }
                 else f += '/>';
             });
             m.bonds.forEach(b => {
@@ -1318,7 +1389,7 @@
             }
         });
         const table = ['<color r="1" g="1" b="1"/>', '<color r="0" g="0" b="0"/>'].concat(used.map(c => `<color r="${(parseInt(c.slice(1, 3), 16) / 255).toFixed(3)}" g="${(parseInt(c.slice(3, 5), 16) / 255).toFixed(3)}" b="${(parseInt(c.slice(5, 7), 16) / 255).toFixed(3)}"/>`)).join('');
-        return `<?xml version="1.0" encoding="UTF-8" ?>\n<!DOCTYPE CDXML SYSTEM "http://www.cambridgesoft.com/xml/cdxml.dtd" >\n<CDXML CreationProgram="LogiDFT" BondLength="${U}" LabelFont="3" LabelSize="${(m.style && m.style.lab) || 10}" LabelFace="96" CaptionFont="3" CaptionSize="${(m.style && m.style.lab) || 10}" LineWidth="${(m.style && m.style.lw) || 0.6}" BoldWidth="2"><colortable>${table}</colortable><fonttable>${FONTS.map((f, k) => `<font id="${3 + k}" charset="iso-8859-1" name="${f}"/>`).join('')}</fonttable><page id="${nid()}">${body}</page></CDXML>\n`;
+        return `<?xml version="1.0" encoding="UTF-8" ?>\n<!DOCTYPE CDXML SYSTEM "http://www.cambridgesoft.com/xml/cdxml.dtd" >\n<CDXML CreationProgram="LogiDFT" BondLength="${U}" LabelFont="3" LabelSize="${(m.style && m.style.lab) || 10}" LabelFace="${m.style && m.style.labBold ? 97 : 96}" BondSpacing="${Math.round(((m.style && m.style.sp) || 0.18) * 100)}" CaptionFont="3" CaptionSize="${(m.style && m.style.lab) || 10}" LineWidth="${(m.style && m.style.lw) || 0.6}" BoldWidth="2"><colortable>${table}</colortable><fonttable>${FONTS.map((f, k) => `<font id="${3 + k}" charset="iso-8859-1" name="${f}"/>`).join('')}</fonttable><page id="${nid()}">${body}</page></CDXML>\n`;
     }
 
     // ------------------------------------------------------------------ reading the scheme: roles and reaction table
@@ -1408,7 +1479,7 @@
         structs.forEach(s => {
             const key = 's:' + s.cx.toFixed(1) + ',' + s.cy.toFixed(1);
             const role = overrides[key] || role0(s);
-            out.items.push({ key, type: 'structure', role, label: s.id || s.formula, formula: s.formula, mw: s.mw, id: s.id, known: s.known, mmol: s.mmol || '', equiv: s.equiv || '', yield: s.yield || '', caption: s.caption || '', unknown: s.unknown });
+            out.items.push({ key, type: 'structure', atoms: s.atoms, role, label: s.id || s.formula, formula: s.formula, mw: s.mw, id: s.id, known: s.known, mmol: s.mmol || '', equiv: s.equiv || '', yield: s.yield || '', caption: s.caption || '', unknown: s.unknown });
         });
         if (A) {
             texts.forEach(t => {
@@ -1426,6 +1497,35 @@
             });
         }
         return out;
+    }
+    /**
+     * The structure that names the compound: the only structure of a drawing without arrows, or the product of a scheme.
+     * Labels are drawn out first (CO2Me → atoms), then named offline. { ok, name, formula, mol, which, id } or { ok: false, reason }.
+     */
+    function nameTarget(m, P) {
+        if (!m || !m.atoms || !m.atoms.length || !SIW.iupac) return null;
+        const R = readScheme(m, P, {}), arrows = (m.objs || []).some(o => o.t === 'arrow' && o.k !== 'line');
+        let item = null, which = 'single';
+        const S2 = R.items.filter(x => x.type === 'structure');
+        if (!arrows) { if (S2.length !== 1) return { ok: false, reason: 'Draw one structure (or a scheme with an arrow) to name the compound.' }; item = S2[0]; }
+        else { const pr = S2.filter(x => x.role === 'product'); if (pr.length !== 1) return { ok: false, reason: pr.length ? 'More than one product: the name is not filled in.' : 'No product right of the arrow.' }; item = pr[0]; which = 'product'; }
+        const ids = item.atoms.slice().sort((a, b) => a - b), map = new Map(ids.map((v, k) => [v, k]));
+        const sub = { atoms: ids.map(i => { const a = m.atoms[i]; return { el: a.lab ? 'C' : a.el, x: a.x, y: a.y, charge: a.charge || 0, radical: a.radical || 0, lab: a.lab }; }), bonds: m.bonds.filter(b => map.has(b.a) && map.has(b.b)).map(b => ({ a: map.get(b.a), b: map.get(b.b), order: b.order, stereo: b.stereo || 0 })) };
+        let mol = sub;
+        if (sub.atoms.some(a => a.lab)) {
+            const bad = sub.atoms.filter(a => a.lab && !EXPAND[a.lab]).map(a => a.lab); if (bad.length) return { ok: false, reason: `${bad.join(', ')} is not a group the name code knows.` };
+            const tmp = new NS.Sketcher(doc.createElement('canvas'), {}); tmp.setMol(sub, { fit: false });
+            for (let i = tmp.mol.atoms.length - 1; i >= 0; i--) {
+                const a = tmp.mol.atoms[i]; if (!a.lab) continue;
+                const nb = tmp.neighbours(i); if (nb.length !== 1) return { ok: false, reason: `The label ${a.lab} is not on a bond end.` };
+                const lab = a.lab; tmp.removeAtom(i); tmp.placeGroup(EXPAND[lab], nb[0] > i ? nb[0] - 1 : nb[0], 0, 0);
+            }
+            mol = { atoms: tmp.mol.atoms.map(a => ({ el: a.el, x: a.x, y: a.y, charge: a.charge || 0, radical: a.radical || 0 })), bonds: tmp.mol.bonds.map(b => ({ a: b.a, b: b.b, order: b.order, stereo: b.stereo || 0 })) };
+        }
+        let style = 'iupac'; try { if (root.localStorage.getItem('logidft.siw.nameStyle') === 'chemdraw') style = 'chemdraw'; } catch (e) { /* private mode */ }
+        let g; try { g = SIW.iupac.name(mol, { style }); } catch (e) { g = { ok: false, reason: e.message }; }
+        const f = formulaInfo(m, new Set(ids));
+        return g.ok ? { ok: true, name: g.name, formula: f.formula, mol: SIW.draw.cleanMol(mol), which, id: item.id || '' } : { ok: false, reason: 'Cannot name: ' + g.reason, which };
     }
     /** The reaction table fields the scheme gives (only those it gives). */
     function toReaction(R) {
@@ -1526,7 +1626,7 @@
         ['View', [['zin', 'Zoom In', 'Ctrl+wheel'], ['zout', 'Zoom Out'], ['z100', 'Actual Size (100%)'], ['fit', 'Fit to Window'], '-', ['rs', 'Show Stereochemistry (R/S)']]],
         ['Object', [['group', 'Group'], ['ungroup', 'Ungroup'], ['front', 'Bring to Front'], ['back', 'Send to Back'], '-', ['al:left', 'Align Left Edges'], ['al:centre', 'Align Centres'], ['al:right', 'Align Right Edges'], ['al:top', 'Align Tops'], ['al:middle', 'Align Middles'], ['al:bottom', 'Align Bottoms'], ['al:hspace', 'Distribute Horizontally'], ['al:vspace', 'Distribute Vertically'], '-', ['fliph', 'Flip Horizontal'], ['flipv', 'Flip Vertical'], ['rotate', 'Rotate…'], ['scale', 'Scale…'], '-', ['num', 'Number the Arrows'], ['unnum', 'Remove Arrow Numbers']]],
         ['Structure', [['expand', 'Expand Label'], ['contract', 'Contract Label…'], '-', ['clean', 'Clean Up Structure'], ['rs', 'Show Stereochemistry (R/S)'], ['check', 'Check Structure'], '-', ['analysis', 'Analysis (formula, MW, exact mass, EA)'], ['s2n', 'Structure to Name (IUPAC)'], ['n2s', 'Name to Structure (PubChem)…'], '-', ['t:map', 'Atom-to-Atom Map'], ['t:frag', 'Mass Fragmentation'], ['fill', 'Fill Reaction Table from Scheme']]],
-        ['Text', [['bold', 'Bold', 'Ctrl+B'], ['italic', 'Italic', 'Ctrl+I'], ['sub', 'Subscript'], ['sup', 'Superscript'], ['formula', 'Formula Style (auto subscripts)'], '-'].concat([['ts:0.8', 'Size 8'], ['ts:0.9', 'Size 9'], ['ts:1', 'Size 10'], ['ts:1.2', 'Size 12'], ['ts:1.4', 'Size 14'], ['ts:1.8', 'Size 18'], '-']).concat(FONTS.map(f => ['f:' + f, f]))],
+        ['Text', [['labreg', 'Atom Labels: Regular'], ['labbold', 'Atom Labels: Bold'], '-', ['bold', 'Bold', 'Ctrl+B'], ['italic', 'Italic', 'Ctrl+I'], ['sub', 'Subscript'], ['sup', 'Superscript'], ['formula', 'Formula Style (auto subscripts)'], '-'].concat([['ts:0.8', 'Size 8'], ['ts:0.9', 'Size 9'], ['ts:1', 'Size 10'], ['ts:1.2', 'Size 12'], ['ts:1.4', 'Size 14'], ['ts:1.8', 'Size 18'], '-']).concat(FONTS.map(f => ['f:' + f, f]))],
         ['Help', [['guide', 'Guide: Drawing a Scheme'], ['keys', 'Keyboard Shortcuts']]]
     ];
     const tb = (act, title, inner, extra) => `<button type="button" class="swc-ib" data-act="${act}" title="${esc(title)}" aria-label="${esc(title)}"${extra || ''}>${inner}</button>`;
@@ -1571,6 +1671,7 @@
  <div class="swc-side">
   <div class="swd-sec">Read from the Scheme</div><div id="swsRead"></div>
   <button type="button" class="sw-bt" data-act="fill" id="swsFill">Fill Reaction Table</button>
+  <div id="swsNameBox"><div class="swd-sec">Compound Name from the Drawing</div><p class="swc-name" id="swsName"></p><label class="swd-chk"><input type="checkbox" id="swsUseName" checked> <span id="swsUseNameL">Use it for the compound</span></label></div>
   <div class="swd-sec">Size in the SI</div><div class="sw-psize" id="swsSize"></div><p class="swd-empty" id="swsSizeNote"></p>
   <div class="swc-sidebtns"><button type="button" class="sw-bt" data-act="copycd">Copy for ChemDraw</button><button type="button" class="sw-bt" data-act="save">Save as .cdxml</button><button type="button" class="sw-bt pri" data-act="insert" id="swsInsert">Insert into SI</button></div>
  </div>
@@ -1605,7 +1706,7 @@
         });
         S.dlg = d;
         S.sk = new SchemeSketcher($('#swsCanvas', d), {
-            onChange: () => { clearTimeout(S.timer); S.timer = setTimeout(() => { renderRead(); selInfo(); }, 120); },
+            onChange: () => { clearTimeout(S.timer); S.timer = setTimeout(() => { renderRead(); selInfo(); renderName(); }, 150); },
             template: () => templateMol(S.fly.tpl || 'Cyclohexane (chair)'),
             onSelect: () => selInfo(),
             onPasted: r => say(r.mol ? `Pasted ${r.mol.atoms.length} atoms${r.mol.objs && r.mol.objs.length ? ` and ${r.mol.objs.length} arrows / texts` : ''}${r.mol.ignored ? ` (${r.mol.ignored} other ChemDraw objects left out)` : ''}.` : r.error ? 'Could not paste: ' + r.error.message : r.image ? 'Only a picture came from the clipboard. In ChemDraw use Edit ▸ Copy As ▸ CDXML Text (or MOL Text) for an editable scheme.' : 'The clipboard holds no structure as text.', !r.mol),
@@ -1714,6 +1815,7 @@
             ed.value = ed.value.slice(0, a) + wrap[0] + ed.value.slice(a, b) + wrap[1] + ed.value.slice(b); ed.setSelectionRange(a, b + wrap[0].length + wrap[1].length); ed.focus(); return;
         }
         const T = Array.from(sk.osel).map(k => sk.O()[k]).filter(o => o.t === 'text');
+        if (!T.length && kind === 'bold' && sk.sel.size) { const on = !Array.from(sk.sel).every(i => sk._labWeight(sk.mol.atoms[i]) === 700); sk.setLabelBold(on); return; }
         if (!T.length) { say('Select a text (lasso) or start typing one (Text tool).', true); return; }
         T.forEach(o => {
             if (kind === 'bold') o.b = !o.b || undefined;
@@ -1777,6 +1879,7 @@
             case 's2n': { const s2 = sub(); if (!s2.comp.length || !SIW.iupac) { say('Draw or select a structure first.', true); return; } let style = 'iupac'; try { if (root.localStorage.getItem('logidft.siw.nameStyle') === 'chemdraw') style = 'chemdraw'; } catch (e) { /* private mode */ } const g = SIW.iupac.name(s2.mol, { style }); say(g.ok ? g.name : 'Cannot name: ' + g.reason, !g.ok); if (g.ok && root.navigator.clipboard) root.navigator.clipboard.writeText(g.name).catch(() => {}); return; }
             case 'n2s': { const q = (root.prompt('Name, CAS No. or SMILES to look up in PubChem (only what you type is sent):', '') || '').trim(); if (q) search(q); return; }
             case 'fill': fill(); return;
+            case 'labreg': case 'labbold': sk.setLabelBold(a === 'labbold'); say(`${sk.sel.size ? 'Selected atom labels' : 'All atom labels'} ${a === 'labbold' ? 'bold' : 'regular'}.`); return;
             case 'bold': case 'italic': case 'sub': case 'sup': case 'formula': case 'al-l': case 'al-c': textStyle(a); return;
             case 'guide': root.open('https://logidft.github.io/LogiDFT/docs/guide/si-writer.html#drawing-a-scheme', '_blank', 'noopener'); return;
             case 'keys': root.open('https://logidft.github.io/LogiDFT/docs/guide/shortcuts.html', '_blank', 'noopener'); return;
@@ -1811,6 +1914,14 @@
             <td><select data-role="${esc(x.key)}" aria-label="Role of ${esc(x.label)}">${ROLES.map(([v, l]) => `<option value="${v}"${x.role === v ? ' selected' : ''}>${l}</option>`).join('')}</select></td><td>${esc(amount(x))}</td></tr>`).join('')}</table>
             <p class="swd-empty">${R.arrow ? 'Roles are guessed from where things sit (left of the arrow, above or below it, right of it); change any with its menu.' : 'Draw a reaction arrow so the roles can be read.'}${R.items.some(x => x.unknown && x.unknown.length) ? ' * a label that is not a known group is not counted in the formula.' : ''}</p>`;
         refresh(rx);
+    }
+    function renderName() {
+        const box = $('#swsNameBox', S.dlg), c = S.opts && S.opts.compound; if (!box) return;
+        box.hidden = !c; if (!c) { S.nameT = null; return; }
+        const t = nameTarget(S.sk.mol, S.opts.P); S.nameT = t;
+        $('#swsName', S.dlg).innerHTML = !t ? '<span class="swd-empty">Draw the compound, or a scheme with its product right of the arrow.</span>' : t.ok ? `${esc(t.name)}<br><span class="swd-empty">${t.which === 'product' ? 'Product' : 'Structure'} ${t.id ? '<b>' + esc(t.id) + '</b> · ' : ''}${esc(t.formula).replace(/(\d+)/g, '<sub>$1</sub>')}</span>` : `<span class="swd-empty">${esc(t.reason)}</span>`;
+        $('#swsUseNameL', S.dlg).textContent = `Use it for compound ${c.id || ''} when inserting (asks before replacing a name)`;
+        $('#swsUseName', S.dlg).disabled = !(t && t.ok);
     }
     function refresh(rx) {
         const f = $('#swsFill', S.dlg), c = S.opts && S.opts.compound;
@@ -1865,7 +1976,8 @@
         const z = S.size, data = cleanScheme(clone(S.sk.mol));
         const size = { unit: z.unit, lock: z.lock };
         if (z.unit === '%' ? (z.w !== 100 || z.h !== 100) : true) { size.dw = z.unit === '%' ? pic.w * z.w / 100 : z.w; size.dh = z.unit === '%' ? pic.h * z.h / 100 : z.h; }
-        const ok = S.opts.onInsert && await S.opts.onInsert({ blob, w: pic.w, h: pic.h, scheme: data, size });
+        const nt = S.opts.compound && $('#swsUseName', S.dlg).checked ? nameTarget(S.sk.mol, S.opts.P) : null;
+        const ok = S.opts.onInsert && await S.opts.onInsert({ blob, w: pic.w, h: pic.h, scheme: data, size, name: nt && nt.ok ? nt : null });
         if (ok !== false) S.dlg.close();
     }
     function fill() {
@@ -1918,10 +2030,10 @@
         const m = cleanScheme(S.opts.scheme);
         S.sk.setMol(m || { atoms: [], bonds: [], objs: [] });
         pickTool('bond');
-        renderRead(); selInfo();
+        renderRead(); selInfo(); renderName();
         S.sk.cv.focus();
         return true;
     }
 
-    SIW.scheme = { templateMol, TEMPLATES, EXPAND, open, cleanScheme, readCDXML, toCDXML, readAny, readScheme, toReaction, classify, runs, labelParts, formulaInfo, SchemeSketcher, _state: S, _ui: { pickTool, act, fly: S.fly } };
+    SIW.scheme = { nameTarget, templateMol, TEMPLATES, EXPAND, open, cleanScheme, readCDXML, toCDXML, readAny, readScheme, toReaction, classify, runs, labelParts, formulaInfo, SchemeSketcher, _state: S, _ui: { pickTool, act, fly: S.fly } };
 })(typeof window !== 'undefined' ? window : globalThis);

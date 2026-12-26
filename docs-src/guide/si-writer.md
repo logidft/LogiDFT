@@ -71,6 +71,10 @@ A tool with ◢ has a sub-palette: click the tool again (or right-click it) to o
 - **Selection:** lasso or marquee; drag to move, a corner handle to scale, the blue dot to rotate (<kbd>Shift</kbd>: 15° steps); arrow keys nudge (<kbd>Shift</kbd>: further).
 - **Arrows** (eight kinds, curved electron-pushing included), **brackets** with labels, **boxes**, **TLC plates**, **tables**, **orbitals**, **mass-fragmentation cuts** and **templates** (rings, L-amino acids, sugars, cages) work as before; double-click an object to edit it.
 
+**Look as in ChemDraw:** bonds are drawn in ChemDraw's ACS style (double bonds inside rings and shortened, C=O centred, spacing 18% of the bond or your file's own, wedges and hashes in proportion, bonds stopping at the letters). Atom labels are regular Arial; **Text ▸ Atom Labels: Bold** (or **B** with atoms selected) makes the selected labels, or all, bold.
+
+**Compound name from the drawing:** the panel shows the IUPAC name of the single structure drawn, or of the product right of the arrow (group labels such as CO2Me are drawn out first). On **Insert into SI** it fills the compound's name and formula (and HRMS formula); a name or formula already typed is only replaced after you confirm. Untick **Use it for the compound** to keep yours.
+
 **The SI panel** lists each structure and text with a guessed role (left of the arrow = starting material, above / below = reagents, catalysts, solvent and conditions, right = product). **Fill Reaction Table** puts them into the compound's table; **Insert into SI** adds a sharp picture (white, black, your document style) that **✎ Edit** opens again.
 
 ### ChemDraw
