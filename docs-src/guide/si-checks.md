@@ -19,6 +19,8 @@ The **Checks** tab lists errors and warnings, each with a link to the place to f
 - **Yield**: the mass, mmol and % yield against each other and the scale.
 - **NMR**: peak lists, multiplicities, *J* values and integrals against the formula.
 - **Data present**: missing data, spectra or procedures.
+- **Compound numbers**: a number used twice; numbers out of order within a number (3c before 3b in the SI); missing letters (3d between 3c and 3e). Labels such as 1′, 2a-*Z* or S1 are not checked for order.
+- **Enantiomeric ratio**: missing for an enantioenriched compound, or not matching the ee in the yield.
 - **Spelling and style**: chemistry-aware spelling, units and common SI phrasing, with one-click fixes. Both *mol%* and *mol %* are accepted, as journals differ.
 
 ### The spelling dictionary

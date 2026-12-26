@@ -185,6 +185,22 @@
         const out = [], M = SIW.model;
         const ids = P.compounds.map(c => c.id);
         ids.filter((id, k) => id && ids.indexOf(id) !== k).forEach(id => out.push({ level: 'error', cid: id, field: 'id', msg: `Compound number ${id} is used twice.` }));
+        // numbering: within each number (3a, 3b, 3c …) the letters follow the order of the SI, with no gaps
+        const seq = {};
+        M.orderedCompounds(P).forEach(c => {
+            const m = /^(\d+)([a-z]{1,2})$/.exec(String(c.id || '').trim()); if (!m) return;   // 1', 2a-Z, S1 … are left alone
+            const n = m[2].length === 1 ? m[2].charCodeAt(0) - 96 : (m[2].charCodeAt(0) - 96) * 26 + m[2].charCodeAt(1) - 96;
+            (seq[m[1]] = seq[m[1]] || []).push({ id: c.id, n });
+        });
+        Object.keys(seq).forEach(num => {
+            const L = seq[num], back = [];
+            for (let k = 1; k < L.length; k++) if (L[k].n < L[k - 1].n) back.push(`${L[k - 1].id} comes before ${L[k].id}`);
+            if (back.length) out.push({ level: 'warn', field: 'id', msg: `Compound numbers are out of order: ${back.slice(0, 3).join(', ')}${back.length > 3 ? ` (and ${back.length - 3} more)` : ''} in the SI.` });
+            const have = [...new Set(L.map(x => x.n))].sort((a, b) => a - b), miss = [];
+            for (let k = 1; k < have.length; k++) for (let g = have[k - 1] + 1; g < have[k]; g++) miss.push(g);
+            const lab = g => num + (g <= 26 ? String.fromCharCode(96 + g) : String.fromCharCode(96 + Math.floor((g - 1) / 26)) + String.fromCharCode(97 + (g - 1) % 26));
+            if (miss.length && miss.length <= 12) out.push({ level: 'info', field: 'id', msg: miss.length === 1 ? `Compound number ${lab(miss[0])} is missing: the numbers go ${lab(miss[0] - 1)} → ${lab(miss[0] + 1)}.` : `Compound numbers ${miss.map(lab).join(', ')} are missing between ${lab(have[0])} and ${lab(have[have.length - 1])}.` });
+        });
         const cited = [];
         const scan = (text, where, cid) => {
             String(text || '').replace(TOKEN_RE, (all, kind, arg) => {

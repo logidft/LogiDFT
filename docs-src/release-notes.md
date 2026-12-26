@@ -12,6 +12,10 @@
 
 - **Start screen**: the app opens on four workspace cards (Builder, Analyse, Job Doctor, SI Writer); pick one to begin. Click the LogiDFT logo at the top left to come back to it, or press <kbd>Esc</kbd> to close it (at launch that opens Analyse). Dropping files on it opens them as before.
 - **SI Writer: HPLC Traces section in a new SI**: a new SI starts with its own **HPLC Traces** section after the NMR spectra, as an imported SI with HPLC traces already did. Saved projects open unchanged.
+- **SI Writer: undo and redo**: Undo / Redo buttons and Ctrl+Z / Ctrl+Y for every change, typing grouped into one step, the last 100 steps kept.
+- **SI Writer: edit on the page**: double-click a title, sub-heading, paragraph or procedure on the page and type there; bold, italic, sub- and superscripts and the compound / reference / product links are kept.
+- **SI Writer: numbering check**: compound numbers out of order within a number (3c before 3b) are flagged, and missing letters (3d between 3c and 3e) noted.
+- **Fix:** the "dr determined by" field was not written; it now follows the dr in the product clause (4:1 dr by crude ¹H NMR).
 - **SI Writer: enantiomeric ratio**: for an enantioenriched compound, the ratio with its HPLC / SFC conditions (column, eluent, flow, temperature, wavelength, τ<sub>minor</sub>, τ<sub>major</sub>), written after the optical rotation; checked against the ee in the yield and read back from a Word SI. The compound data now run: melting point, TLC, optical rotation, enantiomeric ratio, then NMR, IR, HRMS.
 - **SI Writer: spectra sections by kind**: all NMR spectra share one section; HPLC, IR and other spectra each get their own section, made automatically when the first one is added (a new SI no longer starts with an empty HPLC section).
 - **SI Writer: subheadings in the Table of Contents**: the contents page lists the sub-headings (2.1, 2.2 …) with page numbers, and the PDF bookmarks show them inside their sections; compound entries and spectrum captions are not listed.

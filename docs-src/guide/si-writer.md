@@ -19,6 +19,7 @@ For each compound you enter the name, label, procedure, appearance, yield and da
 
 - NMR peak lists are written in order with *J* values and integrals; a note after a list (such as *"Two carbons were not resolved"*) is kept.
 - The HRMS calculated mass follows the formula you enter.
+- The dr goes into the product clause with how it was found: *(31 mg, 61%, 4:1 dr by crude ¹H NMR)*.
 - **Enantiomeric ratio** (for a compound ticked *Enantioenriched*): enter the ratio and, each in its own field, the method (HPLC or SFC), column, eluent, flow, temperature, wavelength and the retention times of the minor and major enantiomers. It is written as *Enantiomeric ratio: 96:4. The enantiomeric ratio was determined by HPLC analysis using Daicel Chiralcel OD-H column (98:2 n-hexane/i-PrOH, 1.0 mL/min, 20 °C, 254 nm, τ<sub>minor</sub> = 3.9 min, τ<sub>major</sub> = 4.2 min).* Empty fields are left out. The check flags a missing ratio, and an ee in the yield that does not match the ratio (96:4 is 92% ee).
 - **Auto-writing** drafts the procedure from the scale, reagents and isolated mass, with mmol and % yield worked out.
 - While **Keep the procedure in step with this table** is ticked, the procedure is rewritten whenever the table changes. Once you edit the procedure yourself it stops following the table, apart from filling blanks such as ‹eluent›; **Write the Procedure** rewrites it from the table.
@@ -40,6 +41,14 @@ New compounds are usually not in PubChem, so name them yourself. Looking up a dr
 :::
 
 The CAS No. field is checked: a number whose check digit does not match is flagged under **Checks**.
+
+## Editing on the page
+
+Double-click a section title, sub-heading, paragraph, general procedure or compound procedure on a page and type there, as in Word. **Ctrl+B** and **Ctrl+I** make text bold or italic, **Ctrl+=** subscript and **Ctrl+Shift+=** superscript. Compound numbers, reference numbers and the product clause stay linked. Pasted text comes in as plain text. **Enter** or a click elsewhere keeps the change, **Esc** drops it. The data lines (NMR, HRMS …) are made from the fields: click one to open its field.
+
+## Undo and redo
+
+**Undo** and **Redo** in the top bar, or **Ctrl+Z** and **Ctrl+Y**, take back any change: typing, deleting a compound, section or spectrum, moving blocks, fixes from the Checks tab, settings and edits on the page. A burst of typing in one field is one step; hover over Undo to see what it will undo. The last 100 steps are kept until another project is opened. Inside a text box, Ctrl+Z first undoes typing in that box.
 
 ## Spectra
 

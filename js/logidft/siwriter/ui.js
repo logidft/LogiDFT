@@ -44,7 +44,64 @@
     function setPath(o, path, v) { const ks = path.split('.'), last = ks.pop(); const t = ks.reduce((x, k) => x[k], o); t[last] = v; }
 
     // ------------------------------------------------------------------ saving
+    // ------------------------------------------------------------------ undo / redo
+    // The project (text and settings; pictures are kept in IndexedDB) is saved as a snapshot after every change: an action
+    // at once, typing after a short pause, so a burst of typing is one step. The last 100 steps are kept in memory.
+    const H = { undo: [], redo: [], cur: null, timer: 0, label: '', blobs: [], applying: false };
+    const snap = () => JSON.stringify(P());
+    function histReset() { clearTimeout(H.timer); H.timer = 0; H.undo = []; H.redo = []; H.blobs = []; H.label = ''; H.cur = S.P ? snap() : null; histButtons(); }
+    function histCapture() {
+        clearTimeout(H.timer); H.timer = 0;
+        if (!S.P) return;
+        const j = snap();
+        if (H.applying || H.cur === null) { H.cur = j; H.blobs = []; return; }
+        if (j === H.cur) { histButtons(); return; }
+        H.undo.push({ json: H.cur, label: H.label || 'the last change', blobs: H.blobs });
+        H.cur = j; H.blobs = []; H.label = ''; H.redo = [];
+        let size = H.undo.reduce((n, e) => n + e.json.length, 0);
+        while (H.undo.length > 100 || (size > 60e6 && H.undo.length > 1)) size -= H.undo.shift().json.length;
+        histButtons();
+    }
+    /** A picture changed in place (turned, trimmed): its old and new contents go with the step, so undo puts it back. */
+    function histBlob(id, before, after) { H.blobs.push({ id, before, after }); }
+    function histApply(toRedo) {
+        if (H.timer) histCapture();
+        const from = toRedo ? H.redo : H.undo, to = toRedo ? H.undo : H.redo;
+        const e = from.pop();
+        if (!e) { toast(toRedo ? 'Nothing to redo.' : 'Nothing to undo.'); return; }
+        to.push({ json: H.cur, label: e.label, blobs: e.blobs });
+        e.blobs.forEach(b => { const v = toRedo ? b.after : b.before; if (v) SIW.store.put(b.id, v).catch(() => {}); });
+        const p = M.upgrade(JSON.parse(e.json));
+        S.P = p;
+        if (S.sel.kind === 'compound' && !M.compoundById(p, S.sel.cid)) S.sel = { kind: 'meta' };
+        if ((S.sel.kind === 'section' || S.sel.kind === 'refs') && !p.sections.some(x => x.id === S.sel.sid)) S.sel = { kind: 'meta' };
+        if (S.sel.kind === 'block' && !findBlock(S.sel.bid)) S.sel = { kind: 'meta' };
+        H.applying = true; S.keepScroll = true;
+        try { changed(true); } finally { H.applying = false; }
+        H.cur = snap();
+        histButtons();
+        toast((toRedo ? 'Redone: ' : 'Undone: ') + e.label, 'ok');
+    }
+    const undo = () => histApply(false), redo = () => histApply(true);
+    function histButtons() {
+        const u = $('#swHdr [data-sw="undo"]'), r = $('#swHdr [data-sw="redo"]'); if (!u || !r) return;
+        const lu = H.undo.length ? H.undo[H.undo.length - 1].label : (H.timer ? H.label || 'typing' : ''), lr = H.redo.length ? H.redo[H.redo.length - 1].label : '';
+        u.disabled = !H.undo.length && !H.timer; r.disabled = !H.redo.length;
+        u.title = lu ? `Undo: ${lu} (Ctrl+Z)` : 'Undo (Ctrl+Z)'; r.title = lr ? `Redo: ${lr} (Ctrl+Y)` : 'Redo (Ctrl+Y)';
+    }
+    /** What the next step will be called in the Undo button, from the field typed in or the button clicked. */
+    function histLabelFrom(t) {
+        if (!t || H.label) return;
+        const who = S.sel && S.sel.kind === 'compound' ? ` of ${S.sel.cid}` : '';
+        if (t.dataset && t.dataset.b) {
+            const lt = t.closest('label') && t.closest('label').querySelector('.lt');
+            const lab = (lt ? lt.textContent : '') || t.getAttribute('aria-label') || t.dataset.b.split('|').pop();
+            H.label = `${t.type === 'checkbox' ? 'changing' : 'editing'} “${lab.replace(/\s+/g, ' ').trim()}”${who}`;
+        } else if (t.dataset && t.dataset.sw) H.label = `“${(t.textContent || t.title || t.dataset.sw).replace(/\s+/g, ' ').replace(/…$/, '').trim()}”`;
+    }
+
     function changed(structural) {
+        if (!H.applying) { if (structural) histCapture(); else { clearTimeout(H.timer); H.timer = setTimeout(histCapture, 700); histButtons(); } }
         clearTimeout(S.saveT);
         S.saveT = setTimeout(() => { if (!M.save(P()) && !S.saveWarned) { S.saveWarned = true; toast('This browser did not let the SI Writer save its data (storage full or blocked). Use Save Project to keep a copy.', 'error'); } }, 400);
         if (structural) renderAll(); else soft();
@@ -334,9 +391,9 @@
         const links = viewLinks(c);
         if (has(c.procedure)) {
             const parts = String(c.procedure).split(/\n{2,}/).filter(x => x.trim());
-            parts.forEach((t, i) => out.push({ k, g, kind: 'p', html: F.toHTML(mark(F.richText(t.trim(), { refNumber: refNum, product: F.productRuns(c) }))) + (i === parts.length - 1 ? links : '') }));
+            parts.forEach((t, i) => out.push({ k, g, kind: 'p', ed: `proc:${c.id}:${i}`, html: F.toHTML(mark(F.richText(t.trim(), { refNumber: refNum, product: F.productRuns(c) }))) + (i === parts.length - 1 ? links : '') }));
         }
-        else out.push({ k, g, kind: links ? 'p' : 'ph', html: '<span class="swph">Procedure not written yet.</span>' + links });
+        else out.push({ k, g, kind: links ? 'p' : 'ph', ed: `proc:${c.id}:0`, html: '<span class="swph">Procedure not written yet.</span>' + links });
         const d = c.data, bullets = [
             // melting point, TLC, optical rotation and enantiomeric ratio first, then the spectra data
             F.mpRuns(d.mp), F.tlcRuns(d.tlc), F.rotationRuns(d.rot), F.erRuns(d.er),
@@ -463,7 +520,7 @@
         // sections
         p.sections.forEach((s, si) => {
             const n = si + 1, sk = 's:' + s.id;
-            items.push({ k: sk, kind: 'h1', breakBefore: si === 0 || style().sectionBreak, keepNext: true, anchor: 'section:' + s.id, html: `${n}. ${esc(s.title)}` });
+            items.push({ k: sk, kind: 'h1', breakBefore: si === 0 || style().sectionBreak, keepNext: true, anchor: 'section:' + s.id, ed: 'sec:' + s.id, html: `${n}. ${esc(s.title)}` });
             if (s.kind === 'refs') {
                 if (!p.references.length) items.push({ k: sk, kind: 'ph', html: '<span class="swph">No references yet. Select this section to add them.</span>' });
                 p.references.forEach((r, i) => items.push({ k: sk, kind: 'ref', anchor: 'ref:' + r.id, html: `${esc(refLabel(i + 1))}&nbsp;&nbsp;${F.toHTML(F.richText(r.text))}${r.doi ? ` DOI: ${esc(r.doi)}` : ''}` }));
@@ -475,7 +532,7 @@
             s.blocks.forEach(b => {
                 if (b.type === 'compound') { const c = M.compoundById(p, b.cid); if (c) items.push(...compoundItems(p, c, refNum)); return; }
                 const k = 'b:' + b.id;
-                if (b.type === 'h2') { sub++; items.push({ k, kind: 'h2', keepNext: true, anchor: 'block:' + b.id, html: `${n}.${sub} ${esc(b.text || '')}` }); return; }
+                if (b.type === 'h2') { sub++; items.push({ k, kind: 'h2', keepNext: true, anchor: 'block:' + b.id, ed: 'h2:' + b.id, html: `${n}.${sub} ${esc(b.text || '')}` }); return; }
                 if (b.type === 'fig') { items.push(...figItems(k, b, refNum)); return; }
                 if (b.type === 'table') { items.push(...tableItems(k, b, refNum)); return; }
                 if (b.type === 'coords') {   // Cartesian coordinates: the compact layout of the DFT section
@@ -484,8 +541,8 @@
                     if (!rows.length) items.push({ k, kind: 'ph', html: '<span class="swph">No coordinates</span>' });
                     return;
                 }
-                if (b.type === 'gp') { items.push({ k, kind: 'p', anchor: 'block:' + b.id, html: `<b>${esc(b.title || 'General Procedure')}:</b> ${F.toHTML(F.richText(b.text, { refNumber: refNum }))}` }); return; }
-                items.push(has(b.text) ? { k, kind: b.align === 'center' ? 'pc' : 'p', keepNext: b.align === 'center', html: F.toHTML(F.richText(b.text, { refNumber: refNum })) } : { k, kind: 'ph', html: '<span class="swph">Empty paragraph</span>' });
+                if (b.type === 'gp') { items.push({ k, kind: 'p', anchor: 'block:' + b.id, ed: 'gp:' + b.id, html: `<b>${esc(b.title || 'General Procedure')}:</b> ${F.toHTML(F.richText(b.text, { refNumber: refNum }))}` }); return; }
+                items.push(has(b.text) ? { k, kind: b.align === 'center' ? 'pc' : 'p', keepNext: b.align === 'center', ed: 'blk:' + b.id, html: F.toHTML(F.richText(b.text, { refNumber: refNum })) } : { k, kind: 'ph', ed: 'blk:' + b.id, html: '<span class="swph">Empty paragraph</span>' });
             });
             if (!s.blocks.length && !s.kind) items.push({ k: sk, kind: 'ph', html: '<span class="swph">Empty section.</span>' });
             if (dft) items.push(...dft);
@@ -610,6 +667,7 @@
     }
     function renderPreview() {
         const host = $('#swPages'); if (!host || $('#siwMain').hidden) return;
+        if (S.editing) { S.previewPending = true; return; }   // redrawn when the text being edited on the page is done
         applyStyleCSS();
         const scroll = host.scrollTop;
         const items = documentItems(), pages = paginate(items);
@@ -619,7 +677,7 @@
         const pre = esc(style().page.prefix), start = (Number(style().page.start) || 1) - 1;
         S.pageLabel = n => pre + (n + start);
         const html = pages.map((pg, i) => `<div class="sw-page" data-page="${i + 1}" style="zoom:${S.zoom}"><div class="sw-flow">${pg.map(it =>
-            `<div ${blockAttrs(it)} data-k="${esc(it.k)}" data-el="${EL_OF[it.kind] || 'body'}"${it.anchor ? ` data-anchor="${esc(it.anchor)}" id="${aid(it.anchor)}"` : ''}${it.target ? ` data-goto="${esc(it.target)}"` : ''}>${it.html}</div>`).join('')}</div><div class="pf">${S.pageLabel(i + 1)}</div></div>`);
+            `<div ${blockAttrs(it)} data-k="${esc(it.k)}" data-el="${EL_OF[it.kind] || 'body'}"${it.anchor ? ` data-anchor="${esc(it.anchor)}" id="${aid(it.anchor)}"` : ''}${it.target ? ` data-goto="${esc(it.target)}"` : ''}${it.ed ? ` data-ed="${esc(it.ed)}"` : ''}>${it.html}</div>`).join('')}</div><div class="pf">${S.pageLabel(i + 1)}</div></div>`);
         putPages(host, html);
         $$('[data-pga]', host).forEach(e => { const n = pageOf[e.dataset.pga]; e.textContent = n ? S.pageLabel(n) : ''; });
         host.scrollTop = scroll;
@@ -1410,6 +1468,7 @@
     // ------------------------------------------------------------------ editing
     function applyInput(t) {
         const b = t.dataset.b; if (!b) return false;
+        histLabelFrom(t);
         const p = P(), val = t.type === 'checkbox' ? t.checked : t.value;
         const [scope, path] = b.split('|');
         if (scope === 'meta') p.meta[path] = val;
@@ -1527,7 +1586,7 @@
         },
         // pictures of a figure block / compound
         'fig-add': t => pickPictures(t.dataset.s),
-        'fig-del': t => { const g = figTarget(t.dataset.s); if (!g) return; const [im] = g.imgs.splice(Number(t.dataset.i), 1); if (im) [im.id].concat(im.ole ? oleIds(im.id, im.ole) : []).forEach(x => SIW.store.del(x).catch(() => {})); S.keepScroll = true; changed(true); },
+        'fig-del': t => { const g = figTarget(t.dataset.s); if (!g) return; const [im] = g.imgs.splice(Number(t.dataset.i), 1); S.keepScroll = true; changed(true); },
         'fig-mv': t => { const g = figTarget(t.dataset.s); if (!g) return; const i = Number(t.dataset.i); const [im] = g.imgs.splice(i, 1); g.imgs.splice(i - 1, 0, im); S.keepScroll = true; changed(true); },
         // tables
         'tr-menu': t => { const r = Number(t.dataset.r); S.tabRow = S.tabRow === r ? undefined : r; S.keepScroll = true; renderInspector(); },
@@ -1564,7 +1623,6 @@
             const f = findBlock(S.sel.bid); if (!f) return;
             const b = f.b, pics = (b.imgs || []).concat(...(b.rows || []).map(r => [].concat(...r.cells.map(c => c.imgs || []))));
             if ((has(b.text) || pics.length || (b.rows || []).some(r => r.cells.some(c => has(c.t)))) && !root.confirm('Delete this block?')) return;
-            pics.forEach(im => SIW.store.del(im.id).catch(() => {}));
             f.s.blocks.splice(f.s.blocks.indexOf(f.b), 1); S.sel = { kind: 'section', sid: f.s.id }; changed(true); },
         'cmp-del': () => { const c = selCompound(); if (!c || !root.confirm(`Delete compound ${c.id}?`)) return; const s = M.sectionOf(P(), c.id); M.removeCompound(P(), c.id); S.sel = s ? { kind: 'section', sid: s.id } : { kind: 'meta' }; changed(true); },
         'cmp-dup': () => {
@@ -1645,12 +1703,13 @@
         'zoom-in': () => setZoom(S.zoom + 0.1),
         'zoom-out': () => setZoom(S.zoom - 0.1),
         'zoom-fit': () => { const w = $('#swPages').clientWidth - 40; setZoom(w / 595); },
+        'undo': () => undo(), 'redo': () => redo(),
         'save': () => saveProject(),
         'open': () => $('#swOpen').click(),
         'new': () => {
             if ((P().compounds.length || P().meta.title) && !root.confirm('Start a new, empty SI? The current project will be replaced.')) return;
             allImageIds(true).forEach(id => SIW.store.del(id).catch(() => {}));
-            S.P = M.newProject(); S.sel = { kind: 'meta' }; S.tab = 'edit'; S.unmatched = []; changed(true);
+            S.P = M.newProject(); S.sel = { kind: 'meta' }; S.tab = 'edit'; S.unmatched = []; changed(true); histReset();
         },
         // spectra
         'sp-pick': () => pickFiles(null),
@@ -1659,7 +1718,7 @@
         'sp-left': t => moveSpectrum(t.dataset.id, -1), 'sp-right': t => moveSpectrum(t.dataset.id, 1),
         'sp-del': t => {
             const f = findSpectrum(t.dataset.id); if (!f || !root.confirm('Remove this spectrum?')) return;
-            f.c.spectra.splice(f.c.spectra.indexOf(f.sp), 1); SIW.store.del(f.sp.id).catch(() => {}); if (f.sp.ole) spOleIds(f.sp).forEach(x => SIW.store.del(x).catch(() => {})); S.keepScroll = true; changed(true);
+            f.c.spectra.splice(f.c.spectra.indexOf(f.sp), 1); S.keepScroll = true; changed(true);   // the picture stays stored until the project is reopened, so Undo can bring it back
         },
         'sp-rot': t => editPicture(t.dataset.id, SIW.store.rotate),
         'sp-trim': t => editPicture(t.dataset.id, SIW.store.trim, 'There is no white margin to cut away.'),
@@ -1703,8 +1762,8 @@
             const blob = await SIW.store.get(id); if (!blob) throw new Error('The picture is missing from this browser.');
             const r = await fn(blob);
             if (!r) { toast(noChange || 'Nothing to change.'); return; }
-            await SIW.store.put(id, r.blob); f.sp.w = r.w; f.sp.h = r.h; S.keepScroll = true;
-            if (f.sp.ole) { spOleIds(f.sp).forEach(x => SIW.store.del(x).catch(() => {})); delete f.sp.ole; }   // the edited picture no longer matches the embedded objects
+            await SIW.store.put(id, r.blob); histBlob(id, blob, r.blob); H.label = 'editing a spectrum picture'; f.sp.w = r.w; f.sp.h = r.h; S.keepScroll = true;
+            if (f.sp.ole) delete f.sp.ole;   // the edited picture no longer matches the embedded objects (their data goes with the next clean-up)
             changed(true);
         } catch (e) { toast(e.message || String(e), 'error'); }
     }
@@ -1771,7 +1830,7 @@
         for (const [id, url] of Object.entries(images)) { try { await SIW.store.put(id, await SIW.store.dataURLToBlob(url)); } catch (e) { /* skip */ } }
         S.P = np; S.sel = { kind: 'meta' }; S.tab = 'edit'; S.unmatched = [];
         await SIW.store.warm(allImageIds());
-        changed(true); toast(`Opened ${name}.`, 'ok');
+        changed(true); histReset(); toast(`Opened ${name}.`, 'ok');
         pruneStore();
     }
 
@@ -1812,7 +1871,7 @@
             }
             if (lost) S.importReport.lines.push(`${lost} picture${lost === 1 ? '' : 's'} could not be stored in this browser (storage full?).`);
             await SIW.store.warm(allImageIds());
-            changed(true);
+            changed(true); histReset();
             pruneStore();
             S.tab = 'checks'; S.keepScroll = false; renderAll();
             if (P().settings.spell !== false) loadSpell();
@@ -1941,12 +2000,103 @@
     }
     const findBlockOfCompound = cid => { for (const s of P().sections) { const b = s.blocks.find(x => x.type === 'compound' && x.cid === cid); if (b) return b; } return null; };
 
+    // ------------------------------------------------------------------ editing on the page
+    // Double-click a section title, sub-heading, paragraph, general procedure or procedure on the page and type there.
+    // Bold / italic (Ctrl+B / Ctrl+I), sub- and superscript (Ctrl+= / Ctrl+Shift+=) and the compound, reference and
+    // product tokens are kept; pasted text comes in as plain text. Enter or a click elsewhere keeps the change, Esc drops it.
+    const edSource = ed => {
+        const [kind, a, b] = ed.split(':'), p = P();
+        if (kind === 'sec') { const s = p.sections.find(x => x.id === a); return s ? { plain: true, get: () => s.title || '', set: v => { s.title = v; } } : null; }
+        if (kind === 'h2' || kind === 'blk' || kind === 'gp') { const f = findBlock(a); if (!f) return null; return { plain: kind === 'h2', get: () => f.b.text || '', set: v => { f.b.text = v; } }; }
+        if (kind === 'proc') {
+            const c = M.compoundById(p, a); if (!c) return null;
+            const parts = () => String(c.procedure || '').split(/\n{2,}/).filter(x => x.trim());
+            return { c, get: () => (parts()[Number(b)] || '').trim(), set: v => { const L = parts(); if (L.length) L[Number(b)] = v; else L.push(v); c.procedure = L.filter(x => x.trim()).join('\n\n'); } };
+        }
+        return null;
+    };
+    const escMark = t => String(t).replace(/\*/g, '\\*').replace(/([\^_])(?=\{)/g, '\\$1');
+    /** The edited block back to SI Writer text: **bold**, *italic*, ^{sup}, _{sub}, {{compound:x}}, {{ref:a,b}}, {{product}}. */
+    function markupOf(el) {
+        const walk = (node, inFmt) => {
+            let out = '';
+            node.childNodes.forEach(n => {
+                if (n.nodeType === 3) { out += inFmt ? n.nodeValue.replace(/\*/g, '\\*') : escMark(n.nodeValue); return; }
+                if (n.nodeType !== 1) return;
+                const t = n.tagName;
+                if (n.dataset && n.dataset.tok) { out += `{{${n.dataset.tok}}}`; return; }
+                if (t === 'A' && n.dataset && n.dataset.link) {
+                    const i = n.dataset.link.indexOf(':'), kd = n.dataset.link.slice(0, i), id = n.dataset.link.slice(i + 1);
+                    if (kd === 'compound') out += `{{compound:${id}}}`;
+                    else if (kd === 'ref') out += `\u0001${id}\u0001`;
+                    return;   // the View links of spectra are made again from the spectra
+                }
+                if (t === 'BR') { out += '\n'; return; }
+                if (n.classList && n.classList.contains('swph')) return;   // "Procedure not written yet."
+                if (t === 'DIV' || t === 'P') { const inner = walk(n, inFmt); if (inner.trim()) out += (out && !/\n$/.test(out) ? '\n' : '') + inner; return; }
+                if (inFmt) { out += walk(n, true); return; }   // no nested formatting inside bold / italic
+                const inner = walk(n, /^(B|STRONG|I|EM)$/.test(t));
+                if (!inner) return;
+                // spaces typed inside bold / italic go outside the markers: " **slowly**"
+                const wrap = mk => { const m2 = /^(\s*)([\s\S]*?)(\s*)$/.exec(inner); out += m2[2] ? m2[1] + mk + m2[2] + mk + m2[3] : inner; };
+                if (t === 'B' || t === 'STRONG') wrap('**');
+                else if (t === 'I' || t === 'EM') wrap('*');
+                else if (t === 'SUP') out += inner === ',' ? '\u0002' : `^{${inner}}`;
+                else if (t === 'SUB') out += `_{${inner}}`;
+                else out += inner;
+            });
+            return out;
+        };
+        let m = walk(el, false).replace(/\u00a0/g, ' ');
+        // reference numbers next to each other ("1,2") are one citation
+        m = m.replace(/\u0001([^\u0001]+)\u0001(?:\u0002\u0001([^\u0001]+)\u0001)+/g, all => `{{ref:${all.split(/[\u0001\u0002]+/).filter(Boolean).join(',')}}}`)
+             .replace(/\u0001([^\u0001]+)\u0001/g, '{{ref:$1}}').replace(/\u0002/g, '^{,}');
+        return m.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+    }
+    function startEdit(el, x, y) {
+        if (S.editing) return;
+        const src = edSource(el.dataset.ed); if (!src) return;
+        const before = el.innerHTML;
+        // the number of a heading and the View links of a procedure are not part of the text
+        if (src.plain || /^(sec|h2):/.test(el.dataset.ed)) el.textContent = src.get();
+        else if (/^gp:/.test(el.dataset.ed)) { const b0 = el.querySelector(':scope > b'); if (b0) { b0.remove(); if (el.firstChild && el.firstChild.nodeType === 3) el.firstChild.nodeValue = el.firstChild.nodeValue.replace(/^\s+/, ''); } }
+        el.querySelectorAll('a[data-link^="spectrum:"], a.sw-vb, a.sw-vt').forEach(a => a.remove());
+        el.querySelectorAll('.swph').forEach(x => x.remove());
+        el.querySelectorAll('.sw-tok').forEach(x => x.setAttribute('contenteditable', 'false'));
+        S.editing = { el, src, before, text: src.get() };
+        el.contentEditable = 'true'; el.spellcheck = true; el.classList.add('sw-editing');
+        el.focus();
+        try { const r = doc.caretRangeFromPoint && doc.caretRangeFromPoint(x, y); if (r && el.contains(r.startContainer)) { const sel = root.getSelection(); sel.removeAllRanges(); sel.addRange(r); } } catch (e) { /* caret at the start */ }
+    }
+    function endEdit(keep) {
+        const E = S.editing; if (!E) return;
+        S.editing = null;
+        E.el.contentEditable = 'false'; E.el.classList.remove('sw-editing');
+        if (keep) {
+            let v = E.src.plain ? E.el.textContent.replace(/\s+/g, ' ').trim() : markupOf(E.el);
+            if (!E.src.plain) {
+                // keep the text as it was written when the page would look the same, and plain formula digits where they are subscripted anyway
+                const ctx = { refNumber: id => M.refNumber(P(), id), product: E.src.c ? F.productRuns(E.src.c) : null };
+                const look = t => F.toHTML(F.richText(t, ctx));
+                // each X_{2} that the formula rule subscripts anyway is written plainly (CH2Cl2), the others stay explicit (H_{2}O)
+                const want = look(v);
+                for (let pos = 0, rel; (rel = v.slice(pos).search(/[A-Za-z)\]]_\{\d+\}/)) >= 0; ) {
+                    const i = pos + rel, m = /^([A-Za-z)\]])_\{(\d+)\}/.exec(v.slice(i)), cand = v.slice(0, i) + m[1] + m[2] + v.slice(i + m[0].length);
+                    if (look(cand) === want) { v = cand; pos = i + 1; } else pos = i + m[0].length;
+                }
+                if (look(v) === look(E.text)) v = E.text;
+            }
+            if (v !== E.text) { H.label = 'editing on the page'; E.src.set(v); S.previewPending = false; S.keepScroll = true; changed(true); return; }
+        }
+        S.previewPending = false; renderPreview();
+    }
+
     // ------------------------------------------------------------------ events
     function bind() {
         const main = $('#siwMain');
         main.addEventListener('click', e => {
             const a = e.target.closest('[data-sw]');
-            if (a && ACT[a.dataset.sw]) { e.preventDefault(); ACT[a.dataset.sw](a); return; }
+            if (a && ACT[a.dataset.sw]) { e.preventDefault(); if (H.timer) histCapture(); histLabelFrom(a); ACT[a.dataset.sw](a); return; }
             const tab = e.target.closest('[data-tab]');
             if (tab) { S.tab = tab.dataset.tab; renderInspector(); markPreviewSelection(false); markStyleElement(); return; }
             const jmp = e.target.closest('[data-jump]');
@@ -2111,6 +2261,40 @@
         tree.addEventListener('dragend', () => { S.dragBid = null; });
         // header actions
         $$('#swHdr [data-sw]').forEach(b => b.addEventListener('click', () => ACT[b.dataset.sw] && ACT[b.dataset.sw](b)));
+        // editing on the page
+        const pagesEl = $('#swPages');
+        pagesEl.addEventListener('dblclick', e => {
+            if (S.editing) return;
+            const el = e.target.closest('[data-ed]'); if (!el || e.target.closest('a[data-link^="spectrum:"], a.sw-vb, a.sw-vt')) return;
+            e.preventDefault(); startEdit(el, e.clientX, e.clientY);
+        });
+        pagesEl.addEventListener('keydown', e => {
+            const E = S.editing; if (!E || !E.el.contains(e.target)) return;
+            e.stopPropagation();
+            if (e.key === 'Escape') { e.preventDefault(); endEdit(false); return; }
+            if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); endEdit(true); return; }
+            if (e.key === 'Enter' && e.shiftKey && E.src.plain) { e.preventDefault(); return; }
+            if ((e.ctrlKey || e.metaKey) && (e.key === '=' || e.key === '+')) { e.preventDefault(); if (!E.src.plain) doc.execCommand(e.shiftKey ? 'superscript' : 'subscript'); return; }
+            if ((e.ctrlKey || e.metaKey) && /^[biu]$/i.test(e.key) && E.src.plain) e.preventDefault();
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'u') e.preventDefault();   // no underline in SI Writer text
+        }, true);
+        pagesEl.addEventListener('paste', e => {
+            const E = S.editing; if (!E || !E.el.contains(e.target)) return;
+            e.preventDefault();
+            const t = (e.clipboardData && e.clipboardData.getData('text/plain')) || '';
+            doc.execCommand('insertText', false, E.src.plain ? t.replace(/\s+/g, ' ') : t);
+        });
+        pagesEl.addEventListener('drop', e => { if (S.editing && S.editing.el.contains(e.target)) { e.preventDefault(); e.stopPropagation(); } }, true);
+        pagesEl.addEventListener('focusout', e => { const E = S.editing; if (E && e.target === E.el) setTimeout(() => { if (S.editing === E && !E.el.contains(doc.activeElement)) endEdit(true); }, 0); });
+        // Ctrl+Z / Ctrl+Y (Ctrl+Shift+Z): inside a text box the browser's own undo works on that box first
+        doc.addEventListener('keydown', e => {
+            if (!(e.ctrlKey || e.metaKey) || e.altKey || $('#siwMain').hidden) return;
+            const k = e.key.toLowerCase(); if (k !== 'z' && k !== 'y') return;
+            const t = e.target; if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+            if ([...doc.querySelectorAll('.swd-ov, .sw-modal')].some(x => !x.hidden && x.offsetParent)) return;
+            e.preventDefault(); if (k === 'y' || e.shiftKey) redo(); else undo();
+        });
+        histButtons();
         $('#swPasteText').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) applyPaste(); });
     }
     // A field that rebuilds the inspector fires 'change' on blur, i.e. on the mousedown of the next click.
@@ -2136,6 +2320,7 @@
         if (!S.P) {
             const saved = M.load();
             S.P = saved || M.newProject();
+            histReset();
             // pictures live in IndexedDB: make them displayable, then redraw the pages; drop leftovers of earlier projects
             // (only when the saved project was read, so an unreadable save never costs its pictures)
             if (saved) pruneStore();
@@ -2148,5 +2333,5 @@
         if (!SIW.spell || SIW.spell.isReady()) return;
         SIW.spell.ready().then(ok => { if (ok && S.P) { S.keepScroll = true; renderAll(); } });
     }
-    SIW.ui = { show, state: S, render: renderAll, _preparePrint: preparePrint, _endPrint: endPrint, _addFiles: addFiles, _items: () => S.items };
+    SIW.ui = { show, state: S, render: renderAll, undo, redo, _hist: H, _preparePrint: preparePrint, _endPrint: endPrint, _addFiles: addFiles, _items: () => S.items };
 })(typeof window !== 'undefined' ? window : globalThis);

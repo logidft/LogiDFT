@@ -17,7 +17,17 @@
     const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     /** HTML for runs; links become <a data-link="kind:id">. */
     function toHTML(runs) {
-        return runs.map(r => {
+        // runs that came from a token ({{product}}) are wrapped, so text edited on the page keeps the token
+        let out = '', open = null;
+        runs.forEach(r => {
+            const tk = r.tok || null;
+            if (tk !== open) { if (open) out += '</span>'; if (tk) out += `<span class="sw-tok" data-tok="${esc(tk)}">`; open = tk; }
+            out += runHTML(r);
+        });
+        return open ? out + '</span>' : out;
+    }
+    function runHTML(r) {
+        return [r].map(r => {
             let h = esc(r.t);
             if (r.sup) h = `<sup>${h}</sup>`;
             if (r.sub) h = `<sub>${h}</sub>`;
@@ -53,7 +63,7 @@
         runs.forEach(r => {
             if (!r.t) return;
             const p = out[out.length - 1];
-            const same = p && ['b', 'i', 'sup', 'sub', 'cls'].every(k => !!p[k] === !!r[k]) && !p.link && !r.link;
+            const same = p && ['b', 'i', 'sup', 'sub', 'cls'].every(k => !!p[k] === !!r[k]) && (p.tok || null) === (r.tok || null) && !p.link && !r.link;
             if (same) p.t += r.t; else out.push(Object.assign({}, r));
         });
         return out;
@@ -312,7 +322,7 @@
                         if (k) out.push(run(',', { sup: true }));
                         out.push(run(String(n === null || n === undefined ? '?' : n), { sup: true, link: { kind: 'ref', id } }));
                     });
-                } else if (kind === 'product' && ctx.product) out.push(...ctx.product);
+                } else if (kind === 'product' && ctx.product) out.push(...ctx.product.map(r => Object.assign({}, r, { tok: 'product' })));
             } else if (m[3]) out.push(...chemRuns(unesc(m[3]), { b: true }));
             else if (m[4]) out.push(run(unesc(m[4]), { i: true }));
             else if (m[5] !== undefined) out.push(run(m[5], { sup: true }));
@@ -323,6 +333,13 @@
         return out;
     }
 
+    /** "crude 1H NMR" -> "crude ¹H NMR": mass numbers of nuclei as superscripts, the rest as chemistry text. */
+    function nucleusRuns(t) {
+        const out = []; let last = 0, m; const re = /\b(1|2|11|13|15|19|29|31)(H|D|B|C|N|F|Si|P)(?=\b|\s|NMR)/g;
+        while ((m = re.exec(t))) { if (m.index > last) out.push(...chemRuns(t.slice(last, m.index))); out.push(run(m[1], { sup: true }), run(m[2])); last = m.index + m[0].length; }
+        if (last < t.length) out.push(...chemRuns(t.slice(last)));
+        return merge(out);
+    }
     /** "5a as a white solid (31 mg, 0.12 mmol, 61%, 4:1 dr, 90% ee)" */
     function productRuns(c) {
         const y = c.yield || {};
@@ -330,12 +347,16 @@
         if (String(y.mass || '').trim()) amt.push(`${String(y.mass).trim()} ${y.massUnit || 'mg'}`);
         if (String(y.mmol || '').trim()) amt.push(`${String(y.mmol).trim()} mmol`);
         if (String(y.pct || '').trim()) amt.push(`${String(y.pct).trim()}%` + (y.note ? ' ' + y.note : ''));
-        if (String(c.dr || '').trim()) amt.push(`${String(c.dr).trim()} dr`);
+        if (String(c.dr || '').trim()) {
+            // "4:1 dr by crude ¹H NMR" (the method as typed, without a leading "determined by")
+            const how = String(c.drMethod || '').trim().replace(/^(?:was\s+)?(?:determined\s+)?by\s+/i, '');
+            amt.push([run(`${String(c.dr).trim()} dr`)].concat(how ? [run(' by ')].concat(nucleusRuns(how)) : []));
+        }
         if (String(c.ee || '').trim()) amt.push(`${String(c.ee).trim()}% ee`);
         const out = [run(c.id, { b: true, link: { kind: 'compound', id: c.id } })];
         if (String(c.appearance || '').trim()) out.push(run(` as ${/^[aeiou]/i.test(c.appearance.trim()) ? 'an' : 'a'} ${c.appearance.trim()}`));
-        if (amt.length) out.push(run(` (${amt.join(', ')})`));
-        return out;
+        if (amt.length) { out.push(run(' (')); amt.forEach((x, i) => { if (i) out.push(run(', ')); if (typeof x === 'string') out.push(run(x)); else out.push(...x); }); out.push(run(')')); }
+        return merge(out);
     }
 
     SIW.fmt = { solventRuns: (s, base) => solvent(normSolvent(s), base || {}), run, merge, toHTML, plainText, chemRuns, formulaRuns, nmrHead, nmrRuns, h1PeakRuns, xPeakRuns, parsePeakList, normSolvent,
