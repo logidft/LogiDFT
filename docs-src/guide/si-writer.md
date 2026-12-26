@@ -72,6 +72,13 @@ Open chains up to 40 carbons; aromatic, saturated and partly hydrogenated hetero
 | **Text size** | 8–18 pt for the selected text and new text. |
 | **Arrange…** | Group / Ungroup (a group is selected and moved as one), Bring to front, Send to back, Expand label (CO2Me → atoms; the formula stays the same). |
 | ***R/S*** | Shows the R / S label of each stereocentre drawn with a wedge, also in the picture. |
+| **TLC plate** | Drag to place, then type one lane per line: `Co: 0.55, 0.30`. Double-click to change. |
+| **Table** | Drag to place, then type rows with cells separated by `|` (first row = header, journal rules). |
+| **Orbital** | p, s, sp³ or d, on an atom or anywhere; double-click turns it 45°. |
+| **Mass fragmentation** | Click a bond: a cut line with the formula and exact mass of each side (H as in the whole molecule). The labels are text grouped with the line. Ring bonds need two cuts and are refused. |
+| **Atom map** | Click atoms in order to number them (reaction mapping); click again to remove. |
+| **Font** / **More…** | Arial, Helvetica, Times New Roman, Calibri or Courier New for text; Contract to label… (selected atoms → CO2Me, checked against the formula), Number the arrows. Arrow types also include a plain **Line**; boxes can be **Oval**. |
+| **Templates** | Also adamantane and norbornane. |
 
 - **Rotate**: select (lasso; double-click = a whole structure), then type an angle and click ↺ / ↻, use ±15°, or drag the blue handle (<kbd>Shift</kbd>: 15° steps). Text stays upright.
 - **Colour**: select atoms, bonds, a part or a whole structure, arrows or text, then a swatch or **Custom…**. The default swatch prints black.
@@ -89,7 +96,7 @@ Open chains up to 40 carbons; aromatic, saturated and partly hydrogenated hetero
 
 - A plain <kbd>Ctrl</kbd>+<kbd>C</kbd> in ChemDraw gives the browser only a picture (browsers cannot read ChemDraw's own clipboard format); the sketcher says so.
 - Read from ChemDraw: nicknames and labels (Me, OTBS), bond styles, every arrow type above (curved arrows as arcs), brackets, rectangles, coloured parts, bold / italic / sub- / superscript text, and the document's style (line width, label size, bond length) for the SI picture. Reagents typed as labels ("Et₃N (1.0 equiv)") become text; "(10 mmol)" under the starting material sets the scale.
-- Not read (counted in the message): free curves, orbitals, TLC plates, tables and other drawing objects. Lone pairs and bracket labels are not sent back to ChemDraw.
+- Not read (counted in the message): free curves, orbitals, TLC plates, tables and other drawing objects. Lone pairs, bracket labels, orbitals, TLC plates, tables, atom maps and groups are not sent back to ChemDraw (they stay in the SI picture). Binary `.cdx` files: save them as `.cdxml` in ChemDraw first.
 
 ## Pictures and figures
 

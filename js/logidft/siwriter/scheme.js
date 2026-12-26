@@ -23,11 +23,13 @@
     const BG = { dark: '#171b22', light: '#fbfbfb' }, GRID = { dark: '#1f252e', light: '#ececec' }, INK = { dark: '#d6d9df', light: '#2b2f36' }, SEL = { dark: '#3b82f6', light: '#2563eb' };
     const COLOURS = ['#ef4444', '#2563eb', '#16a34a', '#f59e0b', '#9333ea'];
     const isCol = c => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c);
-    const TWO = ['arrow', 'bracket', 'box'];          // objects defined by two points
-    const ARROWS = ['full', 'dash', 'eq', 'res', 'retro', 'nogo', 'curve', 'fish'], BOND_DISP = ['bold', 'hollow', 'wavy', 'dash', 'dative'];
+    const TWO = ['arrow', 'bracket', 'box', 'tlc', 'table', 'cut'];          // objects defined by two points
+    const FONTS = ['Arial', 'Helvetica', 'Times New Roman', 'Calibri', 'Courier New'];
+    const ORBITALS = [['p', 'p orbital'], ['s', 's orbital'], ['sp3', 'sp³ hybrid'], ['d', 'd orbital']];
+    const ARROWS = ['full', 'dash', 'eq', 'res', 'retro', 'nogo', 'curve', 'fish', 'line'], BOND_DISP = ['bold', 'hollow', 'wavy', 'dash', 'dative'];
     /** Templates: [name, SMILES or 'chair', [[atom index in the SMILES, wanted CIP label], …]] (wedges are set to give these). */
     const TEMPLATES = [
-        ['Rings', [['Cyclohexane (chair)', 'chair'], ['Cyclooctane', 'C1CCCCCCC1'], ['Cyclopentadiene', 'C1=CCC=C1'], ['Naphthalene', 'c1ccc2ccccc2c1'], ['Indole', 'c1ccc2[nH]ccc2c1'], ['Pyridine', 'c1ccncc1'], ['Pyrrole', 'c1cc[nH]c1'], ['Furan', 'c1ccoc1'], ['Thiophene', 'c1ccsc1'], ['Imidazole', 'c1cnc[nH]1'], ['Piperidine', 'C1CCNCC1'], ['Morpholine', 'C1COCCN1'], ['Tetrahydrofuran', 'C1CCOC1']]],
+        ['Rings', [['Cyclohexane (chair)', 'chair'], ['Adamantane', 'adamantane'], ['Norbornane', 'norbornane'], ['Cyclooctane', 'C1CCCCCCC1'], ['Cyclopentadiene', 'C1=CCC=C1'], ['Naphthalene', 'c1ccc2ccccc2c1'], ['Indole', 'c1ccc2[nH]ccc2c1'], ['Pyridine', 'c1ccncc1'], ['Pyrrole', 'c1cc[nH]c1'], ['Furan', 'c1ccoc1'], ['Thiophene', 'c1ccsc1'], ['Imidazole', 'c1cnc[nH]1'], ['Piperidine', 'C1CCNCC1'], ['Morpholine', 'C1COCCN1'], ['Tetrahydrofuran', 'C1CCOC1']]],
         ['Amino acids (L)', [['Glycine', 'NCC(=O)O'], ['Alanine', 'NC(C)C(=O)O', [[1, 'S']]], ['Valine', 'NC(C(C)C)C(=O)O', [[1, 'S']]], ['Leucine', 'NC(CC(C)C)C(=O)O', [[1, 'S']]], ['Isoleucine', 'NC(C(C)CC)C(=O)O', [[1, 'S'], [2, 'S']]], ['Phenylalanine', 'NC(Cc1ccccc1)C(=O)O', [[1, 'S']]], ['Tyrosine', 'NC(Cc1ccc(O)cc1)C(=O)O', [[1, 'S']]], ['Tryptophan', 'NC(Cc1c[nH]c2ccccc12)C(=O)O', [[1, 'S']]], ['Serine', 'NC(CO)C(=O)O', [[1, 'S']]], ['Threonine', 'NC(C(O)C)C(=O)O', [[1, 'S'], [2, 'R']]], ['Cysteine', 'NC(CS)C(=O)O', [[1, 'R']]], ['Methionine', 'NC(CCSC)C(=O)O', [[1, 'S']]], ['Aspartic acid', 'NC(CC(=O)O)C(=O)O', [[1, 'S']]], ['Glutamic acid', 'NC(CCC(=O)O)C(=O)O', [[1, 'S']]], ['Lysine', 'NC(CCCCN)C(=O)O', [[1, 'S']]], ['Proline', 'OC(=O)C1CCCN1', [[3, 'S']]]]],
         ['Sugars', [['β-D-Glucopyranose', 'OCC1OC(O)C(O)C(O)C1O', [[2, 'R'], [4, 'R'], [6, 'R'], [8, 'S'], [10, 'S']]], ['β-D-Ribofuranose', 'OCC1OC(O)C(O)C1O', [[2, 'R'], [4, 'R'], [6, 'R'], [8, 'S']]]]]
     ];
@@ -126,6 +128,8 @@
                 const [px, py] = this._pt(e), k = this.hitObj(px, py); if (k < 0) return; const o = this.O()[k];
                 if (o.t === 'text') this.editText(k);
                 else if (o.t === 'bracket') this._editor('input', this.sx(o.x2) + 4, this.sy(o.y2) - 6, o.lab || '', 13, v => { if (v === null) { this.draw(); return; } v = v.trim().slice(0, 12); if (v) o.lab = v; else delete o.lab; this.commit('text'); });
+                else if (o.t === 'tlc' || o.t === 'table') this.editObj(k);
+                else if (o.t === 'orb') { o.ang = (o.ang || 0) + Math.PI / 4; this.commit('rotate'); }
                 else if (o.t === 'arrow' && /^(curve|fish)$/.test(o.k)) { o.bend = -(Number.isFinite(o.bend) ? o.bend : 0.35); this.commit('flip'); }
             });
         }
@@ -165,18 +169,21 @@
 
         // -------------------------------------------------------- geometry of objects
         textSize(o) { return (o.size || 1) * this.fsPrint(); }
-        _font(fs, o) { return `${o && o.i ? 'italic ' : ''}${o && o.b ? '700 ' : ''}${fs}px Arial, Helvetica, sans-serif`; }
+        _font(fs, o) { const f = o && FONTS.includes(o.f) ? `"${o.f}", ` : ''; return `${o && o.i ? 'italic ' : ''}${o && o.b ? '700 ' : ''}${fs}px ${f}Arial, Helvetica, sans-serif`; }
         /** Lines of a text with their runs and widths (px), for drawing and hit testing. */
         _layout(o) {
             const ctx = this._real, fs = this.textSize(o);
             const lines = String(o.s || '').split('\n').map(line => {
                 const rs = runs(line, o.raw); let w = 0;
-                rs.forEach(r => { ctx.font = this._font(r.k ? fs * 0.7 : fs, { b: r.b || (o && o.b), i: r.i }); r.w = ctx.measureText(r.t).width; w += r.w; });
+                rs.forEach(r => { ctx.font = this._font(r.k ? fs * 0.7 : fs, { b: r.b || (o && o.b), i: r.i, f: o && o.f }); r.w = ctx.measureText(r.t).width; w += r.w; });
                 return { rs, w };
             });
             return { lines, fs, w: Math.max(0, ...lines.map(l => l.w)), lh: fs * 1.25 };
         }
         objBox(o) {
+            if (o.t === 'orb') { const r = (o.size || 1) * this.scale * 0.75; return [this.sx(o.x) - r, this.sy(o.y) - r, this.sx(o.x) + r, this.sy(o.y) + r]; }
+            if (o.t === 'tlc') { const b = [this.sx(o.x1), this.sy(o.y1), this.sx(o.x2), this.sy(o.y2)]; return [b[0] - 4, b[1] - 4, b[2] + 4, b[3] + this.fsPrint() * 1.6]; }
+            if (o.t === 'cut') { const xs = [this.sx(o.x1), this.sx(o.x2)], ys = [this.sy(o.y1), this.sy(o.y2)]; return [Math.min(...xs) - 6, Math.min(...ys) - 6, Math.max(...xs) + 6, Math.max(...ys) + 6]; }
             if (TWO.includes(o.t) && o.t !== 'arrow') { const x1 = this.sx(Math.min(o.x1, o.x2)), y1 = this.sy(Math.min(o.y1, o.y2)), x2 = this.sx(Math.max(o.x1, o.x2)), y2 = this.sy(Math.max(o.y1, o.y2)); return [x1 - 4, y1 - 4, x2 + 4, y2 + 4]; }
             if (o.t === 'arrow' && /^(curve|fish)$/.test(o.k)) { const P = this._curvePts(o); const xs = P.map(q => q[0]), ys = P.map(q => q[1]); return [Math.min(...xs) - 6, Math.min(...ys) - 6, Math.max(...xs) + 6, Math.max(...ys) + 6]; }
             if (o.t === 'arrow') { const x1 = this.sx(o.x1), y1 = this.sy(o.y1), x2 = this.sx(o.x2), y2 = this.sy(o.y2); return [Math.min(x1, x2) - 6, Math.min(y1, y2) - 6, Math.max(x1, x2) + 6, Math.max(y1, y2) + 6]; }
@@ -196,6 +203,7 @@
             const O = this.O();
             for (let k = O.length - 1; k >= 0; k--) {
                 const o = O[k];
+                if (o.t === 'cut') { if (segDist(px, py, [this.sx(o.x1), this.sy(o.y1)], [this.sx(o.x2), this.sy(o.y2)]) < 7) return k; continue; }
                 if (o.t === 'arrow' || o.t === 'bracket' || o.t === 'box') {
                     // near the line itself (a box or brackets around a structure must not hide its bonds)
                     let P;
@@ -208,7 +216,8 @@
         }
         _moveObj(o, dx, dy) { if (TWO.includes(o.t)) { o.x1 += dx; o.y1 += dy; o.x2 += dx; o.y2 += dy; } else { o.x += dx; o.y += dy; } }
         _xfObj(o, f) {   // f maps a model point; text and plus signs stay upright
-            if (o.t === 'arrow') { [o.x1, o.y1] = f(o.x1, o.y1); [o.x2, o.y2] = f(o.x2, o.y2); }
+            if (o.t === 'arrow' || o.t === 'cut') { [o.x1, o.y1] = f(o.x1, o.y1); [o.x2, o.y2] = f(o.x2, o.y2); }
+            else if (o.t === 'orb') { const q = f(o.x + Math.cos(o.ang || 0), o.y + Math.sin(o.ang || 0)); [o.x, o.y] = f(o.x, o.y); o.ang = Math.atan2(q[1] - o.y, q[0] - o.x); }
             else if (TWO.includes(o.t)) { const c = [(o.x1 + o.x2) / 2, (o.y1 + o.y2) / 2], n = f(c[0], c[1]); this._moveObj(o, n[0] - c[0], n[1] - c[1]); }   // boxes stay upright
             else { [o.x, o.y] = f(o.x, o.y); }
         }
@@ -313,7 +322,10 @@
                 this.cv.setPointerCapture(e.pointerId); return;
             }
             const t = this.tool, ai = this.hitAtom(px, py), oi = ai < 0 ? this.hitObj(px, py) : -1;
-            if (t === 'arrow' || t === 'bracket' || t === 'box') { this.drag = { kind: t, px, py, cur: [px, py] }; this.cv.setPointerCapture(e.pointerId); return; }
+            if (t === 'orb') { const o = { t: 'orb', x: ai >= 0 ? this.mol.atoms[ai].x : this.mx(px), y: ai >= 0 ? this.mol.atoms[ai].y : this.my(py), k: this.orbKind || 'p', ang: -Math.PI / 2 }; this.O().push(o); this.commit('orbital'); return; }
+            if (t === 'map') { if (ai >= 0) { const a = this.mol.atoms[ai]; if (e.shiftKey || a.map) delete a.map; else { const used = new Set(this.mol.atoms.map(x => x.map).filter(Boolean)); let n = 1; while (used.has(n)) n++; a.map = n; } this.commit('charge'); } return; }
+            if (t === 'frag') { const bj = ai < 0 ? this.hitBond(px, py) : -1; if (bj >= 0) this.cutBond(bj); return; }
+            if (t === 'arrow' || t === 'bracket' || t === 'box' || t === 'tlc' || t === 'table') { this.drag = { kind: t, px, py, cur: [px, py] }; this.cv.setPointerCapture(e.pointerId); return; }
             if (t === 'chain') { this.drag = { kind: 'chain', from: ai, px: ai >= 0 ? this.sx(this.mol.atoms[ai].x) : px, py: ai >= 0 ? this.sy(this.mol.atoms[ai].y) : py, cur: [px, py] }; this.cv.setPointerCapture(e.pointerId); return; }
             if (t === 'tpl') { const m = this.hooks.template && this.hooks.template(); if (m && m.atoms.length) { const [x0, y0, x1, y1] = extentOf(m); this._add(m, this.mx(px) - (x0 + x1) / 2, this.my(py) - (y0 + y1) / 2); this.commit('paste'); } return; }
             if (t === 'lp') { if (ai >= 0) { const a = this.mol.atoms[ai]; a.lp = ((a.lp || 0) + (e.shiftKey ? 3 : 1)) % 4; if (!a.lp) delete a.lp; this.commit('charge'); } return; }
@@ -338,7 +350,7 @@
         }
         _move(e) {
             const d = this.drag, [px, py] = this._pt(e);
-            if (d && (d.kind === 'arrow' || d.kind === 'bracket' || d.kind === 'box' || d.kind === 'chain')) { d.cur = [px, py]; d.shift = e.shiftKey; this.draw(); return; }
+            if (d && (d.kind === 'arrow' || d.kind === 'bracket' || d.kind === 'box' || d.kind === 'chain' || d.kind === 'tlc' || d.kind === 'table')) { d.cur = [px, py]; d.shift = e.shiftKey; this.draw(); return; }
             if (d && d.kind === 'rot') {
                 let deg = (Math.atan2(py - this.sy(d.c[1]), px - this.sx(d.c[0])) - d.a0) / RAD;
                 if (e.shiftKey) deg = Math.round(deg / 15) * 15;
@@ -367,7 +379,7 @@
         }
         _up(e) {
             const d = this.drag;
-            if (d && (d.kind === 'arrow' || d.kind === 'rot' || d.kind === 'moveObj' || d.kind === 'bracket' || d.kind === 'box' || d.kind === 'chain')) {
+            if (d && (d.kind === 'arrow' || d.kind === 'rot' || d.kind === 'moveObj' || d.kind === 'bracket' || d.kind === 'box' || d.kind === 'chain' || d.kind === 'tlc' || d.kind === 'table')) {
                 this.drag = null; try { this.cv.releasePointerCapture(e.pointerId); } catch (x) { /* ignore */ }
                 if (d.kind === 'arrow') {
                     const x0 = this.mx(d.px), y0 = this.my(d.py); let x1 = this.mx(d.cur[0]), y1 = this.my(d.cur[1]);
@@ -377,12 +389,16 @@
                     const o = { t: 'arrow', x1: x0, y1: y0, x2: x1, y2: y1 }, k = this.arrowKind || 'full';
                     if (k !== 'full') o.k = k; if (/^(curve|fish)$/.test(k)) o.bend = e.shiftKey ? -0.35 : 0.35;
                     this.O().push(o); this.commit('arrow');
-                } else if (d.kind === 'bracket' || d.kind === 'box') {
+                } else if (d.kind === 'bracket' || d.kind === 'box' || d.kind === 'tlc' || d.kind === 'table') {
                     let x0 = this.mx(d.px), y0 = this.my(d.py), x1 = this.mx(d.cur[0]), y1 = this.my(d.cur[1]);
-                    if (Math.abs(x1 - x0) < 0.3 || Math.abs(y1 - y0) < 0.3) { x1 = x0 + 3; y1 = y0 + 2; }
+                    if (Math.abs(x1 - x0) < 0.3 || Math.abs(y1 - y0) < 0.3) { x1 = x0 + (d.kind === 'tlc' ? 3 : d.kind === 'table' ? 6 : 3); y1 = y0 + (d.kind === 'tlc' ? 4.5 : d.kind === 'table' ? 2.4 : 2); }
                     const o = { t: d.kind, x1: Math.min(x0, x1), y1: Math.min(y0, y1), x2: Math.max(x0, x1), y2: Math.max(y0, y1) };
+                    if (d.kind === 'tlc') o.lanes = [{ l: 'SM', s: [0.55] }, { l: 'Co', s: [0.55, 0.3] }, { l: 'Rxn', s: [0.3] }];
+                    if (d.kind === 'table') o.rows = [['Entry', 'Conditions', 'Yield (%)'], ['1', '', ''], ['2', '', '']];
+                    if (d.kind === 'box' && this.boxKind === 'oval') o.oval = true;
                     if (d.kind === 'bracket' && this.bracketKind === 'rd') o.k = 'rd';
                     if (d.kind === 'box' && this.boxKind === 'dash') o.dash = true;
+                    if (d.kind === 'tlc' || d.kind === 'table') { this.O().push(o); this.commit(d.kind); this.editObj(this.O().length - 1); return; }
                     this.O().push(o); this.commit(d.kind);
                 } else if (d.kind === 'chain') {
                     const P = this._chainPts(d); if (P.length < 2) { this.draw(); return; }
@@ -417,6 +433,85 @@
             const ux = Math.cos(ang), uy = Math.sin(ang), side = d.shift ? 1 : -1, vx = -uy * side, vy = ux * side;
             const P = []; for (let k = 0; k <= n; k++) P.push([x0 + ux * 0.866 * k + (k % 2 ? vx * 0.5 : 0), y0 + uy * 0.866 * k + (k % 2 ? vy * 0.5 : 0)]);
             return P;
+        }
+        /** Mass fragmentation: a cut across bond j with the formula and exact mass of each side (H as in the whole molecule). */
+        cutBond(j) {
+            const m = this.mol, b = m.bonds[j];
+            const side = start => { const seen = new Set([start]), st = [start]; while (st.length) { const a = st.pop(); m.bonds.forEach((x, k) => { if (k === j) return; const o = x.a === a ? x.b : x.b === a ? x.a : -1; if (o >= 0 && !seen.has(o)) { seen.add(o); st.push(o); } }); } return seen; };
+            const A = side(b.a), B = side(b.b);
+            if (A.has(b.b)) { if (this.hooks.say) this.hooks.say('That bond is in a ring: a ring needs two cuts, which this tool does not make.', true); return false; }
+            const whole = new Set([...A, ...B]), ids = Array.from(whole).sort((p, q) => p - q), map = new Map(ids.map((v, k) => [v, k]));
+            const sub = { atoms: ids.map(i => ({ el: m.atoms[i].lab ? 'C' : m.atoms[i].el, x: m.atoms[i].x, y: m.atoms[i].y, charge: m.atoms[i].charge || 0, radical: m.atoms[i].radical || 0 })), bonds: m.bonds.filter(x => map.has(x.a) && map.has(x.b)).map(x => ({ a: map.get(x.a), b: map.get(x.b), order: x.order, stereo: 0 })) };
+            const g = C.buildGraph(sub), K = SIW.chem;
+            const part = set => {
+                const c = {};
+                g.atoms.forEach((a, k) => { const owner = a.heavy ? ids[k] : ids[a.parent]; if (!set.has(owner) || m.atoms[owner].lab) return; c[a.el] = (c[a.el] || 0) + 1; });
+                set.forEach(i => { const l = m.atoms[i].lab && labelCounts(m.atoms[i].lab); if (l) Object.keys(l).forEach(e => { c[e] = (c[e] || 0) + l[e]; }); });
+                let mass = null; try { mass = K.monoMass(c); } catch (e) { mass = null; }
+                return Object.keys(c).length ? `${K.hill(c).replace(/(\d+)/g, '_{$1}')}\n${Number.isFinite(mass) ? mass.toFixed(4) : ''}` : '';
+            };
+            const P = m.atoms[b.a], Q = m.atoms[b.b], mx = (P.x + Q.x) / 2, my = (P.y + Q.y) / 2, L = Math.hypot(Q.x - P.x, Q.y - P.y) || 1, nx = -(Q.y - P.y) / L, ny = (Q.x - P.x) / L;
+            const ux = (Q.x - P.x) / L, uy = (Q.y - P.y) / L;
+            // the first label goes on side A (towards atom a), the second on side B
+            // the cut line and the two labels (ordinary text, grouped with the line: Ungroup to move a label on its own)
+            const grp = 'g' + Date.now().toString(36).slice(-6) + Math.floor(Math.random() * 1e3);
+            const x1 = mx + nx * 0.9, y1 = my + ny * 0.9, x2 = mx - nx * 0.9, y2 = my - ny * 0.9;
+            this.O().push({ t: 'cut', x1, y1, x2, y2, ux, uy, g: grp });
+            [[part(A), x1, y1, -1], [part(B), x2, y2, 1]].forEach(([lab, ex, ey, sg]) => {
+                if (!lab) return;
+                const ox = ex - mx, oy = ey - my, ol = Math.hypot(ox, oy) || 1;
+                this.O().push({ t: 'text', x: ex + ox / ol * 0.9 + ux * sg * 1.3, y: ey + oy / ol * 0.9 + uy * sg * 1.3, s: lab, al: 'c', size: 0.8, raw: true, g: grp });
+            });
+            this.commit('cut'); return true;
+        }
+        /** Edits a TLC plate (lanes and Rf) or a table (rows, cells separated by | ) in a text box. */
+        editObj(k) {
+            const o = this.O()[k], b = this.objBox(o);
+            if (o.t === 'tlc') {
+                const txt = o.lanes.map(l => `${l.l}: ${l.s.join(', ')}`).join('\n');
+                this._editor('textarea', b[0], b[3] + 4, txt, 13, v => {
+                    if (v === null) { this.draw(); return; }
+                    const lanes = v.split('\n').map(line => { const m2 = /^\s*([^:]{0,12}):?\s*(.*)$/.exec(line); if (!m2) return null; const s2 = m2[2].split(/[,;\s]+/).map(Number).filter(x => Number.isFinite(x) && x >= 0 && x <= 1).slice(0, 6); return m2[1].trim() || s2.length ? { l: m2[1].trim().slice(0, 12), s: s2 } : null; }).filter(Boolean).slice(0, 8);
+                    if (lanes.length) o.lanes = lanes; this.commit('text');
+                });
+                if (this.hooks.say) this.hooks.say('One lane per line: label: Rf, Rf (for example "Co: 0.55, 0.30"). Enter keeps it; Shift+Enter starts a new lane.');
+            } else if (o.t === 'table') {
+                const txt = o.rows.map(r => r.join(' | ')).join('\n');
+                this._editor('textarea', b[0], b[1], txt, 13, v => {
+                    if (v === null) { this.draw(); return; }
+                    const rows = v.split('\n').filter(l => l.trim()).slice(0, 30).map(l => l.split('|').map(c => c.trim().slice(0, 80)).slice(0, 10));
+                    if (rows.length) o.rows = rows; this.commit('text');
+                });
+                if (this.hooks.say) this.hooks.say('One row per line, cells separated by | . The first row is the header. Enter keeps it; Shift+Enter starts a new row.');
+            }
+        }
+        /** The selected atoms become one label (OTBS, CO2Me …) on the bond that joins them to the rest. */
+        contractLabel() {
+            const m = this.mol, S2 = this.sel;
+            const out = m.bonds.filter(b => S2.has(b.a) !== S2.has(b.b));
+            if (!S2.size || out.length !== 1 || S2.size === m.atoms.length) { if (this.hooks.say) this.hooks.say('Select the atoms of one group that is joined to the rest by a single bond.', true); return false; }
+            const keep = S2.has(out[0].a) ? out[0].a : out[0].b, cnt = countsOf(m, S2).counts;
+            this._editor('input', this.sx(m.atoms[keep].x) - 30, this.sy(m.atoms[keep].y) - 14, '', 15, v => {
+                v = (v || '').trim().replace(/\s+/g, '');
+                if (!v || !/^[A-Za-z0-9()[\]·•+\-']{1,24}$/.test(v)) { this.draw(); return; }
+                // the selection's own formula, less the H that took the outside bond's place, must match the label
+                const c = Object.assign({}, cnt); if (c.H) c.H -= 1; if (!c.H) delete c.H;
+                const lc = labelCounts(v), same = lc && Object.keys(Object.assign({}, c, lc)).every(e => (c[e] || 0) === (lc[e] || 0));
+                const a = m.atoms[keep]; a.lab = v; a.el = 'C'; a.charge = 0; a.radical = 0;
+                Array.from(S2).filter(i => i !== keep).sort((p, q) => q - p).forEach(i => this.removeAtom(i));
+                this.sel = new Set(); this._selChanged(); this.commit('label');
+                if (this.hooks.say) this.hooks.say(same ? `Contracted to ${v}; the formula is unchanged.` : `${v} does not match the atoms it replaced: check the formula.`, !same);
+            });
+            return true;
+        }
+        setFont(f) {
+            const T = Array.from(this.osel).map(k => this.O()[k]).filter(o => o.t === 'text');
+            this.font0 = f; if (!T.length) return false;
+            T.forEach(o => { if (f === 'Arial') delete o.f; else o.f = f; }); this.commit('colour'); return true;
+        }
+        numberArrows(on) {
+            const A = this.O().filter(o => o.t === 'arrow' && o.k !== 'line').sort((p, q) => Math.min(p.x1, p.x2) - Math.min(q.x1, q.x2) || Math.min(p.y1, p.y2) - Math.min(q.y1, q.y2));
+            A.forEach((o, k) => { if (on) o.n = k + 1; else delete o.n; }); this.commit('colour'); return A.length > 0;
         }
         /** Atoms and objects of the same group are selected and moved together (Group / Ungroup). */
         _expandGroups() {
@@ -570,7 +665,7 @@
         newText(x, y) {
             this._editor('textarea', this.sx(x) - 60, this.sy(y) - this.fsPrint(), '', this.fsPrint(), v => {
                 if (v === null || !v.trim()) return;
-                const o = { t: 'text', x, y, s: v.slice(0, 500), al: 'c' }; if (this.textSize0 && this.textSize0 !== 1) o.size = this.textSize0;
+                const o = { t: 'text', x, y, s: v.slice(0, 500), al: 'c' }; if (this.textSize0 && this.textSize0 !== 1) o.size = this.textSize0; if (this.font0 && this.font0 !== 'Arial') o.f = this.font0;
                 this.O().push(o); this.commit('text');
             });
         }
@@ -642,6 +737,54 @@
                 ctx.restore();
             });
         }
+        _drawOrbital(ctx, o, sc, lw) {
+            const x = this.sx(o.x), y = this.sy(o.y), r = (o.size || 1) * sc * 0.7, a = o.ang || 0;
+            const lobe = (ang, len, wid, fill) => {
+                const tx = x + Math.cos(ang) * len, ty = y + Math.sin(ang) * len, px = -Math.sin(ang) * wid, py = Math.cos(ang) * wid;
+                ctx.beginPath(); ctx.moveTo(x, y);
+                ctx.bezierCurveTo(x + Math.cos(ang) * len * 0.3 + px * 1.3, y + Math.sin(ang) * len * 0.3 + py * 1.3, tx + px * 1.1, ty + py * 1.1, tx, ty);
+                ctx.bezierCurveTo(tx - px * 1.1, ty - py * 1.1, x + Math.cos(ang) * len * 0.3 - px * 1.3, y + Math.sin(ang) * len * 0.3 - py * 1.3, x, y);
+                ctx.closePath(); if (fill) { ctx.save(); ctx.globalAlpha = 0.35; ctx.fill(); ctx.restore(); } ctx.stroke();
+            };
+            ctx.lineWidth = lw * 0.8;
+            if (o.k === 's') { ctx.beginPath(); ctx.arc(x, y, r * 0.6, 0, 7); ctx.save(); ctx.globalAlpha = 0.2; ctx.fill(); ctx.restore(); ctx.stroke(); }
+            else if (o.k === 'sp3') { lobe(a, r * 1.1, r * 0.45, true); lobe(a + Math.PI, r * 0.4, r * 0.25, false); }
+            else if (o.k === 'd') { [0, 1, 2, 3].forEach(q => lobe(a + Math.PI / 4 + q * Math.PI / 2, r * 0.85, r * 0.3, q % 2 === 0)); }
+            else { lobe(a, r, r * 0.38, true); lobe(a + Math.PI, r, r * 0.38, false); }
+        }
+        _drawTLC(ctx, o, sc, lw) {
+            const X1 = this.sx(o.x1), Y1 = this.sy(o.y1), X2 = this.sx(o.x2), Y2 = this.sy(o.y2), H = Y2 - Y1, base = Y2 - H * 0.12, front = Y1 + H * 0.1;
+            ctx.lineWidth = lw * 0.8; ctx.strokeRect(X1, Y1, X2 - X1, H);
+            ctx.save(); ctx.lineWidth = lw * 0.5; ctx.setLineDash([sc * 0.08, sc * 0.06]);
+            ctx.beginPath(); ctx.moveTo(X1, base); ctx.lineTo(X2, base); ctx.moveTo(X1, front); ctx.lineTo(X2, front); ctx.stroke(); ctx.restore();
+            const n = Math.max(1, (o.lanes || []).length), fs = this.fsPrint() * 0.75;
+            (o.lanes || []).forEach((l, k) => {
+                const cx = X1 + (X2 - X1) * (k + 0.5) / n;
+                l.s.forEach(rf => { const cy = base - (base - front) * rf; ctx.beginPath(); ctx.ellipse(cx, cy, Math.min((X2 - X1) / n * 0.28, sc * 0.3), sc * 0.12, 0, 0, 2 * Math.PI); ctx.fill(); });
+                ctx.font = this._font(fs, null); ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillText(l.l, cx, Y2 + fs * 0.3);
+            });
+        }
+        _drawTable(ctx, o, sc, lw) {
+            const X1 = this.sx(o.x1), Y1 = this.sy(o.y1), X2 = this.sx(o.x2), Y2 = this.sy(o.y2), rows = o.rows || [], nr = Math.max(1, rows.length), nc = Math.max(1, ...rows.map(r => r.length));
+            const rh = (Y2 - Y1) / nr; let fs = Math.min(this.fsPrint() * 0.9, rh * 0.7);
+            // columns as wide as their longest cell, shared out over the table's width (smaller text if it does not fit)
+            const need = Array.from({ length: nc }, (v, j) => Math.max(...rows.map((r, i) => { ctx.font = this._font(fs, { b: i === 0 }); return ctx.measureText(String(r[j] || '').replace(/[_^]\{|\}|\*/g, '')).width; })) + fs * 1.2);
+            const tot = need.reduce((a, v) => a + v, 0); if (tot > X2 - X1) fs *= Math.max(0.6, (X2 - X1) / tot);
+            const cwArr = need.map(v => v / tot * (X2 - X1)), left = cwArr.map((v, j) => X1 + cwArr.slice(0, j).reduce((a, q) => a + q, 0));
+            ctx.lineWidth = lw * 0.7;
+            ctx.beginPath(); ctx.moveTo(X1, Y1); ctx.lineTo(X2, Y1); ctx.moveTo(X1, Y1 + rh); ctx.lineTo(X2, Y1 + rh); ctx.moveTo(X1, Y2); ctx.lineTo(X2, Y2); ctx.stroke();   // table rules as in journals
+            rows.forEach((r, i) => r.forEach((c, j) => {
+                const rs = runs(c, false); let w = 0; rs.forEach(q => { ctx.font = this._font(q.k ? fs * 0.7 : fs, { b: i === 0 || q.b, i: q.i }); q.w = ctx.measureText(q.t).width; w += q.w; });
+                let x = left[j] + cwArr[j] / 2 - w / 2; const y = Y1 + rh * (i + 0.5) + fs * 0.35;
+                rs.forEach(q => { ctx.font = this._font(q.k ? fs * 0.7 : fs, { b: i === 0 || q.b, i: q.i }); ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left'; ctx.fillText(q.t, x, y + (q.k === 'sub' ? fs * 0.25 : q.k === 'sup' ? -fs * 0.38 : 0)); x += q.w; });
+            }));
+        }
+        _drawMaps() {
+            const ctx = this._real, fs = this.fsPrint() * 0.6;
+            ctx.save(); ctx.font = `700 ${fs}px Arial, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = this.exporting ? '#000000' : '#16a34a';
+            this.mol.atoms.forEach((a, i) => { if (!a.map) return; const ang = this.freeAngle(i) + 0.6; ctx.fillText(String(a.map), this.sx(a.x) + Math.cos(ang) * this.scale * 0.45, this.sy(a.y) + Math.sin(ang) * this.scale * 0.45); });
+            ctx.restore();
+        }
         _drawArrow(ctx, o, sc, lw) {
             const k = o.k || 'full', x1 = this.sx(o.x1), y1 = this.sy(o.y1), x2 = this.sx(o.x2), y2 = this.sy(o.y2), L = Math.hypot(x2 - x1, y2 - y1) || 1;
             let ux = (x2 - x1) / L, uy = (y2 - y1) / L;
@@ -675,6 +818,7 @@
                 ctx.beginPath(); ctx.moveTo(x2 - ux * hl * 1.3 + nx * hw * 2, y2 - uy * hl * 1.3 + ny * hw * 2); ctx.lineTo(x2, y2); ctx.lineTo(x2 - ux * hl * 1.3 - nx * hw * 2, y2 - uy * hl * 1.3 - ny * hw * 2); ctx.stroke();
                 return;
             }
+            if (k === 'line') { line(x1, y1, x2, y2); return; }
             if (k === 'dash') ctx.setLineDash([sc * 0.15, sc * 0.1]);
             const s0 = k === 'res' ? hl * 0.7 : 0;
             line(x1 + ux * s0, y1 + uy * s0, x2 - ux * hl * 0.7, y2 - uy * hl * 0.7);
@@ -716,11 +860,27 @@
                 if (this.osel.has(k) && !this.exporting) {
                     const b = this.objBox(o); ctx.save(); ctx.globalAlpha = 0.22; ctx.fillStyle = SEL[this.theme]; ctx.fillRect(b[0] - 3, b[1] - 3, b[2] - b[0] + 6, b[3] - b[1] + 6); ctx.restore();
                 }
-                if (o.t === 'arrow') this._drawArrow(ctx, o, sc, lw);
+                if (o.t === 'arrow') { this._drawArrow(ctx, o, sc, lw); if (o.n) { const mx = this.sx((o.x1 + o.x2) / 2), my = this.sy((o.y1 + o.y2) / 2), r = this.fsPrint() * 0.55; ctx.save(); ctx.lineWidth = lw * 0.7; ctx.beginPath(); ctx.arc(mx, my - r * 1.6, r, 0, 7); ctx.stroke(); ctx.font = this._font(r * 1.2, { b: true }); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(o.n), mx, my - r * 1.6 + 1); ctx.restore(); } }
+                else if (o.t === 'orb') this._drawOrbital(ctx, o, sc, lw);
+                else if (o.t === 'tlc') this._drawTLC(ctx, o, sc, lw);
+                else if (o.t === 'table') this._drawTable(ctx, o, sc, lw);
+                else if (o.t === 'cut') {
+                    const X1 = this.sx(o.x1), Y1 = this.sy(o.y1), X2 = this.sx(o.x2), Y2 = this.sy(o.y2);
+                    ctx.setLineDash([sc * 0.08, sc * 0.08]); ctx.beginPath(); ctx.moveTo(X1, Y1); ctx.lineTo(X2, Y2); ctx.stroke(); ctx.setLineDash([]);
+                    const fs = this.fsPrint() * 0.75, ux = o.ux || 1, uy = o.uy || 0;
+                    [[o.m1, -1], [o.m2, 1]].forEach(([lab, sg]) => {
+                        if (!lab) return;
+                        // beyond the end of the cut line, on its own side of the bond
+                        const ex = sg < 0 ? X1 : X2, ey = sg < 0 ? Y1 : Y2, ox = ex - (X1 + X2) / 2, oy = ey - (Y1 + Y2) / 2, ol = Math.hypot(ox, oy) || 1;
+                        const cx = ex + ox / ol * fs * 1.6 + ux * sg * fs * 1.8, cy = ey + oy / ol * fs * 1.6 + uy * sg * fs * 1.8 - fs * 0.5;
+                        lab.split('\n').forEach((line, li) => { let x = cx; const rs = runs(line, true); let w = 0; rs.forEach(r => { ctx.font = this._font(r.k ? fs * 0.7 : fs, null); r.w = ctx.measureText(r.t).width; w += r.w; }); x -= w / 2; rs.forEach(r => { ctx.font = this._font(r.k ? fs * 0.7 : fs, null); ctx.textBaseline = 'alphabetic'; ctx.fillText(r.t, x, cy + li * fs * 1.2 + (r.k === 'sub' ? fs * 0.25 : 0)); x += r.w; }); });
+                    });
+                }
                 else if (o.t === 'box') {
                     const b = [this.sx(o.x1), this.sy(o.y1), this.sx(o.x2), this.sy(o.y2)];
                     if (o.dash) ctx.setLineDash([sc * 0.12, sc * 0.09]);
-                    ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(b[0], b[1], b[2] - b[0], b[3] - b[1], sc * 0.12); else ctx.rect(b[0], b[1], b[2] - b[0], b[3] - b[1]); ctx.stroke();
+                    if (o.oval) { ctx.beginPath(); ctx.ellipse((b[0] + b[2]) / 2, (b[1] + b[3]) / 2, Math.abs(b[2] - b[0]) / 2, Math.abs(b[3] - b[1]) / 2, 0, 0, 2 * Math.PI); ctx.stroke(); }
+                    else { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(b[0], b[1], b[2] - b[0], b[3] - b[1], sc * 0.12); else ctx.rect(b[0], b[1], b[2] - b[0], b[3] - b[1]); ctx.stroke(); }
                 } else if (o.t === 'bracket') {
                     const X1 = this.sx(o.x1), Y1 = this.sy(o.y1), X2 = this.sx(o.x2), Y2 = this.sy(o.y2), w = sc * 0.2;
                     ctx.beginPath();
@@ -736,7 +896,7 @@
                     ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
                     L.lines.forEach(line => {
                         let cx = o.al === 'l' ? x : o.al === 'r' ? x - line.w : x - line.w / 2;
-                        line.rs.forEach(r => { ctx.font = this._font(r.k ? L.fs * 0.7 : L.fs, { b: r.b || (o && o.b), i: r.i }); ctx.fillText(r.t, cx, y + (r.k === 'sub' ? L.fs * 0.25 : r.k === 'sup' ? -L.fs * 0.38 : 0)); cx += r.w; });
+                        line.rs.forEach(r => { ctx.font = this._font(r.k ? L.fs * 0.7 : L.fs, { b: r.b || (o && o.b), i: r.i, f: o && o.f }); ctx.fillText(r.t, cx, y + (r.k === 'sub' ? L.fs * 0.25 : r.k === 'sup' ? -L.fs * 0.38 : 0)); cx += r.w; });
                         y += L.lh;
                     });
                 }
@@ -744,11 +904,12 @@
             });
             this._drawLonePairs();
             this._drawRS();
+            this._drawMaps();
             const d = this.drag;
             if (d && d.kind === 'arrow') {
                 ctx.save(); ctx.strokeStyle = SEL[this.theme]; ctx.setLineDash([5, 4]); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(d.px, d.py); ctx.lineTo(d.cur[0], d.cur[1]); ctx.stroke(); ctx.restore();
             }
-            if (d && (d.kind === 'bracket' || d.kind === 'box')) {
+            if (d && (d.kind === 'bracket' || d.kind === 'box' || d.kind === 'tlc' || d.kind === 'table')) {
                 ctx.save(); ctx.strokeStyle = SEL[this.theme]; ctx.setLineDash([5, 4]); ctx.lineWidth = 1.5; ctx.strokeRect(Math.min(d.px, d.cur[0]), Math.min(d.py, d.cur[1]), Math.abs(d.cur[0] - d.px), Math.abs(d.cur[1] - d.py)); ctx.restore();
             }
             if (d && d.kind === 'chain') {
@@ -820,6 +981,9 @@
         const add = (x, y) => { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); };
         (m.atoms || []).forEach(a => { const r = a.lab ? (0.25 + a.lab.length * 0.33) * k : a.el !== 'C' ? 0.45 * k : 0.1; add(a.x - r, a.y - 0.4 * k); add(a.x + r, a.y + 0.4 * k); });
         (m.objs || []).forEach(o => {
+            if (o.t === 'orb') { const r = (o.size || 1) * 0.75; add(o.x - r, o.y - r); add(o.x + r, o.y + r); return; }
+            if (o.t === 'tlc') { add(o.x1, o.y1); add(o.x2, o.y2 + 1); return; }
+            if (o.t === 'cut') { add(o.x1, o.y1); add(o.x2, o.y2); [o.m1, o.m2].forEach((l, k) => { if (l) { const x = k ? o.x2 : o.x1, y = k ? o.y2 : o.y1; add(x - 1.6, y - 1.4); add(x + 1.6, y + 1.4); } }); return; }
             if (TWO.includes(o.t)) { add(o.x1, o.y1); add(o.x2, o.y2); if (o.t === 'arrow' && /^(curve|fish)$/.test(o.k)) { const L = Math.hypot(o.x2 - o.x1, o.y2 - o.y1), b = (o.bend || 0.35) * L; add((o.x1 + o.x2) / 2 + (o.y2 - o.y1) / (L || 1) * b * 0.5, (o.y1 + o.y2) / 2 - (o.x2 - o.x1) / (L || 1) * b * 0.5); } if (o.t === 'bracket' && o.lab) add(o.x2 + 0.3 + o.lab.length * 0.3, o.y2); return; }
             if (o.t === 'plus') { add(o.x - 0.3, o.y - 0.3); add(o.x + 0.3, o.y + 0.3); return; }
             const lines = String(o.s || '').split('\n'), w = Math.max(...lines.map(l => l.replace(/[_^]\{|\}|\*\*/g, '').length)) * 0.34 * k * (o.size || 1), h = lines.length * 0.82 * k * (o.size || 1);
@@ -840,6 +1004,7 @@
             if (isCol(a.col)) o.col = a.col;
             if ([1, 2, 3].includes(a.lp)) o.lp = a.lp;
             if (typeof a.g === 'string' && /^[a-z0-9]{1,16}$/.test(a.g)) o.g = a.g;
+            if (Number.isInteger(a.map) && a.map > 0 && a.map < 1000) o.map = a.map;
             atoms.push(o);
         }
         for (const b of m.bonds.slice(0, MAX_ATOMS * 2)) {
@@ -852,16 +1017,20 @@
         for (const x of (Array.isArray(m.objs) ? m.objs : []).slice(0, MAX_OBJS)) {
             if (!x || typeof x !== 'object') continue;
             let o = null;
-            if (x.t === 'arrow' && [x.x1, x.y1, x.x2, x.y2].every(fin)) { o = { t: 'arrow', x1: x.x1, y1: x.y1, x2: x.x2, y2: x.y2 }; if (ARROWS.includes(x.k) && x.k !== 'full') o.k = x.k; if (Number.isFinite(x.bend) && Math.abs(x.bend) <= 2) o.bend = x.bend; }
+            if (x.t === 'arrow' && [x.x1, x.y1, x.x2, x.y2].every(fin)) { o = { t: 'arrow', x1: x.x1, y1: x.y1, x2: x.x2, y2: x.y2 }; if (ARROWS.includes(x.k) && x.k !== 'full') o.k = x.k; if (Number.isFinite(x.bend) && Math.abs(x.bend) <= 2) o.bend = x.bend; if (Number.isInteger(x.n) && x.n > 0 && x.n < 100) o.n = x.n; }
+            else if (x.t === 'orb' && fin(x.x) && fin(x.y)) { o = { t: 'orb', x: x.x, y: x.y, k: ORBITALS.some(q => q[0] === x.k) ? x.k : 'p', ang: Number.isFinite(x.ang) ? x.ang : 0 }; if (Number.isFinite(x.size) && x.size >= 0.3 && x.size <= 4) o.size = x.size; }
+            else if (x.t === 'tlc' && [x.x1, x.y1, x.x2, x.y2].every(fin) && Array.isArray(x.lanes)) { o = { t: 'tlc', x1: x.x1, y1: x.y1, x2: x.x2, y2: x.y2, lanes: x.lanes.slice(0, 8).filter(l => l && typeof l === 'object').map(l => ({ l: typeof l.l === 'string' ? l.l.slice(0, 12) : '', s: (Array.isArray(l.s) ? l.s : []).filter(v => Number.isFinite(v) && v >= 0 && v <= 1).slice(0, 6) })) }; }
+            else if (x.t === 'table' && [x.x1, x.y1, x.x2, x.y2].every(fin) && Array.isArray(x.rows)) { o = { t: 'table', x1: x.x1, y1: x.y1, x2: x.x2, y2: x.y2, rows: x.rows.slice(0, 30).filter(Array.isArray).map(r => r.slice(0, 10).map(c => (typeof c === 'string' ? c.slice(0, 80) : ''))) }; }
+            else if (x.t === 'cut' && [x.x1, x.y1, x.x2, x.y2].every(fin)) { o = { t: 'cut', x1: x.x1, y1: x.y1, x2: x.x2, y2: x.y2, ux: Number.isFinite(x.ux) ? x.ux : 1, uy: Number.isFinite(x.uy) ? x.uy : 0 }; ['m1', 'm2'].forEach(k => { if (typeof x[k] === 'string') o[k] = x[k].slice(0, 80); }); }
             else if ((x.t === 'bracket' || x.t === 'box') && [x.x1, x.y1, x.x2, x.y2].every(fin)) {
                 o = { t: x.t, x1: x.x1, y1: x.y1, x2: x.x2, y2: x.y2 };
-                if (x.t === 'bracket' && x.k === 'rd') o.k = 'rd'; if (x.t === 'box' && x.dash === true) o.dash = true;
+                if (x.t === 'bracket' && x.k === 'rd') o.k = 'rd'; if (x.t === 'box' && x.dash === true) o.dash = true; if (x.t === 'box' && x.oval === true) o.oval = true;
                 if (x.t === 'bracket' && typeof x.lab === 'string' && /^[A-Za-z0-9‡+\-−⊕⊖•·*' ]{1,12}$/.test(x.lab)) o.lab = x.lab;
             }
             else if (x.t === 'plus' && fin(x.x) && fin(x.y)) o = { t: 'plus', x: x.x, y: x.y };
             else if (x.t === 'text' && fin(x.x) && fin(x.y) && typeof x.s === 'string' && x.s.trim()) {
                 o = { t: 'text', x: x.x, y: x.y, s: x.s.slice(0, 500), al: ['l', 'r'].includes(x.al) ? x.al : 'c' };
-                if (x.raw === true) o.raw = true; if (x.b === true) o.b = true; if (Number.isFinite(x.size) && x.size >= 0.5 && x.size <= 3) o.size = x.size;
+                if (x.raw === true) o.raw = true; if (x.b === true) o.b = true; if (FONTS.includes(x.f)) o.f = x.f; if (Number.isFinite(x.size) && x.size >= 0.5 && x.size <= 3) o.size = x.size;
             }
             if (!o) continue;
             if (isCol(x.col)) o.col = x.col;
@@ -896,6 +1065,7 @@
         };
         const pt = s => { const v = String(s || '').trim().split(/\s+/).map(Number); return v.length >= 2 && v.every(Number.isFinite) ? v : null; };
         const atoms = [], bonds = [], objs = [], idMap = new Map(); let ignored = 0;
+        const fontName = {}; Array.from(top.getElementsByTagName('font')).forEach(f => { fontName[f.getAttribute('id')] = f.getAttribute('name'); });
         const textOf = (t, raw) => Array.from(t.children).filter(s => s.nodeName === 's').map(s => {
             const f = Number(s.getAttribute('face') || 0), v = s.textContent.replace(/\r\n?/g, '\n');
             const bo = x => { if ((f & 2) && x.trim()) x = `*${x}*`; return (f & 1) && x.trim() ? `**${x}**` : x; };
@@ -955,6 +1125,7 @@
                     const j = c.getAttribute('Justification') || c.getAttribute('CaptionJustification') || '';
                     const s0 = c.getElementsByTagName('s')[0], pts = Number(s0 && s0.getAttribute('size')) || Number(top.getAttribute('CaptionSize')) || 10;
                     const o = s === '+' ? { t: 'plus', x: p[0] + 3, y: p[1] - 3.5 } : { t: 'text', x: p[0], y: p[1], s: s.slice(0, 500), al: j === 'Center' ? 'c' : j === 'Right' ? 'r' : 'l', raw: true, pt: pts };
+                    const fn = s0 && fontName[s0.getAttribute('font')]; if (o.t === 'text' && FONTS.includes(fn) && fn !== 'Arial') o.f = fn;
                     const col = sCol(c); if (col) o.col = col;
                     objs.push(o);
                 } else if (nm === 'arrow') {
@@ -980,6 +1151,8 @@
                     if (c.getAttribute('SupersededBy')) return;
                     const bb = pt(c.getAttribute('BoundingBox')), gt = c.getAttribute('GraphicType');
                     if (bb && bb.length >= 4 && gt === 'Line' && c.getAttribute('ArrowType')) objs.push({ t: 'arrow', x1: bb[2], y1: bb[3], x2: bb[0], y2: bb[1] });
+                    else if (bb && bb.length >= 4 && gt === 'Line') objs.push({ t: 'arrow', k: 'line', x1: bb[2], y1: bb[3], x2: bb[0], y2: bb[1] });
+                    else if (bb && bb.length >= 4 && gt === 'Oval') { const rx = Math.abs(bb[2] - bb[0]), ry = Math.abs(bb[3] - bb[1]); objs.push({ t: 'box', oval: true, x1: bb[0] - rx, y1: bb[1] - ry, x2: bb[0] + rx, y2: bb[1] + ry, ...(/Dash/.test(c.getAttribute('OvalType') || '') ? { dash: true } : {}) }); }
                     else if (bb && bb.length >= 4 && gt === 'Symbol' && c.getAttribute('SymbolType') === 'Plus') objs.push({ t: 'plus', x: (bb[0] + bb[2]) / 2, y: (bb[1] + bb[3]) / 2 });
                     else if (bb && bb.length >= 4 && gt === 'Bracket' && /Pair$/.test(c.getAttribute('BracketType') || '')) objs.push({ t: 'bracket', x1: Math.min(bb[0], bb[2]), y1: Math.min(bb[1], bb[3]), x2: Math.max(bb[0], bb[2]), y2: Math.max(bb[1], bb[3]), ...(/^Round/.test(c.getAttribute('BracketType')) ? { k: 'rd' } : {}) });
                     else if (bb && bb.length >= 4 && gt === 'Rectangle') objs.push({ t: 'box', x1: Math.min(bb[0], bb[2]), y1: Math.min(bb[1], bb[3]), x2: Math.max(bb[0], bb[2]), y2: Math.max(bb[1], bb[3]), ...(/Dash/.test(c.getAttribute('RectangleType') || '') ? { dash: true } : {}) });
@@ -1022,7 +1195,8 @@
         const parts = []; const seen = new Set();
         const nb = m.atoms.map(() => []); m.bonds.forEach(b => { nb[b.a].push(b.b); nb[b.b].push(b.a); });
         m.atoms.forEach((a, i) => { if (seen.has(i)) return; const comp = []; const st = [i]; seen.add(i); while (st.length) { const k = st.pop(); comp.push(k); nb[k].forEach(j => { if (!seen.has(j)) { seen.add(j); st.push(j); } }); } parts.push(comp); });
-        const runsXML = (s, raw, col) => runs(s, raw).map(r => `<s font="3" size="9.5" face="${(r.k === 'sub' ? 32 : r.k === 'sup' ? 64 : 0) + (r.b ? 1 : 0) + (r.i ? 2 : 0)}"${col}>${xa(r.t)}</s>`).join('');
+        const fid = f => (FONTS.indexOf(f) >= 0 ? 3 + FONTS.indexOf(f) : 3);
+        const runsXML = (s, raw, col, f) => runs(s, raw).map(r => `<s font="${fid(f)}" size="9.5" face="${(r.k === 'sub' ? 32 : r.k === 'sup' ? 64 : 0) + (r.b ? 1 : 0) + (r.i ? 2 : 0)}"${col}>${xa(r.t)}</s>`).join('');
         let body = '';
         parts.forEach(comp => {
             const ids = new Map(); let f = `<fragment id="${nid()}">`;
@@ -1041,6 +1215,7 @@
         });
         (m.objs || []).forEach(o => {
             if (o.t === 'arrow') {
+                if (o.k === 'line') { body += `<graphic id="${nid()}" BoundingBox="${X(o.x2)} ${Y(o.y2)} ${X(o.x1)} ${Y(o.y1)}" GraphicType="Line"${ci(o.col)}/>`; return; }
                 const k = o.k || 'full', extra = { res: ' ArrowheadTail="Full"', dash: ' LineType="Dashed"', eq: ' ArrowheadTail="HalfLeft" ArrowShaftSpacing="400"', retro: ' LineType="Double"', nogo: ' NoGo="Cross"', fish: '', curve: '', full: '' }[k] || '';
                 const head = k === 'eq' || k === 'fish' ? 'HalfLeft' : 'Full', type = k === 'retro' ? 'Angle' : 'Solid';
                 let arc = '';
@@ -1056,15 +1231,16 @@
                 body += `<arrow id="${nid()}" BoundingBox="${X(Math.min(o.x1, o.x2))} ${Y(Math.min(o.y1, o.y2))} ${X(Math.max(o.x1, o.x2))} ${Y(Math.max(o.y1, o.y2))}" FillType="None" ArrowheadHead="${head}" ArrowheadType="${type}" HeadSize="1000" ArrowheadCenterSize="875" ArrowheadWidth="250" Head3D="${X(o.x2)} ${Y(o.y2)} 0" Tail3D="${X(o.x1)} ${Y(o.y1)} 0"${arc}${extra}${ci(o.col)}/>`;
             }
             else if (o.t === 'bracket') body += `<graphic id="${nid()}" BoundingBox="${X(o.x1)} ${Y(o.y1)} ${X(o.x2)} ${Y(o.y2)}" GraphicType="Bracket" BracketType="${o.k === 'rd' ? 'RoundPair' : 'SquarePair'}"${ci(o.col)}/>` + (o.lab ? `<t id="${nid()}" p="${X(o.x2 + 0.1)} ${Y(o.y2 + 0.3)}"><s font="3" size="8" face="0"${ci(o.col)}>${xa(o.lab)}</s></t>` : '');
+            else if (o.t === 'box' && o.oval) body += `<graphic id="${nid()}" BoundingBox="${X((o.x1 + o.x2) / 2)} ${Y((o.y1 + o.y2) / 2)} ${X(o.x2)} ${Y(o.y2)}" GraphicType="Oval"${o.dash ? ' OvalType="Dashed"' : ''}${ci(o.col)}/>`;
             else if (o.t === 'box') body += `<graphic id="${nid()}" BoundingBox="${X(o.x1)} ${Y(o.y1)} ${X(o.x2)} ${Y(o.y2)}" GraphicType="Rectangle"${o.dash ? ' RectangleType="Dashed RoundEdge"' : ' RectangleType="RoundEdge"'}${ci(o.col)}/>`;
             else if (o.t === 'plus') body += `<t id="${nid()}" p="${X(o.x - 0.2)} ${Y(o.y + 0.25)}"><s font="3" size="10" face="0"${ci(o.col)}>+</s></t>`;
-            else {
+            else if (o.t === 'text') {
                 const lines = String(o.s).split('\n'), j = o.al === 'c' ? 'Center' : o.al === 'r' ? 'Right' : '';
-                body += `<t id="${nid()}" p="${X(o.x)} ${Y(o.y)}"${j ? ` Justification="${j}" CaptionJustification="${j}"` : ''}>${lines.map((l, k) => runsXML(l + (k < lines.length - 1 ? '\n' : ''), o.raw, ci(o.col))).join('')}</t>`;
+                body += `<t id="${nid()}" p="${X(o.x)} ${Y(o.y)}"${j ? ` Justification="${j}" CaptionJustification="${j}"` : ''}>${lines.map((l, k) => runsXML(l + (k < lines.length - 1 ? '\n' : ''), o.raw, ci(o.col), o.f)).join('')}</t>`;
             }
         });
         const table = ['<color r="1" g="1" b="1"/>', '<color r="0" g="0" b="0"/>'].concat(used.map(c => `<color r="${(parseInt(c.slice(1, 3), 16) / 255).toFixed(3)}" g="${(parseInt(c.slice(3, 5), 16) / 255).toFixed(3)}" b="${(parseInt(c.slice(5, 7), 16) / 255).toFixed(3)}"/>`)).join('');
-        return `<?xml version="1.0" encoding="UTF-8" ?>\n<!DOCTYPE CDXML SYSTEM "http://www.cambridgesoft.com/xml/cdxml.dtd" >\n<CDXML CreationProgram="LogiDFT" BondLength="${U}" LabelFont="3" LabelSize="${(m.style && m.style.lab) || 10}" LabelFace="96" CaptionFont="3" CaptionSize="${(m.style && m.style.lab) || 10}" LineWidth="${(m.style && m.style.lw) || 0.6}" BoldWidth="2"><colortable>${table}</colortable><fonttable><font id="3" charset="iso-8859-1" name="Arial"/></fonttable><page id="${nid()}">${body}</page></CDXML>\n`;
+        return `<?xml version="1.0" encoding="UTF-8" ?>\n<!DOCTYPE CDXML SYSTEM "http://www.cambridgesoft.com/xml/cdxml.dtd" >\n<CDXML CreationProgram="LogiDFT" BondLength="${U}" LabelFont="3" LabelSize="${(m.style && m.style.lab) || 10}" LabelFace="96" CaptionFont="3" CaptionSize="${(m.style && m.style.lab) || 10}" LineWidth="${(m.style && m.style.lw) || 0.6}" BoldWidth="2"><colortable>${table}</colortable><fonttable>${FONTS.map((f, k) => `<font id="${3 + k}" charset="iso-8859-1" name="${f}"/>`).join('')}</fonttable><page id="${nid()}">${body}</page></CDXML>\n`;
     }
 
     // ------------------------------------------------------------------ reading the scheme: roles and reaction table
@@ -1199,6 +1375,15 @@
     function templateMol(name) {
         let t = null; TEMPLATES.forEach(g => g[1].forEach(x => { if (x[0] === name) t = x; }));
         if (!t) return null;
+        if (t[1] === 'adamantane' || t[1] === 'norbornane') {
+            let P3, B;
+            if (t[1] === 'adamantane') { P3 = [[1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1], [2, 0, 0], [-2, 0, 0], [0, 2, 0], [0, -2, 0], [0, 0, 2], [0, 0, -2]]; B = [[4, 0], [4, 1], [5, 2], [5, 3], [6, 0], [6, 2], [7, 1], [7, 3], [8, 0], [8, 3], [9, 1], [9, 2]]; }
+            else { P3 = [[1.13, 0, 0], [0.78, 1.25, -0.45], [-0.78, 1.25, -0.45], [-1.13, 0, 0], [-0.78, -1.25, -0.45], [0.78, -1.25, -0.45], [0, 0, 0.95]]; B = [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 0], [0, 6], [3, 6]]; }
+            const ry = 0, rx = t[1] === 'adamantane' ? 1.19 : -0.25;   // views found to separate atoms and bonds best
+            const pr = ([x, y, z]) => { const x1 = x * Math.cos(ry) + z * Math.sin(ry), z1 = -x * Math.sin(ry) + z * Math.cos(ry); const y2 = y * Math.cos(rx) - z1 * Math.sin(rx); return [x1, -y2]; };
+            const P = P3.map(pr), L = B.reduce((q, [a, b]) => q + Math.hypot(P[a][0] - P[b][0], P[a][1] - P[b][1]), 0) / B.length;
+            return { atoms: P.map(([x, y]) => ({ el: 'C', x: x / L, y: y / L, charge: 0, radical: 0 })), bonds: B.map(([a, b]) => ({ a, b, order: 1, stereo: 0 })), objs: [] };
+        }
         if (t[1] === 'chair') {
             const P = [[1, -0.24], [0.5, 0.465], [-0.5, -0.017], [-1, 0.24], [-0.5, -0.465], [0.5, 0.017]].map(([x, y]) => [x * 1.15, y * 1.15]);
             return { atoms: P.map(([x, y]) => ({ el: 'C', x, y, charge: 0, radical: 0 })), bonds: P.map((q, k) => ({ a: k, b: (k + 1) % 6, order: 1, stereo: 0 })), objs: [] };
@@ -1261,17 +1446,24 @@
         // the scheme tools, in the same style, in a fourth row (the three rows above are the Draw dialog's own)
         const btn = t => `<button type="button" class="bt2${t[3] ? ' wide' : ''}" data-swd="tool" data-t="${t[0]}" title="${esc(t[1])}" aria-label="${esc(t[1])}">${t[2] ? `<svg class="ic" viewBox="0 0 24 24">${t[2]}</svg>` : '<b class="sws-r">R</b>'}${t[3] || ''}</button>`;
         const opt = (id, label, list) => `<select id="${id}" class="bsel" aria-label="${label}">${list.map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select>`;
-        $('#swsTools', d).insertAdjacentHTML('beforeend', `<div class="brow sws-row4">${btn(NEW_TOOLS[0])}${opt('swsArrowK', 'Arrow type', [['full', 'Arrow'], ['dash', 'Dashed'], ['eq', 'Equilibrium'], ['res', 'Resonance'], ['retro', 'Retrosynthetic'], ['nogo', 'No reaction'], ['curve', 'Curved (2 e⁻)'], ['fish', 'Curved (1 e⁻)']])}${NEW_TOOLS.slice(1).map(btn).join('')}<span class="bsep"></span>
+        $('#swsTools', d).insertAdjacentHTML('beforeend', `<div class="brow sws-row4">${btn(NEW_TOOLS[0])}${opt('swsArrowK', 'Arrow type', [['full', 'Arrow'], ['dash', 'Dashed'], ['eq', 'Equilibrium'], ['res', 'Resonance'], ['retro', 'Retrosynthetic'], ['nogo', 'No reaction'], ['curve', 'Curved (2 e⁻)'], ['fish', 'Curved (1 e⁻)'], ['line', 'Line']])}${NEW_TOOLS.slice(1).map(btn).join('')}<span class="bsep"></span>
             ${btn(['chain', 'Chain: drag from an atom or empty space; the number of bonds follows the drag (Shift: zigzag to the other side)', '<path d="M3 16l4.500-7 4.500 7 4.500-7 4.500 7"/>'])}
             ${btn(['bracket', 'Brackets: drag around a structure. Double-click a bracket to write its label (n, ‡, +)', '<path d="M8 4H5v16h3M16 4h3v16h-3"/>'])}${opt('swsBrK', 'Bracket type', [['sq', '[ ]'], ['rd', '( )']])}
-            ${btn(['box', 'Box: drag to frame or highlight part of the scheme', '<rect x="4" y="6" width="16" height="12" rx="2"/>'])}${opt('swsBoxK', 'Box line', [['solid', 'Solid'], ['dash', 'Dashed']])}
+            ${btn(['box', 'Box: drag to frame or highlight part of the scheme', '<rect x="4" y="6" width="16" height="12" rx="2"/>'])}${opt('swsBoxK', 'Box line', [['solid', 'Solid'], ['dash', 'Dashed'], ['oval', 'Oval']])}
             ${btn(['lp', 'Lone pair: click an atom to add a pair of dots (up to three; Shift: remove one)', '<circle cx="9" cy="12" r="1.600" fill="currentColor" stroke="none"/><circle cx="15" cy="12" r="1.600" fill="currentColor" stroke="none"/>'])}
             <span class="bsep"></span>${btn(['bstyle', 'Bond style: pick a style, then click a bond (click again for a plain bond)', '<path d="M5 19L19 5" stroke-width="4"/>'])}${opt('swsBondK', 'Bond style', [['bold', 'Bold'], ['hollow', 'Hollow wedge'], ['wavy', 'Wavy'], ['dash', 'Dashed'], ['dative', 'Dative'], ['plain', 'Plain']])}
             <span class="bsep"></span>${btn(['tpl', 'Template: pick one, then click on the drawing to place it', '<path d="M4 15l4-7h8l4 7-4 5H8z"/>'])}<select id="swsTpl" class="bsel" aria-label="Template">${TEMPLATES.map(g => `<optgroup label="${esc(g[0])}">${g[1].map(x => `<option value="${esc(x[0])}">${esc(x[0])}</option>`).join('')}</optgroup>`).join('')}</select>
             ${opt('swsTsize', 'Text size of the selected text (and new text)', [['1', 'Text 10 pt'], ['0.8', '8 pt'], ['0.9', '9 pt'], ['1.2', '12 pt'], ['1.4', '14 pt'], ['1.8', '18 pt']])}
             ${opt('swsArr', 'Arrange the selection', [['', 'Arrange…'], ['group', 'Group'], ['ungroup', 'Ungroup'], ['front', 'Bring to front'], ['back', 'Send to back'], ['expand', 'Expand label']])}
             <button type="button" class="bt2 wide" data-sws="rs" aria-pressed="false" title="Show the R / S label of each stereocentre drawn with a wedge (also in the picture)"><i>R/S</i></button>
-            <span class="bsep"></span>${opt('swsAlign', 'Align the selection', [['', 'Align…'], ['left', 'Left edges'], ['centre', 'Centres (vertical line)'], ['right', 'Right edges'], ['top', 'Tops'], ['middle', 'Middles (horizontal line)'], ['bottom', 'Bottoms'], ['hspace', 'Space evenly across'], ['vspace', 'Space evenly down']])}</div>`);
+            <span class="bsep"></span>${opt('swsAlign', 'Align the selection', [['', 'Align…'], ['left', 'Left edges'], ['centre', 'Centres (vertical line)'], ['right', 'Right edges'], ['top', 'Tops'], ['middle', 'Middles (horizontal line)'], ['bottom', 'Bottoms'], ['hspace', 'Space evenly across'], ['vspace', 'Space evenly down']])}</div>
+            <div class="brow sws-row4">${btn(['tlc', 'TLC plate: drag to place it, then type the lanes and Rf values (double-click it to change them)', '<rect x="6" y="3" width="12" height="18" rx="1"/><circle cx="10" cy="15" r="1.300" fill="currentColor"/><circle cx="14" cy="9" r="1.300" fill="currentColor"/>'])}
+            ${btn(['table', 'Table: drag to place it, then type the rows (cells separated by | ); double-click to change it', '<path d="M3 5h18M3 10h18M3 19h18M9 5v14M15 5v14"/>'])}
+            ${btn(['orb', 'Orbital: click an atom or empty space (double-click an orbital to turn it 45°)', '<path d="M12 12c-3-6 3-6 0 0zM12 12c3 6-3 6 0 0z"/>'])}${opt('swsOrbK', 'Orbital', ORBITALS)}
+            ${btn(['frag', 'Mass fragmentation: click a bond to show the formula and exact mass of each side', '<path d="M4 18L20 6M8 4l8 16" stroke-dasharray="2.500 2"/>'])}
+            ${btn(['map', 'Atom-to-atom map: click atoms in order to number them; click again (or Shift) to remove', '<text x="12" y="16" text-anchor="middle" font-size="12" font-weight="700" fill="currentColor" stroke="none">1</text>'])}
+            <span class="bsep"></span>${opt('swsFont', 'Font of the selected text (and new text)', FONTS.map(f => [f, f]))}
+            ${opt('swsMore', 'More', [['', 'More…'], ['contract', 'Contract to label…'], ['num', 'Number the arrows'], ['unnum', 'Remove arrow numbers']])}</div>`);
         // the selection bar: a typed angle and colours next to the existing buttons
         const bar = $('#swsSelBar', d), rotr = bar.querySelector('[data-swd=sel-rotr]');
         rotr.insertAdjacentHTML('afterend', `<span class="sws-grp"><button type="button" class="bi" data-sws="rot" data-dir="-1" title="Rotate anticlockwise by the angle">↺</button><input type="number" id="swsDeg" value="30" min="-360" max="360" step="1" aria-label="Angle in degrees">°<button type="button" class="bi" data-sws="rot" data-dir="1" title="Rotate clockwise by the angle">↻</button></span>`);
@@ -1284,6 +1476,9 @@
             else if (e.target.id === 'swsBoxK') { S.sk.boxKind = e.target.value; pickTool('box'); }
             else if (e.target.id === 'swsBondK') { S.sk.bondStyle = e.target.value; pickTool('bstyle'); }
             else if (e.target.id === 'swsTpl') pickTool('tpl');
+            else if (e.target.id === 'swsOrbK') { S.sk.orbKind = e.target.value; pickTool('orb'); }
+            else if (e.target.id === 'swsFont') S.sk.setFont(e.target.value);
+            else if (e.target.id === 'swsMore') { const v = e.target.value; e.target.value = ''; ({ contract: () => S.sk.contractLabel(), num: () => S.sk.numberArrows(true), unnum: () => S.sk.numberArrows(false) }[v] || (() => {}))(); }
             else if (e.target.id === 'swsTsize') { S.sk.setTextSize(Number(e.target.value)); }
             else if (e.target.id === 'swsArr') { const v = e.target.value; e.target.value = ''; ({ group: () => S.sk.group(true), ungroup: () => S.sk.group(false), front: () => S.sk.order(true), back: () => S.sk.order(false), expand: () => S.sk.expandLabels() }[v] || (() => {}))(); }
             else if (e.target.id === 'swsAlign') { if (e.target.value && S.sk.align(e.target.value)) say(''); e.target.value = ''; }

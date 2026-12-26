@@ -22,6 +22,7 @@
 
 - **Draw a Scheme**: the drawing tools plus arrows, plus signs, text, group labels on bonds (CO₂Me, OTBS), colours and rotation by a typed angle. Reads the roles, compound numbers, equiv and conditions, and **fills the reaction table**. Copy and paste with ChemDraw as CDXML; open and save `.cdxml`. Inserted as a sharp picture that opens again with **✎ Edit**.
 - **Scheme tools, batch 1** (closer to ChemDraw): eight arrow types including curved electron-pushing arrows, chain tool, brackets with labels, boxes, lone pairs, bold / hollow wedge / wavy / dashed / dative bonds, align and space evenly, italic text.
+- **Scheme tools, batch 3**: TLC plate with lanes and Rf, tables, orbitals (p, s, sp³, d), mass-fragmentation cuts with exact masses, atom-to-atom mapping, numbered arrows, fonts, plain lines and ovals, Contract to label, adamantane and norbornane templates.
 - **Scheme tools, batch 2**: templates (chair, heteroaromatic rings, L-amino acids and sugars with correct stereo), show R/S, Expand label, Group / Ungroup, Bring to front / Send to back, text size.
 - **Better ChemDraw import** (tested on a ChemDraw 21 file): nicknames, reagents typed as labels, mmol as the scale, temperature ranges, the document's line width and label size.
 - **Picture size** in % or px with an aspect-ratio lock and **Reset**.
