@@ -59,8 +59,15 @@ Open chains up to 40 carbons; aromatic, saturated and partly hydrogenated hetero
 | --- | --- |
 | **Arrow** | Drag from tail to head (15° steps; <kbd>Shift</kbd>: any angle). A click makes a standard arrow. |
 | **Plus** | Click to place a plus sign. |
-| **Text** | Click and type. Numbers after a letter become subscripts (CH2Cl2 → CH₂Cl₂); `**3a**` is bold. <kbd>Enter</kbd> keeps, <kbd>Shift</kbd>+<kbd>Enter</kbd> new line; double-click to edit. |
+| **Text** | Click and type. Numbers after a letter become subscripts (CH2Cl2 → CH₂Cl₂); `**3a**` is bold, `*n*-Bu` italic. <kbd>Enter</kbd> keeps, <kbd>Shift</kbd>+<kbd>Enter</kbd> new line; double-click to edit. |
 | **R** (label) | Click a bond end and type a group (CO2Me, OTBS, NHBoc). Written as in ChemDraw (MeO₂C on the left) and counted in the formula. |
+| **Arrow type** | Arrow, dashed, equilibrium, resonance, retrosynthetic, no reaction, curved (2 e⁻), curved (1 e⁻, fishhook). Double-click a curved arrow to bend it the other way. |
+| **Chain** | Drag from an atom or empty space; the bond count follows the drag (<kbd>Shift</kbd>: zigzag to the other side). |
+| **Brackets** `[ ]` `( )` | Drag around a structure; double-click a bracket to write its label (n, ‡, +). |
+| **Box** | Drag to frame part of the scheme, solid or dashed. Click a box at its edge to select it. |
+| **Lone pair** | Click an atom to add a pair of dots, up to three (<kbd>Shift</kbd>: remove one). |
+| **Bond style** | Bold, hollow wedge, wavy, dashed or dative: pick it, then click a bond (again for plain). |
+| **Align…** | Lines up the selected structures and objects (edges, centres, middles) or spaces them evenly. |
 
 - **Rotate**: select (lasso; double-click = a whole structure), then type an angle and click ↺ / ↻, use ±15°, or drag the blue handle (<kbd>Shift</kbd>: 15° steps). Text stays upright.
 - **Colour**: select atoms, bonds, a part or a whole structure, arrows or text, then a swatch or **Custom…**. The default swatch prints black.
@@ -76,7 +83,9 @@ Open chains up to 40 carbons; aromatic, saturated and partly hydrogenated hetero
 | **To ChemDraw** | <kbd>Ctrl</kbd>+<kbd>C</kbd> in the drawing (nothing selected = all) or **Copy for ChemDraw**, then <kbd>Ctrl</kbd>+<kbd>V</kbd> in ChemDraw. |
 | **Files** | **Open .cdxml / .mol…** and **Save as .cdxml**. Save a `.cdx` as `.cdxml` in ChemDraw first. |
 
-A plain <kbd>Ctrl</kbd>+<kbd>C</kbd> in ChemDraw gives the browser only a picture; the sketcher says so. Other ChemDraw objects (brackets, curves, shapes) are left out and counted in the message.
+- A plain <kbd>Ctrl</kbd>+<kbd>C</kbd> in ChemDraw gives the browser only a picture (browsers cannot read ChemDraw's own clipboard format); the sketcher says so.
+- Read from ChemDraw: nicknames and labels (Me, OTBS), bond styles, every arrow type above (curved arrows as arcs), brackets, rectangles, coloured parts, bold / italic / sub- / superscript text, and the document's style (line width, label size, bond length) for the SI picture. Reagents typed as labels ("Et₃N (1.0 equiv)") become text; "(10 mmol)" under the starting material sets the scale.
+- Not read (counted in the message): free curves, orbitals, TLC plates, tables and other drawing objects. Lone pairs and bracket labels are not sent back to ChemDraw.
 
 ## Pictures and figures
 

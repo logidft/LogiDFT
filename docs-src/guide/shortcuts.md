@@ -55,6 +55,9 @@ On a Mac, use <kbd>⌘</kbd> for <kbd>Ctrl</kbd>.
 | <kbd>Shift</kbd>+drag the rotation handle | Rotate in 15° steps |
 | <kbd>Ctrl</kbd>+<kbd>C</kbd> (nothing selected) | Copy the whole scheme as CDXML for ChemDraw |
 | <kbd>Ctrl</kbd>+<kbd>V</kbd> | Paste CDXML, MOL text or SMILES |
+| <kbd>Shift</kbd>+drag the Chain tool | Zigzag to the other side |
+| <kbd>Shift</kbd>+click with Lone pair | Remove a lone pair |
+| Double-click a curved arrow / a bracket | Bend it the other way / write its label |
 
 ## Job Doctor
 
