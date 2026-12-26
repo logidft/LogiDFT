@@ -12,7 +12,8 @@
 
 - **Start screen**: the app opens on four workspace cards (Builder, Analyse, Job Doctor, SI Writer); pick one to begin. Click the LogiDFT logo at the top left to come back to it, or press <kbd>Esc</kbd> to close it (at launch that opens Analyse). Dropping files on it opens them as before.
 - **SI Writer: HPLC Traces section in a new SI**: a new SI starts with its own **HPLC Traces** section after the NMR spectra, as an imported SI with HPLC traces already did. Saved projects open unchanged.
-- **SI Writer: undo and redo**: Undo / Redo buttons and Ctrl+Z / Ctrl+Y for every change, typing grouped into one step, the last 100 steps kept.
+- **SI Writer: undo and redo**: Undo / Redo arrows in the preview header and Ctrl+Z / Ctrl+Y for every change, typing grouped into one step, the last 100 steps kept.
+- **Ctrl+S in every workspace**: saves the project in Analyse and SI Writer, opens Save as… in the Builder and saves the report in the Job Doctor (it used to open the browser's own "Save page" in SI Writer and the Builder).
 - **SI Writer: edit on the page**: double-click a title, sub-heading, paragraph or procedure on the page and type there; bold, italic, sub- and superscripts and the compound / reference / product links are kept.
 - **SI Writer: numbering check**: compound numbers out of order within a number (3c before 3b) are flagged, and missing letters (3d between 3c and 3e) noted.
 - **Fix:** the "dr determined by" field was not written; it now follows the dr in the product clause (4:1 dr by crude ¹H NMR).

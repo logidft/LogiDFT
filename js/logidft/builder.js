@@ -1259,6 +1259,13 @@ ${plan && plan.ring ? '<div class="bhint">The rest of the molecule is relaxed au
         }
     }
 
+    // Ctrl+S in the Builder: Save as… (the structure or input file)
+    doc.addEventListener('keydown', e => {
+        if (!(e.ctrlKey || e.metaKey) || e.altKey || e.key.toLowerCase() !== 's') return;
+        const app = $('#app'); if (!app || app.dataset.mode !== 'builder') return;
+        e.preventDefault(); e.stopPropagation();
+        const b = doc.querySelector('#bHdr [data-b="save"]'); if (b) b.click();
+    }, true);
     doc.addEventListener('click', e => {
         const b = e.target.closest && e.target.closest('.modesw [data-mode]');
         if (b) setMode(b.dataset.mode);

@@ -11,8 +11,10 @@
 .app[data-mode=siwriter] .swhdr{display:flex}
 .swhdr .tb{border:1px solid transparent}
 .swhdr .tb:hover{background:var(--bg5)}
-.swhdr .tb:disabled{opacity:.45;cursor:default;background:none}
-.swhdr .sw-hsep{width:1px;height:18px;background:var(--ln);margin:0 4px;flex:none}
+.sw-ctb .sw-hsep{width:1px;height:18px;background:var(--sw-line);margin:0 6px;flex:none;display:inline-block;vertical-align:middle}
+.sw-ctb .sw-ur{padding:0 7px}
+.sw-ctb .sw-ur .ic{width:15px;height:15px;vertical-align:-3px}
+.sw-ctb .sw-ur:disabled{opacity:.4;cursor:default}
 .swhdr .swt{font:12px var(--mono);color:var(--tx2);padding:0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:min(46vw,calc(100vw - 760px))}   /* leaves room for the top-bar icons on narrow windows */
 
 .swmain{display:grid;grid-template-columns:minmax(220px,286px) minmax(0,1fr) minmax(320px,420px);min-height:0;min-width:0;background:var(--bg0);color:var(--tx)}

@@ -84,7 +84,7 @@
     }
     const undo = () => histApply(false), redo = () => histApply(true);
     function histButtons() {
-        const u = $('#swHdr [data-sw="undo"]'), r = $('#swHdr [data-sw="redo"]'); if (!u || !r) return;
+        const u = $('#siwMain [data-sw="undo"]'), r = $('#siwMain [data-sw="redo"]'); if (!u || !r) return;
         const lu = H.undo.length ? H.undo[H.undo.length - 1].label : (H.timer ? H.label || 'typing' : ''), lr = H.redo.length ? H.redo[H.redo.length - 1].label : '';
         u.disabled = !H.undo.length && !H.timer; r.disabled = !H.redo.length;
         u.title = lu ? `Undo: ${lu} (Ctrl+Z)` : 'Undo (Ctrl+Z)'; r.title = lr ? `Redo: ${lr} (Ctrl+Y)` : 'Redo (Ctrl+Y)';
@@ -138,6 +138,7 @@
   </aside>
   <section class="sw-col sw-mid" aria-label="Page preview">
     <div class="sw-ctb">
+      <button type="button" class="sw-bt sm sw-ur" data-sw="undo" title="Undo (Ctrl+Z)" aria-label="Undo" disabled><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5M4 9h10a6 6 0 010 12h-3"/></svg></button><button type="button" class="sw-bt sm sw-ur" data-sw="redo" title="Redo (Ctrl+Y)" aria-label="Redo" disabled><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 14l5-5-5-5M20 9H10a6 6 0 000 12h3"/></svg></button><span class="sw-hsep" aria-hidden="true"></span>
       <button type="button" class="sw-bt sm" data-sw="zoom-out" title="Zoom out (Ctrl + mouse wheel)" aria-label="Zoom out">−</button><span id="swZoom" class="sw-mini">100%</span><button type="button" class="sw-bt sm" data-sw="zoom-in" title="Zoom in (Ctrl + mouse wheel)" aria-label="Zoom in">+</button>
       <button type="button" class="sw-bt sm" data-sw="zoom-fit" title="Fit the page width">Fit</button>
       <span class="r"><span id="swPageInfo" class="sw-mini"></span><button type="button" class="sw-bt sm" data-sw="page-prev" title="Previous page" aria-label="Previous page">◀</button><button type="button" class="sw-bt sm" data-sw="page-next" title="Next page" aria-label="Next page">▶</button></span>
@@ -2096,7 +2097,7 @@
         const main = $('#siwMain');
         main.addEventListener('click', e => {
             const a = e.target.closest('[data-sw]');
-            if (a && ACT[a.dataset.sw]) { e.preventDefault(); if (H.timer) histCapture(); histLabelFrom(a); ACT[a.dataset.sw](a); return; }
+            if (a && ACT[a.dataset.sw]) { e.preventDefault(); if (!/^(undo|redo)$/.test(a.dataset.sw)) { if (H.timer) histCapture(); histLabelFrom(a); } ACT[a.dataset.sw](a); return; }
             const tab = e.target.closest('[data-tab]');
             if (tab) { S.tab = tab.dataset.tab; renderInspector(); markPreviewSelection(false); markStyleElement(); return; }
             const jmp = e.target.closest('[data-jump]');
@@ -2289,7 +2290,9 @@
         // Ctrl+Z / Ctrl+Y (Ctrl+Shift+Z): inside a text box the browser's own undo works on that box first
         doc.addEventListener('keydown', e => {
             if (!(e.ctrlKey || e.metaKey) || e.altKey || $('#siwMain').hidden) return;
-            const k = e.key.toLowerCase(); if (k !== 'z' && k !== 'y') return;
+            const k = e.key.toLowerCase();
+            if (k === 's') { e.preventDefault(); if (S.editing) endEdit(true); saveProject(); return; }   // Ctrl+S: Save Project, as in Analyse
+            if (k !== 'z' && k !== 'y') return;
             const t = e.target; if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
             if ([...doc.querySelectorAll('.swd-ov, .sw-modal')].some(x => !x.hidden && x.offsetParent)) return;
             e.preventDefault(); if (k === 'y' || e.shiftKey) redo(); else undo();

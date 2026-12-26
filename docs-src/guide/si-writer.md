@@ -48,7 +48,7 @@ Double-click a section title, sub-heading, paragraph, general procedure or compo
 
 ## Undo and redo
 
-**Undo** and **Redo** in the top bar, or **Ctrl+Z** and **Ctrl+Y**, take back any change: typing, deleting a compound, section or spectrum, moving blocks, fixes from the Checks tab, settings and edits on the page. A burst of typing in one field is one step; hover over Undo to see what it will undo. The last 100 steps are kept until another project is opened. Inside a text box, Ctrl+Z first undoes typing in that box.
+**Undo** and **Redo** (the arrows at the left of the preview header), or **Ctrl+Z** and **Ctrl+Y**, take back any change: typing, deleting a compound, section or spectrum, moving blocks, fixes from the Checks tab, settings and edits on the page. A burst of typing in one field is one step; hover over Undo to see what it will undo. The last 100 steps are kept until another project is opened. Inside a text box, Ctrl+Z first undoes typing in that box.
 
 ## Spectra
 

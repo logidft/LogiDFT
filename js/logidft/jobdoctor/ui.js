@@ -520,6 +520,7 @@ ${ends ? `<ul class="jd-ends">${ends}</ul>` : ''}`;
         const t = e.target, typing = t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
         const mod = e.ctrlKey || e.metaKey;
         if (mod && e.key.toLowerCase() === 'o') { e.preventDefault(); $('#jdFile').click(); return; }
+        if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); ACT.report(); return; }   // Ctrl+S: Save Report (the Job Doctor has no project file)
         if (typing) { if (e.key === 'Enter' && /^jdA[12]$/.test(t.id)) { e.preventDefault(); ACT.verify(); } return; }
         if (t && t.id === 'jdDz' && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); ACT.add(); return; }
         if (mod || e.altKey || doc.querySelector('dialog[open]')) return;

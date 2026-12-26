@@ -15,6 +15,7 @@ On a Mac, use <kbd>⌘</kbd> for <kbd>Ctrl</kbd>.
 | Keys | Action |
 | --- | --- |
 | <kbd>Ctrl</kbd>+<kbd>V</kbd> | Paste a structure (MOL, SMILES or CDXML text, e.g. from ChemDraw) |
+| <kbd>Ctrl</kbd>+<kbd>S</kbd> | Save as… (the structure or input file) |
 | <kbd>Ctrl</kbd>+<kbd>C</kbd> / <kbd>Ctrl</kbd>+<kbd>X</kbd> | Copy / cut the selection as MOL text |
 | <kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd> | Undo / redo (also for 3D edits, with the pointer over the 3D view) |
 | <kbd>Del</kbd> | Delete the atoms picked in 3D |
@@ -36,6 +37,9 @@ The 3D keys work with the pointer over the 3D view, not while typing in a field.
 
 | Keys | Action |
 | --- | --- |
+| <kbd>Ctrl</kbd>+<kbd>S</kbd> | Save Project (`.json`) |
+| <kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd> | Undo / redo (inside a text box, its own typing first) |
+| Double-click on the page | Edit a title, sub-heading, paragraph or procedure there (<kbd>Enter</kbd> keeps, <kbd>Esc</kbd> drops) |
 | <kbd>Ctrl</kbd>+<kbd>K</kbd> | Search compounds, data and text |
 | <kbd>Ctrl</kbd>+<kbd>V</kbd> | Paste a spectrum picture into the selected compound |
 | <kbd>Ctrl</kbd>+mouse wheel | Zoom the pages in or out, around the pointer (a trackpad pinch works too) |
@@ -44,5 +48,6 @@ The 3D keys work with the pointer over the 3D view, not while typing in a field.
 
 | Keys | Action |
 | --- | --- |
+| <kbd>Ctrl</kbd>+<kbd>S</kbd> | Save Report |
 | <kbd>Ctrl</kbd>+<kbd>O</kbd> | Add logs |
 | <kbd>↑</kbd> / <kbd>↓</kbd> | Previous / next job |
