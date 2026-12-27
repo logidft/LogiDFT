@@ -526,3 +526,18 @@ dialog.swc[open]{display:flex}
 .swc .swc-props .sws-tab td{border-top:1px solid #e9ecf0}.swc .swc-props .sws-tab tr:first-child td{border-top:0}
 .swc .swc-dd.swc-props button.sw-bt{width:auto;display:inline-flex;justify-content:center;border:1px solid #c5c9d1;border-radius:4px;background:#fff;padding:5px 12px;color:#1f2328}
 .swc .swc-dd.swc-props button.sw-bt:hover{background:#dbe5fb;color:#1f2328}
+/* Document Settings dialog (ChemDraw-style light panel, independent of app theme) */
+dialog.swc-doc{width:min(440px,94vw);background:#fff;color:#1f2328;border:1px solid #c5c9d1;box-shadow:0 18px 50px rgba(15,23,42,.35)}
+dialog.swc-doc h3{margin:0 0 10px;color:#111}
+.swc-doc-b{max-height:60vh;overflow:auto;padding-right:4px}
+.swc-doc .swc-sec{margin:12px 0 5px;font-size:11px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:#5b6472}
+.swc-doc .swc-sec:first-child{margin-top:0}
+.swc-doc .swc-dg{display:grid;grid-template-columns:1fr 1fr;gap:6px 16px}
+.swc-doc .swc-df{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12.5px;color:#1f2328;min-height:24px}
+.swc-doc .swc-df>span:first-child{color:#3b434e;white-space:nowrap}
+.swc-doc .swc-df input[type=number]{width:78px;padding:3px 6px;border:1px solid #c5c9d1;border-radius:4px;font:inherit;text-align:right}
+.swc-doc .swc-df input[type=checkbox]{width:16px;height:16px}
+.swc-doc .swc-df select{padding:3px 6px;border:1px solid #c5c9d1;border-radius:4px;font:inherit;background:#fff}
+.swc-doc .swc-spx{display:flex;align-items:center;gap:6px}
+.swc-doc .swc-spx label{display:flex;align-items:center;gap:4px;color:#3b434e}
+.swc-doc .dlg-btns{display:flex;align-items:center;gap:8px;margin-top:14px}

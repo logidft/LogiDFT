@@ -554,8 +554,10 @@
             const x0 = this.mx(d.px), y0 = this.my(d.py), x1 = this.mx(d.cur[0]), y1 = this.my(d.cur[1]), L = Math.hypot(x1 - x0, y1 - y0);
             const n = Math.min(40, Math.round(L / 0.866)); if (n < 1) return [];
             let ang = Math.atan2(y1 - y0, x1 - x0); ang = Math.round(ang / (30 * RAD)) * 30 * RAD;
-            const ux = Math.cos(ang), uy = Math.sin(ang), side = d.shift ? 1 : -1, vx = -uy * side, vy = ux * side;
-            const P = []; for (let k = 0; k <= n; k++) P.push([x0 + ux * 0.866 * k + (k % 2 ? vx * 0.5 : 0), y0 + uy * 0.866 * k + (k % 2 ? vy * 0.5 : 0)]);
+            const chainA = (this.mol.style && this.mol.style.chain || 120) * RAD, half = (Math.PI - chainA) / 2;   // the zigzag half-angle from the chain angle
+            const ux = Math.cos(ang), uy = Math.sin(ang), side = d.shift ? 1 : -1;
+            const P = [[x0, y0]]; let px = x0, py = y0, dir = ang - half * side;
+            for (let k = 1; k <= n; k++) { px += Math.cos(dir); py += Math.sin(dir); P.push([px, py]); dir = (k % 2 ? ang + half * side : ang - half * side); }
             return P;
         }
         /** Mass fragmentation: a cut across bond j with the formula and exact mass of each side (H as in the whole molecule). */
@@ -1410,6 +1412,41 @@
 
         // -------------------------------------------------------- picture for the SI
         /** The drawing as a PNG on white, one bond = 14.4 pt: { canvas, w, h } with w, h in points. */
+        /** The drawing as an SVG string at print sizes (one bond = the document bond length in pt). Vector, editable in Illustrator. */
+        toSVG() {
+            if (!this.mol.atoms.length && !this.O().length) return null;
+            const [x0, y0, x1, y1] = this.extent(), m = 0.5, S = this._bond() * EXPORT_K;
+            const W = (x1 - x0 + 2 * m) * S, H = (y1 - y0 + 2 * m) * S, K = EXPORT_K;
+            const esc2 = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+            const keep = { cv: this.cv, ctx: this.ctx, _real: this._real, W: this.W, H: this.H, dpr: this.dpr, scale: this.scale, ox: this.ox, oy: this.oy, theme: this.theme, hover: this.hover, sel: this.sel, osel: this.osel, drag: this.drag };
+            const out = [];
+            // a 2D context that records strokes, fills and text as SVG instead of painting
+            const rec = {
+                _st: {}, strokeStyle: '#000', fillStyle: '#000', lineWidth: 1, globalAlpha: 1, font: '10px Arial', textAlign: 'left', textBaseline: 'alphabetic', lineCap: 'round', lineJoin: 'round', _p: [],
+                setTransform() {}, save() { this._stk = this._stk || []; this._stk.push(Object.assign({}, this._cur())); }, restore() { if (this._stk && this._stk.length) Object.assign(this, this._stk.pop()); },
+                _cur() { return { strokeStyle: this.strokeStyle, fillStyle: this.fillStyle, lineWidth: this.lineWidth, globalAlpha: this.globalAlpha, font: this.font, textAlign: this.textAlign, textBaseline: this.textBaseline, lineCap: this.lineCap, lineJoin: this.lineJoin, _dash: this._dash }; },
+                beginPath() { this._p = []; }, moveTo(x, y) { this._p.push('M' + x.toFixed(2) + ' ' + y.toFixed(2)); }, lineTo(x, y) { this._p.push('L' + x.toFixed(2) + ' ' + y.toFixed(2)); },
+                quadraticCurveTo(cx, cy, x, y) { this._p.push('Q' + cx.toFixed(2) + ' ' + cy.toFixed(2) + ' ' + x.toFixed(2) + ' ' + y.toFixed(2)); }, bezierCurveTo(a, b2, c, d, x, y) { this._p.push('C' + [a, b2, c, d, x, y].map(v => v.toFixed(2)).join(' ')); },
+                arc(x, y, r, a0, a1) { this._p.push(`M${(x + r).toFixed(2)} ${y.toFixed(2)}A${r.toFixed(2)} ${r.toFixed(2)} 0 1 1 ${(x - r).toFixed(2)} ${y.toFixed(2)}A${r.toFixed(2)} ${r.toFixed(2)} 0 1 1 ${(x + r).toFixed(2)} ${y.toFixed(2)}`); },
+                ellipse(x, y, rx, ry) { this._p.push(`M${(x + rx).toFixed(2)} ${y.toFixed(2)}A${rx.toFixed(2)} ${ry.toFixed(2)} 0 1 1 ${(x - rx).toFixed(2)} ${y.toFixed(2)}A${rx.toFixed(2)} ${ry.toFixed(2)} 0 1 1 ${(x + rx).toFixed(2)} ${y.toFixed(2)}`); },
+                rect(x, y, w, h) { this._p.push(`M${x.toFixed(2)} ${y.toFixed(2)}h${w.toFixed(2)}v${h.toFixed(2)}h${(-w).toFixed(2)}z`); }, roundRect(x, y, w, h) { this.rect(x, y, w, h); },
+                closePath() { this._p.push('Z'); }, setLineDash(d) { this._dash = d && d.length ? d.join(' ') : null; },
+                _dashAttr() { return this._dash ? ` stroke-dasharray="${this._dash}"` : ''; },
+                stroke() { if (this._p.length) out.push(`<path d="${this._p.join(' ')}" fill="none" stroke="${this.strokeStyle}" stroke-width="${this.lineWidth.toFixed(2)}" stroke-linecap="${this.lineCap}" stroke-linejoin="${this.lineJoin}"${this.globalAlpha < 1 ? ` stroke-opacity="${this.globalAlpha}"` : ''}${this._dashAttr()}/>`); },
+                fill() { if (this._p.length) out.push(`<path d="${this._p.join(' ')}" fill="${this.fillStyle}"${this.globalAlpha < 1 ? ` fill-opacity="${this.globalAlpha}"` : ''}/>`); },
+                fillRect(x, y, w, h) { const f = this.fillStyle; if (f === GRID.light || f === BG.light || f === '#ffffff') return; out.push(`<rect x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}" fill="${f}"${this.globalAlpha < 1 ? ` fill-opacity="${this.globalAlpha}"` : ''}/>`); },
+                strokeRect(x, y, w, h) { out.push(`<rect x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}" fill="none" stroke="${this.strokeStyle}" stroke-width="${this.lineWidth.toFixed(2)}"${this._dashAttr()}/>`); },
+                measureText(t) { const fs = parseFloat(this.font) || 10; return { width: String(t).length * fs * 0.55 }; },
+                fillText(t, x, y) { if (!String(t).length) return; const mm = /(italic\s+)?(\d+)?\s*([\d.]+)px\s+(.+)/.exec(this.font) || [], fs = parseFloat(this.font) || 10, wt = /700|bold/.test(this.font) ? ' font-weight="700"' : '', it = /italic/.test(this.font) ? ' font-style="italic"' : ''; const anc = this.textAlign === 'center' ? ' text-anchor="middle"' : this.textAlign === 'right' ? ' text-anchor="end"' : ''; out.push(`<text x="${x.toFixed(2)}" y="${y.toFixed(2)}" font-family="Arial, Helvetica, sans-serif" font-size="${fs.toFixed(1)}"${wt}${it}${anc} fill="${this.fillStyle}"${this.globalAlpha < 1 ? ` fill-opacity="${this.globalAlpha}"` : ''}>${esc2(t)}</text>`); }
+            };
+            try {
+                this.exporting = true;
+                Object.assign(this, { _real: rec, ctx: this._proxy(rec), W, H, dpr: 1, scale: S, ox: (m - x0) * S, oy: (m - y0) * S, theme: 'light', hover: null, sel: new Set(), osel: new Set(), drag: null, exporting: true });
+                this.draw();
+            } finally { this.exporting = false; Object.assign(this, keep); this.draw(); }
+            // viewBox is in export pixels (EXPORT_K per pt); width/height in pt so the file is the real page size
+            return `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" width="${(W / K).toFixed(1)}pt" height="${(H / K).toFixed(1)}pt" viewBox="0 0 ${W.toFixed(1)} ${H.toFixed(1)}"><rect width="100%" height="100%" fill="#ffffff"/>${out.join('')}</svg>\n`;
+        }
         picture() {
             if (!this.mol.atoms.length && !this.O().length) return null;
             const st = this.mol.style, [x0, y0, x1, y1] = this.extent(), m = 0.5, S = ((st && st.bond) || PT_PER_UNIT) * EXPORT_K;
@@ -1961,7 +1998,7 @@
         'charge+': 'Charge: click an atom (Shift: the other sign).', 'charge-': 'Charge: click an atom (Shift: the other sign).', radical: 'Radical: click an atom.', lp: 'Lone pair: click an atom (Shift: remove).', bstyle: 'Bond style: click a bond, or draw a new bond with this style.'
     };
     const MENUS = [
-        ['File', [['new', 'New'], ['open', 'Open .cdxml / .mol…'], ['save', 'Save as .cdxml'], '-', ['copycd', 'Copy for ChemDraw'], ['insert', 'Insert into SI'], '-', ['close', 'Close', 'Esc']]],
+        ['File', [['new', 'New'], ['open', 'Open .cdxml / .mol…'], ['save', 'Save as .cdxml'], ['savesvg', 'Save as SVG'], '-', ['copycd', 'Copy for ChemDraw'], ['copysvg', 'Copy as SVG'], ['insert', 'Insert into SI'], '-', ['docset', 'Document Settings…'], ['close', 'Close', 'Esc']]],
         ['Edit', [['undo', 'Undo', 'Ctrl+Z'], ['redo', 'Redo', 'Ctrl+Y'], '-', ['cut', 'Cut', 'Ctrl+X'], ['copy', 'Copy', 'Ctrl+C'], ['paste', 'Paste', 'Ctrl+V'], ['copycd', 'Copy As CDXML Text'], ['copymol', 'Copy As MOL Text'], '-', ['selall', 'Select All', 'Ctrl+A'], ['del', 'Delete', 'Del'], ['clear', 'Clear the Page']]],
         ['View', [['zin', 'Zoom In', 'Ctrl+wheel'], ['zout', 'Zoom Out'], ['z100', 'Actual Size (100%)'], ['fit', 'Fit to Window'], '-', ['rs', 'Show Stereochemistry (R/S)'], ['nums', 'Show Atom Numbers']]],
         ['Object', [['group', 'Group'], ['ungroup', 'Ungroup'], ['front', 'Bring to Front'], ['back', 'Send to Back'], '-', ['al:left', 'Align Left Edges'], ['al:centre', 'Align Centres'], ['al:right', 'Align Right Edges'], ['al:top', 'Align Tops'], ['al:middle', 'Align Middles'], ['al:bottom', 'Align Bottoms'], ['al:hspace', 'Distribute Horizontally'], ['al:vspace', 'Distribute Vertically'], '-', ['fliph', 'Flip Horizontal'], ['flipv', 'Flip Vertical'], ['rotate', 'Rotate…'], ['scale', 'Scale…'], '-', ['num', 'Number the Arrows'], ['unnum', 'Remove Arrow Numbers']]],
@@ -2085,6 +2122,56 @@
         if (b && f && key !== 'tpl') { const it = f.items.find(x => x[0] === v); if (it && v !== 'pt') b.innerHTML = it[2]; }
         markTool(key); sk.draw();
     }
+    const UNITS = { pt: 1, 'in': 72, cm: 28.3465 };   // points per unit
+    const DOC_DEF = { bond: PT_PER_UNIT, lw: 0.75, bw: 2, mw: 2, hs: 2.7, lab: 10, chain: 120 };
+    function docSettings() {
+        const sk = S.sk, st = sk.mol.style || (sk.mol.style = {});
+        let unit = 'pt';
+        let p2 = $('#swsDocDlg');
+        const val = k => (st[k] !== undefined ? st[k] : DOC_DEF[k]);
+        if (!p2) {
+            p2 = doc.createElement('dialog'); p2.id = 'swsDocDlg'; p2.className = 'dlg swc-doc'; doc.body.appendChild(p2);
+            p2.addEventListener('click', e => { if (e.target.closest('[data-dclose]')) p2.close(); });
+        }
+        const fld = (k, lab) => `<label class="swc-df"><span>${lab}</span><input type="number" step="any" min="0" data-dk="${k}" value="${Math.round(val(k) / UNITS[unit] * 1e4) / 1e4}"></label>`;
+        const render = () => {
+            const spMode = st.sp !== undefined ? (st.spAbs ? 'abs' : 'pct') : 'pct', spPct = Math.round((st.sp !== undefined ? st.sp : 0.18) * 100 * 10) / 10, spAbs = Math.round((st.sp !== undefined ? st.sp : 0.18) * val('bond') / UNITS[unit] * 1e4) / 1e4;
+            p2.innerHTML = `<h3>Document Settings</h3>
+            <div class="swc-doc-b">
+              <div class="swc-sec">Bonds</div>
+              <div class="swc-dg">${fld('bond', 'Fixed length')}
+                <label class="swc-df"><span>Spacing</span><span class="swc-spx"><label><input type="radio" name="spm" value="pct" ${spMode === 'pct' ? 'checked' : ''}> % of length</label><input type="number" step="any" id="swsSpPct" value="${spPct}" ${spMode === 'pct' ? '' : 'disabled'} style="width:60px"></span></label>
+                <label class="swc-df"><span></span><span class="swc-spx"><label><input type="radio" name="spm" value="abs" ${spMode === 'abs' ? 'checked' : ''}> absolute</label><input type="number" step="any" id="swsSpAbs" value="${spAbs}" ${spMode === 'abs' ? '' : 'disabled'} style="width:60px"></span></label>
+                ${fld('lw', 'Line width')}${fld('bw', 'Bold width')}${fld('mw', 'Margin')}${fld('hs', 'Hash')}</div>
+              <div class="swc-sec">Chains</div><div class="swc-dg">${fld('chain', 'Angle (degrees)').replace('data-dk="chain"', 'data-dk="chain" data-noconv="1"')}</div>
+              <div class="swc-sec">Text &amp; labels</div>
+              <div class="swc-dg"><label class="swc-df"><span>Label size</span><input type="number" step="any" min="4" data-dk="lab" data-noconv="1" value="${val('lab')}"></label>
+                <label class="swc-df"><span>Bold labels</span><input type="checkbox" id="swsLabBold" ${st.labBold ? 'checked' : ''}></label>
+                <label class="swc-df"><span>Caption font</span><select id="swsDocFont">${FONTS.map(f => `<option${(sk.font0 || 'Arial') === f ? ' selected' : ''}>${f}</option>`).join('')}</select></label></div>
+              <div class="swc-sec">Indicators</div>
+              <div class="swc-dg"><label class="swc-df"><span>Show stereochemistry (R/S)</span><input type="checkbox" id="swsIndRS" ${sk.showRS ? 'checked' : ''}></label>
+                <label class="swc-df"><span>Show atom numbers</span><input type="checkbox" id="swsIndNum" ${sk.showNums ? 'checked' : ''}></label></div>
+            </div>
+            <div class="dlg-btns"><label class="swc-df" style="margin-right:auto"><span>Units</span><select id="swsDocUnit">${Object.keys(UNITS).map(u => `<option value="${u}"${u === unit ? ' selected' : ''}>${u === 'in' ? 'inches' : u === 'cm' ? 'cm' : 'points'}</option>`).join('')}</select></label><button type="button" class="btn" data-ddef="1">Reset to ACS</button><button type="button" class="btn pri" data-dclose="1">Done</button></div>`;
+        };
+        render();
+        const apply = () => { sk.info = null; sk.commit('style'); };
+        p2.onchange = e => {
+            const t = e.target;
+            if (t.id === 'swsDocUnit') { unit = t.value; render(); return; }
+            if (t.dataset.ddef !== undefined) return;
+            if (t.dataset.dk) { let v = Number(t.value); if (!(v >= 0)) return; if (!t.dataset.noconv) v *= UNITS[unit]; if (t.dataset.dk === 'chain') v = Math.max(30, Math.min(180, v)); st[t.dataset.dk] = Math.round(v * 1e4) / 1e4; apply(); return; }
+            if (t.name === 'spm') { const abs = t.value === 'abs'; st.spAbs = abs || undefined; $('#swsSpPct', p2).disabled = abs; $('#swsSpAbs', p2).disabled = !abs; return; }
+            if (t.id === 'swsSpPct') { st.sp = Math.max(0.02, Math.min(0.4, Number(t.value) / 100)); delete st.spAbs; apply(); return; }
+            if (t.id === 'swsSpAbs') { st.sp = Math.max(0.02, Math.min(0.4, Number(t.value) * UNITS[unit] / val('bond'))); st.spAbs = true; apply(); return; }
+            if (t.id === 'swsLabBold') { sk.setLabelBold(t.checked); return; }
+            if (t.id === 'swsDocFont') { sk.font0 = t.value; sk.setFont(t.value); return; }
+            if (t.id === 'swsIndRS') { sk.showRS = t.checked; sk.draw(); return; }
+            if (t.id === 'swsIndNum') { sk.showNums = t.checked; sk.draw(); return; }
+        };
+        p2.onclick = e => { if (e.target.dataset.ddef !== undefined) { Object.assign(st, { bond: DOC_DEF.bond, lw: DOC_DEF.lw, bw: DOC_DEF.bw, mw: DOC_DEF.mw, hs: DOC_DEF.hs, lab: DOC_DEF.lab, chain: DOC_DEF.chain, sp: 0.12 }); delete st.spAbs; apply(); render(); } else if (e.target.closest('[data-dclose]')) p2.close(); };
+        if (p2.showModal) p2.showModal(); else p2.setAttribute('open', '');
+    }
     function showPT() {
         let p = $('#swsPtDlg');
         if (!p) {
@@ -2186,6 +2273,9 @@
             case 'new': if ((sk.mol.atoms.length || sk.O().length) && !root.confirm('Clear the page? (Undo brings it back.)')) return; sk.clear(); return;
             case 'open': openFile(); return;
             case 'save': if (!sk.mol.atoms.length && !sk.O().length) { say('Draw something first.', true); return; } download((S.opts.fileName || 'scheme') + '.cdxml', toCDXML(sk.part(true)), 'chemical/x-cdxml'); return;
+            case 'savesvg': { if (!sk.mol.atoms.length && !sk.O().length) { say('Draw something first.', true); return; } const svg = sk.toSVG(); if (!svg) { say('Nothing to export.', true); return; } download((S.opts.fileName || 'scheme') + '.svg', svg, 'image/svg+xml'); return; }
+            case 'copysvg': { if (!sk.mol.atoms.length && !sk.O().length) { say('Draw something first.', true); return; } const svg = sk.toSVG(); if (svg) copyText(svg, 'the scheme as SVG'); return; }
+            case 'docset': docSettings(); return;
             case 'copycd': { const part = sk.hasSel() ? sk.part() : sk.part(true); if (!part.atoms.length && !part.objs.length) { say('Draw something first.', true); return; } copyText(toCDXML(part), (sk.hasSel() ? 'the selection' : 'the scheme') + ' as CDXML: paste it into ChemDraw with Ctrl+V'); return; }
             case 'copymol': { const p = sk.hasSel() ? sk.part() : sk.part(true); if (!p.atoms.length) { say('No structure to copy.', true); return; } copyText(C.toMol(p.atoms.map(x => ({ el: x.lab ? 'C' : x.el, x: x.x, y: -x.y, z: 0 })), p.bonds, 'LogiDFT'), 'as MOL text'); return; }
             case 'insert': insert(); return;
