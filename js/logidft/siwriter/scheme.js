@@ -34,6 +34,87 @@
         ['Sugars', [['β-D-Glucopyranose', 'OCC1OC(O)C(O)C(O)C1O', [[2, 'R'], [4, 'R'], [6, 'R'], [8, 'S'], [10, 'S']]], ['β-D-Ribofuranose', 'OCC1OC(O)C(O)C1O', [[2, 'R'], [4, 'R'], [6, 'R'], [8, 'S']]]]]
     ];
     const EXPAND = { Me: 'C', Et: 'CC', nPr: 'CCC', iPr: 'C(C)C', nBu: 'CCCC', tBu: 'C(C)(C)C', Ph: 'c1ccccc1', Bn: 'Cc1ccccc1', OH: 'O', OMe: 'OC', OEt: 'OCC', OPh: 'Oc1ccccc1', OBn: 'OCc1ccccc1', SH: 'S', SMe: 'SC', NH2: 'N', NHMe: 'NC', NMe2: 'N(C)C', NHAc: 'NC(C)=O', NHBoc: 'NC(=O)OC(C)(C)C', NHCbz: 'NC(=O)OCc1ccccc1', CN: 'C#N', NO2: '[N+](=O)[O-]', CF3: 'C(F)(F)F', CHO: 'C=O', Ac: 'C(C)=O', CO2H: 'C(=O)O', CO2Me: 'C(=O)OC', CO2Et: 'C(=O)OCC', CO2tBu: 'C(=O)OC(C)(C)C', CONH2: 'C(N)=O', OAc: 'OC(C)=O', Bz: 'C(=O)c1ccccc1', OBz: 'OC(=O)c1ccccc1', Boc: 'C(=O)OC(C)(C)C', Cbz: 'C(=O)OCc1ccccc1', Ts: 'S(=O)(=O)c1ccc(C)cc1', OTs: 'OS(=O)(=O)c1ccc(C)cc1', Ms: 'S(=O)(=O)C', OMs: 'OS(=O)(=O)C', Tf: 'S(=O)(=O)C(F)(F)F', OTf: 'OS(=O)(=O)C(F)(F)F', SO2Me: 'S(=O)(=O)C', SO2Ph: 'S(=O)(=O)c1ccccc1', TMS: '[Si](C)(C)C', OTMS: 'O[Si](C)(C)C', TBS: '[Si](C)(C)C(C)(C)C', OTBS: 'O[Si](C)(C)C(C)(C)C', TIPS: '[Si](C(C)C)(C(C)C)C(C)C', OTIPS: 'O[Si](C(C)C)(C(C)C)C(C)C', Bpin: 'B1OC(C)(C)C(C)(C)O1', 'B(OH)2': 'B(O)O', PPh2: 'P(c1ccccc1)c1ccccc1', N3: 'N=[N+]=[N-]', OCF3: 'OC(F)(F)F', Cy: 'C1CCCCC1', vinyl: 'C=C', allyl: 'CC=C' };
+    // Offline Name -> Structure: common solvents, reagents, bases/acids and building blocks (public chemistry). SMILES, keys lower-case.
+    const NAMES = {
+        // solvents
+        'water': 'O', 'heavy water': '[2H]O[2H]', 'methanol': 'CO', 'ethanol': 'CCO', 'etoh': 'CCO', 'meoh': 'CO',
+        'isopropanol': 'CC(C)O', 'ipa': 'CC(C)O', 'isopropyl alcohol': 'CC(C)O', '2-propanol': 'CC(C)O', 'n-propanol': 'CCCO', '1-propanol': 'CCCO',
+        'n-butanol': 'CCCCO', '1-butanol': 'CCCCO', 'tert-butanol': 'CC(C)(C)O', 't-buoh': 'CC(C)(C)O', 'tert-butyl alcohol': 'CC(C)(C)O', 'isobutanol': 'CC(C)CO',
+        'ethylene glycol': 'OCCO', 'glycerol': 'OCC(O)CO', 'trifluoroethanol': 'OCC(F)(F)F', 'tfe': 'OCC(F)(F)F', 'hfip': 'OC(C(F)(F)F)C(F)(F)F',
+        'acetone': 'CC(C)=O', 'butanone': 'CCC(C)=O', 'mek': 'CCC(C)=O', 'cyclohexanone': 'O=C1CCCCC1',
+        'dmso': 'CS(C)=O', 'dimethyl sulfoxide': 'CS(C)=O', 'dmf': 'CN(C)C=O', 'dimethylformamide': 'CN(C)C=O', 'dma': 'CN(C)C(C)=O', 'dimethylacetamide': 'CN(C)C(C)=O',
+        'nmp': 'CN1CCCC1=O', 'dmpu': 'O=C1N(C)CCCN1C', 'hmpa': 'O=P(N(C)C)(N(C)C)N(C)C', 'sulfolane': 'O=S1(=O)CCCC1',
+        'thf': 'C1CCOC1', 'tetrahydrofuran': 'C1CCOC1', '2-methyltetrahydrofuran': 'CC1CCCO1', '2-metthf': 'CC1CCCO1', 'me-thf': 'CC1CCCO1',
+        'dioxane': 'C1COCCO1', '1,4-dioxane': 'C1COCCO1', 'dme': 'COCCOC', 'glyme': 'COCCOC', 'dimethoxyethane': 'COCCOC', 'diglyme': 'COCCOCCOC',
+        'diethyl ether': 'CCOCC', 'ether': 'CCOCC', 'et2o': 'CCOCC', 'diethylether': 'CCOCC', 'mtbe': 'COC(C)(C)C', 'cpme': 'COC1CCCC1', 'diisopropyl ether': 'CC(C)OC(C)C',
+        'dcm': 'ClCCl', 'dichloromethane': 'ClCCl', 'methylene chloride': 'ClCCl', 'chloroform': 'ClC(Cl)Cl', 'carbon tetrachloride': 'ClC(Cl)(Cl)Cl', 'ccl4': 'ClC(Cl)(Cl)Cl',
+        'dce': 'ClCCCl', '1,2-dichloroethane': 'ClCCCl', 'chlorobenzene': 'Clc1ccccc1', 'o-dichlorobenzene': 'Clc1ccccc1Cl', 'odcb': 'Clc1ccccc1Cl',
+        'acetonitrile': 'CC#N', 'mecn': 'CC#N', 'acn': 'CC#N', 'benzonitrile': 'N#Cc1ccccc1',
+        'ethyl acetate': 'CCOC(C)=O', 'etoac': 'CCOC(C)=O', 'methyl acetate': 'COC(C)=O', 'isopropyl acetate': 'CC(C)OC(C)=O', 'butyl acetate': 'CCCCOC(C)=O',
+        'benzene': 'c1ccccc1', 'toluene': 'Cc1ccccc1', 'xylene': 'Cc1ccccc1C', 'o-xylene': 'Cc1ccccc1C', 'm-xylene': 'Cc1cccc(C)c1', 'p-xylene': 'Cc1ccc(C)cc1', 'mesitylene': 'Cc1cc(C)cc(C)c1',
+        'pentane': 'CCCCC', 'hexane': 'CCCCCC', 'n-hexane': 'CCCCCC', 'heptane': 'CCCCCCC', 'octane': 'CCCCCCCC', 'cyclohexane': 'C1CCCCC1', 'cyclopentane': 'C1CCCC1', 'methylcyclohexane': 'CC1CCCCC1',
+        'pyridine': 'c1ccncc1', 'lutidine': 'Cc1cccc(C)n1', '2,6-lutidine': 'Cc1cccc(C)n1', 'collidine': 'Cc1cc(C)nc(C)c1', 'quinoline': 'c1ccc2ncccc2c1',
+        'acetic acid': 'CC(=O)O', 'aor': 'CC(=O)O', 'acetic anhydride': 'CC(=O)OC(C)=O', 'ac2o': 'CC(=O)OC(C)=O', 'formic acid': 'OC=O', 'propionic acid': 'CCC(=O)O',
+        'trifluoroacetic acid': 'OC(=O)C(F)(F)F', 'tfa': 'OC(=O)C(F)(F)F', 'trifluoroacetic anhydride': 'O=C(OC(=O)C(F)(F)F)C(F)(F)F', 'tfaa': 'O=C(OC(=O)C(F)(F)F)C(F)(F)F',
+        'nitromethane': 'C[N+](=O)[O-]', 'nitrobenzene': 'O=[N+]([O-])c1ccccc1', 'carbon disulfide': 'S=C=S', 'cs2': 'S=C=S', 'petroleum ether': 'CCCCCC', 'pet ether': 'CCCCCC',
+        // amine bases
+        'triethylamine': 'CCN(CC)CC', 'et3n': 'CCN(CC)CC', 'tea': 'CCN(CC)CC', 'nmm': 'CN1CCOCC1', 'n-methylmorpholine': 'CN1CCOCC1', 'morpholine': 'C1COCCN1', 'piperidine': 'C1CCNCC1', 'pyrrolidine': 'C1CCNC1',
+        'diisopropylethylamine': 'CCN(C(C)C)C(C)C', 'dipea': 'CCN(C(C)C)C(C)C', "hunig's base": 'CCN(C(C)C)C(C)C', 'hunigs base': 'CCN(C(C)C)C(C)C',
+        'dbu': 'C1CCC2=NCCCN2CC1', 'dabco': 'C1CN2CCN1CC2', 'dmap': 'CN(C)c1ccncc1', 'dimethylaminopyridine': 'CN(C)c1ccncc1', 'tmeda': 'CN(C)CCN(C)C', 'imidazole': 'c1c[nH]cn1',
+        'aniline': 'Nc1ccccc1', 'benzylamine': 'NCc1ccccc1', 'diethylamine': 'CCNCC', 'dimethylamine': 'CNC', 'methylamine': 'CN', 'ethylenediamine': 'NCCN', 'tert-butylamine': 'CC(C)(C)N',
+        // acids / mineral
+        'hydrochloric acid': 'Cl', 'hcl': 'Cl', 'sulfuric acid': 'OS(=O)(=O)O', 'h2so4': 'OS(=O)(=O)O', 'nitric acid': 'O[N+](=O)[O-]', 'hno3': 'O[N+](=O)[O-]',
+        'phosphoric acid': 'OP(=O)(O)O', 'h3po4': 'OP(=O)(O)O', 'methanesulfonic acid': 'CS(=O)(=O)O', 'msoh': 'CS(=O)(=O)O', 'p-toluenesulfonic acid': 'Cc1ccc(S(=O)(=O)O)cc1', 'tsoh': 'Cc1ccc(S(=O)(=O)O)cc1', 'triflic acid': 'OS(=O)(=O)C(F)(F)F', 'tfoh': 'OS(=O)(=O)C(F)(F)F',
+        // inorganic reagents / salts (neutral / covalent forms)
+        'hydrogen peroxide': 'OO', 'h2o2': 'OO', 'bromine': 'BrBr', 'br2': 'BrBr', 'iodine': 'II', 'i2': 'II', 'chlorine': 'ClCl',
+        'thionyl chloride': 'O=S(Cl)Cl', 'socl2': 'O=S(Cl)Cl', 'sulfuryl chloride': 'O=S(=O)(Cl)Cl', 'so2cl2': 'O=S(=O)(Cl)Cl', 'oxalyl chloride': 'O=C(Cl)C(=O)Cl',
+        'phosphorus tribromide': 'BrP(Br)Br', 'pbr3': 'BrP(Br)Br', 'phosphorus trichloride': 'ClP(Cl)Cl', 'pcl3': 'ClP(Cl)Cl', 'phosphoryl chloride': 'O=P(Cl)(Cl)Cl', 'pocl3': 'O=P(Cl)(Cl)Cl', 'phosphorus pentachloride': 'ClP(Cl)(Cl)(Cl)Cl', 'pcl5': 'ClP(Cl)(Cl)(Cl)Cl',
+        'boron trifluoride': 'FB(F)F', 'bf3': 'FB(F)F', 'bf3 etherate': 'CCOCC.FB(F)F', 'titanium tetrachloride': 'Cl[Ti](Cl)(Cl)Cl', 'ticl4': 'Cl[Ti](Cl)(Cl)Cl', 'tin tetrachloride': 'Cl[Sn](Cl)(Cl)Cl', 'aluminium chloride': 'Cl[Al](Cl)Cl', 'alcl3': 'Cl[Al](Cl)Cl',
+        'trimethylsilyl chloride': 'C[Si](C)(C)Cl', 'tmscl': 'C[Si](C)(C)Cl', 'tbscl': 'CC(C)(C)[Si](C)(C)Cl', 'tbsotf': 'CC(C)(C)[Si](C)(C)OS(=O)(=O)C(F)(F)F', 'tmsotf': 'C[Si](C)(C)OS(=O)(=O)C(F)(F)F', 'tms triflate': 'C[Si](C)(C)OS(=O)(=O)C(F)(F)F', 'tipscl': 'CC(C)[Si](C(C)C)(C(C)C)Cl', 'tmsch n2': 'C[Si](C)(C)[CH-]=[N+]=[N-]',
+        'tosyl chloride': 'Cc1ccc(S(=O)(=O)Cl)cc1', 'tscl': 'Cc1ccc(S(=O)(=O)Cl)cc1', 'p-toluenesulfonyl chloride': 'Cc1ccc(S(=O)(=O)Cl)cc1', 'mesyl chloride': 'CS(=O)(=O)Cl', 'mscl': 'CS(=O)(=O)Cl', 'methanesulfonyl chloride': 'CS(=O)(=O)Cl', 'triflic anhydride': 'O=S(=O)(OS(=O)(=O)C(F)(F)F)C(F)(F)F', 'tf2o': 'O=S(=O)(OS(=O)(=O)C(F)(F)F)C(F)(F)F',
+        // oxidants
+        'mcpba': 'OOC(=O)c1cccc(Cl)c1', 'm-cpba': 'OOC(=O)c1cccc(Cl)c1', 'dess-martin periodinane': 'CC(=O)OI1(OC(C)=O)(OC(C)=O)OC(=O)c2ccccc21', 'dmp': 'CC(=O)OI1(OC(C)=O)(OC(C)=O)OC(=O)c2ccccc21', 'ibx': 'O=C1OI(O)(=O)c2ccccc21',
+        'ddq': 'N#CC1=C(Cl)C(=O)C(Cl)=C(C#N)C1=O', 'tempo': 'CC1(C)CCCC(C)(C)N1[O]', 'oxone': 'O=S(=O)(O)OO', 'tbhp': 'CC(C)(C)OO', 'tert-butyl hydroperoxide': 'CC(C)(C)OO', 'pcc': 'O=Cl(=O)=O', 'selectfluor': 'F[N+]12CC[N+](CCl)(CC1)CC2', 'nfsi': 'O=S(=O)(c1ccccc1)N(F)S(=O)(=O)c1ccccc1', 'dast': 'CCN(CC)S(F)(F)F',
+        'nbs': 'O=C1CCC(=O)N1Br', 'n-bromosuccinimide': 'O=C1CCC(=O)N1Br', 'ncs': 'O=C1CCC(=O)N1Cl', 'n-chlorosuccinimide': 'O=C1CCC(=O)N1Cl', 'nis': 'O=C1CCC(=O)N1I', 'n-iodosuccinimide': 'O=C1CCC(=O)N1I',
+        // reductants
+        'sodium borohydride': '[BH4-].[Na+]', 'nabh4': '[BH4-].[Na+]', 'lithium aluminium hydride': '[AlH4-].[Li+]', 'lialh4': '[AlH4-].[Li+]', 'lah': '[AlH4-].[Li+]',
+        'sodium cyanoborohydride': '[Na+].[BH3]C#N', 'nabh3cn': '[Na+].[BH3]C#N', 'sodium triacetoxyborohydride': 'CC(=O)O[BH-](OC(C)=O)OC(C)=O.[Na+]', 'nabh(oac)3': 'CC(=O)O[BH-](OC(C)=O)OC(C)=O.[Na+]', 'dibal': '[AlH]([CH2]C(C)C)CC(C)C', 'dibal-h': '[AlH]([CH2]C(C)C)CC(C)C',
+        'borane': 'B', 'bh3': 'B', 'bh3-thf': 'B.C1CCOC1', 'pinacolborane': 'B1OC(C)(C)C(C)(C)O1', 'hbpin': 'B1OC(C)(C)C(C)(C)O1', 'catecholborane': 'B1Oc2ccccc2O1', 'b2pin2': 'CC1(C)OB(B2OC(C)(C)C(C)(C)O2)OC1(C)C', 'bis(pinacolato)diboron': 'CC1(C)OB(B2OC(C)(C)C(C)(C)O2)OC1(C)C',
+        // coupling / amide reagents & protecting-group reagents
+        'boc anhydride': 'CC(C)(C)OC(=O)OC(=O)OC(C)(C)C', 'boc2o': 'CC(C)(C)OC(=O)OC(=O)OC(C)(C)C', 'di-tert-butyl dicarbonate': 'CC(C)(C)OC(=O)OC(=O)OC(C)(C)C', 'cdi': 'O=C(n1ccnc1)n1ccnc1', 'dcc': 'C(=NC1CCCCC1)=NC1CCCCC1', 'edc': 'CCN=C=NCCCN(C)C', 'edci': 'CCN=C=NCCCN(C)C.Cl', 'dic': 'CC(C)N=C=NC(C)C', 'hobt': 'On1nnc2ccccc21', 'triphosgene': 'O=C(OC(Cl)(Cl)Cl)OC(Cl)(Cl)Cl', 'diphosgene': 'O=C(Cl)OC(Cl)(Cl)Cl',
+        // phosphines / Wittig / Mitsunobu
+        'triphenylphosphine': 'c1ccc(P(c2ccccc2)c2ccccc2)cc1', 'pph3': 'c1ccc(P(c2ccccc2)c2ccccc2)cc1', 'tricyclohexylphosphine': 'C1CCC(CC1)P(C1CCCCC1)C1CCCCC1', 'pcy3': 'C1CCC(CC1)P(C1CCCCC1)C1CCCCC1', 'dppf': 'C1=CC=C(C1)P(c1ccccc1)c1ccccc1', 'diad': 'CC(C)OC(=O)N=NC(=O)OC(C)C', 'dead': 'CCOC(=O)N=NC(=O)OCC',
+        // common building blocks / substrates
+        'phenol': 'Oc1ccccc1', 'benzaldehyde': 'O=Cc1ccccc1', 'benzoic acid': 'O=C(O)c1ccccc1', 'acetophenone': 'CC(=O)c1ccccc1', 'styrene': 'C=Cc1ccccc1', 'anisole': 'COc1ccccc1', 'phenylacetylene': 'C#Cc1ccccc1', 'nitrobenzene ': 'O=[N+]([O-])c1ccccc1', 'bromobenzene': 'Brc1ccccc1', 'iodobenzene': 'Ic1ccccc1', 'benzyl bromide': 'BrCc1ccccc1', 'benzyl chloride': 'ClCc1ccccc1', 'allyl bromide': 'C=CCBr', 'methyl iodide': 'CI', 'mei': 'CI', 'ethyl bromide': 'CCBr', 'propargyl bromide': 'C#CCBr',
+        'formaldehyde': 'C=O', 'acetaldehyde': 'CC=O', 'paraformaldehyde': 'C=O', 'glyoxal': 'O=CC=O', 'acetic ester': 'CCOC(C)=O', 'malononitrile': 'N#CCC#N', 'diethyl malonate': 'CCOC(=O)CC(=O)OCC', 'dimethyl malonate': 'COC(=O)CC(=O)OC', 'ethyl acetoacetate': 'CCOC(=O)CC(C)=O', 'acetylacetone': 'CC(=O)CC(C)=O', 'dimedone': 'CC1(C)CC(=O)CC(=O)C1',
+        'furan': 'c1ccoc1', 'thiophene': 'c1ccsc1', 'pyrrole': 'c1cc[nH]c1', 'indole': 'c1ccc2[nH]ccc2c1', 'imidazole ': 'c1c[nH]cn1', 'pyrazole': 'c1cc[nH]n1', 'oxazole': 'c1ocnc1', 'thiazole': 'c1cscn1', 'pyrimidine': 'c1cncnc1', 'pyrazine': 'c1cnccn1', 'piperazine': 'C1CNCCN1', 'tetrahydropyran': 'C1CCOCC1', 'thp': 'C1CCOCC1', 'naphthalene': 'c1ccc2ccccc2c1', 'biphenyl': 'c1ccc(-c2ccccc2)cc1', 'anthracene': 'c1ccc2cc3ccccc3cc2c1',
+        'urea': 'NC(N)=O', 'thiourea': 'NC(N)=S', 'guanidine': 'N=C(N)N', 'formamide': 'NC=O', 'acetamide': 'CC(N)=O', 'dimethyl carbonate': 'COC(=O)OC', 'ethylene carbonate': 'O=C1OCCO1', 'diphenyl ether': 'c1ccc(Oc2ccccc2)cc1',
+        // azides / cyanides covalent forms
+        'tms azide': 'C[Si](C)(C)N=[N+]=[N-]', 'tmsn3': 'C[Si](C)(C)N=[N+]=[N-]', 'tms cyanide': 'C[Si](C)(C)C#N', 'tmscn': 'C[Si](C)(C)C#N', 'hydrazine': 'NN', 'hydroxylamine': 'NO', 'aibn': 'CC(C)(C#N)N=NC(C)(C)C#N', 'bpo': 'O=C(OOC(=O)c1ccccc1)c1ccccc1'
+    };
+    const ALKANE = ['meth', 'eth', 'prop', 'but', 'pent', 'hex', 'hept', 'oct', 'non', 'dec', 'undec', 'dodec', 'tridec', 'tetradec', 'pentadec', 'hexadec', 'heptadec', 'octadec', 'nonadec', 'icos'];
+    /** A small systematic parser: straight-chain alkanes/alkenes/alkynes/alcohols/acids and 1-haloalkanes. Returns SMILES or ''. */
+    function systematic(name) {
+        let k = name.replace(/^n-/, '').trim();
+        const stem = (w) => { const i = ALKANE.indexOf(w); return i < 0 ? 0 : i + 1; };
+        let m;
+        if ((m = /^(\w+?)ane$/.exec(k)) && stem(m[1])) return 'C'.repeat(stem(m[1]));
+        if ((m = /^(\w+?)an-?1-?ol$/.exec(k)) || (m = /^(\w+?)anol$/.exec(k))) { const n = stem(m[1]); if (n) return 'C'.repeat(n) + 'O'; }
+        if ((m = /^(\w+?)anoic acid$/.exec(k))) { const n = stem(m[1]); if (n >= 1) return 'C'.repeat(n - 1) + 'C(=O)O'; }
+        if ((m = /^(\w+?)anal$/.exec(k))) { const n = stem(m[1]); if (n >= 1) return 'C'.repeat(n - 1) + 'C=O'; }
+        if ((m = /^1-(bromo|chloro|iodo|fluoro)(\w+?)ane$/.exec(k))) { const n = stem(m[2]); const x = { bromo: 'Br', chloro: 'Cl', iodo: 'I', fluoro: 'F' }[m[1]]; if (n) return x + 'C'.repeat(n); }
+        return '';
+    }
+    /** Offline name/SMILES -> a drawing (model), or null when unknown (caller may fall back to PubChem). */
+    function nameToStructure(q) {
+        const raw = String(q || '').trim(); if (!raw) return null;
+        const read = (smi, nm) => { try { const m = SIW.draw.readStructure(smi); if (m && m.atoms && m.atoms.length) { m._name = nm; return m; } } catch (e) { /* bad SMILES */ } return null; };
+        if (/^[A-Za-z0-9@+\-\[\]()=#$%.\\\/]+$/.test(raw) && /[=#\[\]()]|[0-9]/.test(raw) && !/\s/.test(raw) && /[A-Za-z]/.test(raw)) { const m = read(raw, raw); if (m) return m; }   // looks like SMILES
+        let key = raw.toLowerCase().replace(/\s+/g, ' ').trim();
+        key = key.replace(/^\(\s*[\u00b1dlrs,+\-\/ ]*\)\s*-?/, '').replace(/^(rac|dl|d|l)-/, '').trim();   // drop (±)-, (R)-, rac- etc.
+        let smi = NAMES[key] || NAMES[key.replace(/-/g, ' ')] || NAMES[key.replace(/ /g, '-')] || systematic(key);
+        return smi ? read(smi, raw) : null;
+    }
     const segDist = (px, py, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((px - a[0]) * dx + (py - a[1]) * dy) / L2)); return Math.hypot(px - (a[0] + dx * t), py - (a[1] + dy * t)); };
 
     // ------------------------------------------------------------------ text: sub- and superscripts
@@ -2002,7 +2083,7 @@
         ['Edit', [['undo', 'Undo', 'Ctrl+Z'], ['redo', 'Redo', 'Ctrl+Y'], '-', ['cut', 'Cut', 'Ctrl+X'], ['copy', 'Copy', 'Ctrl+C'], ['paste', 'Paste', 'Ctrl+V'], ['copycd', 'Copy As CDXML Text'], ['copymol', 'Copy As MOL Text'], '-', ['selall', 'Select All', 'Ctrl+A'], ['del', 'Delete', 'Del'], ['clear', 'Clear the Page']]],
         ['View', [['zin', 'Zoom In', 'Ctrl+wheel'], ['zout', 'Zoom Out'], ['z100', 'Actual Size (100%)'], ['fit', 'Fit to Window'], '-', ['rs', 'Show Stereochemistry (R/S)'], ['nums', 'Show Atom Numbers']]],
         ['Object', [['group', 'Group'], ['ungroup', 'Ungroup'], ['front', 'Bring to Front'], ['back', 'Send to Back'], '-', ['al:left', 'Align Left Edges'], ['al:centre', 'Align Centres'], ['al:right', 'Align Right Edges'], ['al:top', 'Align Tops'], ['al:middle', 'Align Middles'], ['al:bottom', 'Align Bottoms'], ['al:hspace', 'Distribute Horizontally'], ['al:vspace', 'Distribute Vertically'], '-', ['fliph', 'Flip Horizontal'], ['flipv', 'Flip Vertical'], ['rotate', 'Rotate…'], ['scale', 'Scale…'], '-', ['num', 'Number the Arrows'], ['unnum', 'Remove Arrow Numbers']]],
-        ['Structure', [['expand', 'Expand Label'], ['contract', 'Contract Label…'], '-', ['clean', 'Clean Up Structure'], ['rs', 'Show Stereochemistry (R/S)'], ['check', 'Check Structure'], '-', ['analysis', 'Analysis (formula, MW, exact mass, EA)'], ['props', 'Chemical Properties…'], ['s2n', 'Structure to Name (IUPAC)'], ['n2s', 'Name to Structure (PubChem)…'], '-', ['t:map', 'Atom-to-Atom Map'], ['t:frag', 'Mass Fragmentation'], ['fill', 'Fill Reaction Table from Scheme']]],
+        ['Structure', [['expand', 'Expand Label'], ['contract', 'Contract Label…'], '-', ['clean', 'Clean Up Structure'], ['rs', 'Show Stereochemistry (R/S)'], ['check', 'Check Structure'], '-', ['analysis', 'Analysis (formula, MW, exact mass, EA)'], ['props', 'Chemical Properties…'], ['s2n', 'Structure to Name (IUPAC)'], ['n2s', 'Name to Structure…'], ['rgtable', 'R-Group Table…'], '-', ['t:map', 'Atom-to-Atom Map'], ['t:frag', 'Mass Fragmentation'], ['fill', 'Fill Reaction Table from Scheme']]],
         ['Text', [['labreg', 'Atom Labels: Regular'], ['labbold', 'Atom Labels: Bold'], '-', ['bold', 'Bold', 'Ctrl+B'], ['italic', 'Italic', 'Ctrl+I'], ['sub', 'Subscript'], ['sup', 'Superscript'], ['formula', 'Formula Style (auto subscripts)'], '-'].concat([['ts:0.8', 'Size 8'], ['ts:0.9', 'Size 9'], ['ts:1', 'Size 10'], ['ts:1.2', 'Size 12'], ['ts:1.4', 'Size 14'], ['ts:1.8', 'Size 18'], '-']).concat(FONTS.map(f => ['f:' + f, f]))],
         ['Help', [['guide', 'Guide: Drawing a Scheme'], ['keys', 'Keyboard Shortcuts']]]
     ];
@@ -2172,6 +2253,66 @@
         p2.onclick = e => { if (e.target.dataset.ddef !== undefined) { Object.assign(st, { bond: DOC_DEF.bond, lw: DOC_DEF.lw, bw: DOC_DEF.bw, mw: DOC_DEF.mw, hs: DOC_DEF.hs, lab: DOC_DEF.lab, chain: DOC_DEF.chain, sp: 0.12 }); delete st.spAbs; apply(); render(); } else if (e.target.closest('[data-dclose]')) p2.close(); };
         if (p2.showModal) p2.showModal(); else p2.setAttribute('open', '');
     }
+    // ---- R-Group / Alternative-Groups table: a scope table (Entry | R1 | R2 ... | Yield) from the R-labels on the drawing,
+    //      optionally laying out one labelled structure per row (ChemDraw's "Add Alternative Group" / R-group enumeration).
+    function rgroupTable() {
+        const sk = S.sk, atoms = sk.mol.atoms;
+        const labs = [];
+        atoms.forEach(a => { if (a.lab && /^R\d{0,2}'?$/.test(a.lab) && !labs.includes(a.lab)) labs.push(a.lab); });
+        labs.sort((x, y) => (+(x.replace(/\D/g, '') || 0)) - (+(y.replace(/\D/g, '') || 0)) || x.localeCompare(y));
+        if (!labs.length) { say('Draw a scaffold and label the variable atoms R, R1, R2 … with the R-group/generic-label tool, then open this again.', true); return; }
+        let p3 = $('#swsRgDlg');
+        if (!p3) { p3 = doc.createElement('dialog'); p3.id = 'swsRgDlg'; p3.className = 'dlg swc-doc swc-rg'; doc.body.appendChild(p3); }
+        p3.innerHTML = `<h3>R-Group Table</h3>
+            <p class="swc-rg-h">Substituents for each R-group — names (Me, Ph, OMe, 4-MeOC<sub>6</sub>H<sub>4</sub>) or SMILES, comma-separated. One row is made for every combination.</p>
+            <div class="swc-doc-b">${labs.map((l, i) => `<label class="swc-df swc-rgf"><span>${esc(l)}</span><input type="text" data-rg="${esc(l)}" placeholder="${i ? 'H, F, OMe' : 'Me, Et, iPr, Ph'}" autocomplete="off" spellcheck="false"></label>`).join('')}
+              <label class="swc-df swc-rgf"><span>Last column</span><input type="text" id="swsRgCol" value="Yield (%)" autocomplete="off"></label>
+              <label class="swc-df" style="justify-content:flex-start;gap:8px"><input type="checkbox" id="swsRgEnum"> <span>Also lay out one labelled structure per row</span></label>
+            </div>
+            <div class="dlg-btns"><span id="swsRgN" style="margin-right:auto;color:#5b6472;font-size:12px"></span><button type="button" class="btn" data-rgx>Cancel</button><button type="button" class="btn pri" data-rgok>Make Table</button></div>`;
+        const parse = () => labs.map(l => ({ l, vals: (($(`[data-rg="${l}"]`, p3).value) || '').split(',').map(v => v.trim()).filter(Boolean) }));
+        const upd = () => { const ps = parse(); const n = ps.every(x => x.vals.length) ? ps.reduce((m, x) => m * x.vals.length, 1) : 0; $('#swsRgN', p3).textContent = n ? `${n} row${n > 1 ? 's' : ''}` : 'fill every R-group'; };
+        p3.oninput = upd; upd();
+        p3.onclick = e => {
+            if (e.target.closest('[data-rgx]')) { p3.close(); return; }
+            if (!e.target.closest('[data-rgok]')) return;
+            const ps = parse();
+            if (ps.some(x => !x.vals.length)) { $('#swsRgN', p3).textContent = 'give at least one substituent for every R-group'; return; }
+            let rows = [[]]; ps.forEach(x => { const nxt = []; rows.forEach(r => x.vals.forEach(v => nxt.push(r.concat(v)))); rows = nxt; });
+            const CAP = 28, over = rows.length > CAP; rows = rows.slice(0, CAP);
+            const col = ($('#swsRgCol', p3).value || '').trim();
+            const header = ['Entry', ...labs, ...(col ? [col] : [])].slice(0, 10);
+            const body = rows.map((r, i) => [String(i + 1), ...r, ...(col ? [''] : [])].slice(0, 10));
+            const ex = sk.extent(), x0 = ex[0], y1 = ex[3];
+            const w = Math.max(6, header.length * 2.4), h = Math.max(2, (rows.length + 1) * 0.6), ty = y1 + 1.2;
+            sk.O().push({ t: 'table', x1: x0, y1: ty, x2: x0 + w, y2: ty + h, rows: [header, ...body] });
+            if ($('#swsRgEnum', p3).checked) layoutRgroups(labs, rows, x0, ty + h + 2.2);
+            sk.commit('table'); sk.fit(); sk.draw(); p3.close();
+            say(`Made an R-group table — ${rows.length} row${rows.length > 1 ? 's' : ''}${over ? `, capped at ${CAP}` : ''}.`);
+        };
+        if (p3.showModal) p3.showModal(); else p3.setAttribute('open', '');
+        const f0 = $('[data-rg]', p3); if (f0) f0.focus();
+    }
+    /** Lays out one labelled copy of the scaffold per table row, substituent names written on the R atoms (Expand Label turns them into full structures). */
+    function layoutRgroups(labs, rows, x0, top) {
+        const sk = S.sk;
+        const base = { atoms: sk.mol.atoms.map(clone), bonds: sk.mol.bonds.map(clone) };
+        if (!base.atoms.length) return;
+        const xs = base.atoms.map(a => a.x), ys = base.atoms.map(a => a.y);
+        const bx = Math.min(...xs), byy = Math.min(...ys), bw = Math.max(1, Math.max(...xs) - bx), bh = Math.max(1, Math.max(...ys) - byy);
+        base.atoms.forEach(a => { a.x -= bx; a.y -= byy; });
+        const per = Math.max(1, Math.min(4, Math.floor(16 / (bw + 2.5)))) || 1, gx = bw + 2.5, gy = bh + 2.4, CAP = 24;
+        rows.slice(0, CAP).forEach((r, i) => {
+            const col = i % per, rowi = Math.floor(i / per);
+            const m = { atoms: base.atoms.map(clone), bonds: base.bonds.map(clone), objs: [] };
+            labs.forEach((l, k) => { const v = r[k]; m.atoms.forEach(a => { if (a.lab === l) { if (/^h$/i.test(v)) { delete a.lab; a.el = 'C'; } else { a.lab = v; a.el = 'C'; a.charge = 0; a.radical = 0; } } }); });
+            const dx = x0 + col * gx, dy = top + rowi * gy;
+            // coords are relative; _add offsets atoms AND objs by (dx, dy)
+            m.objs.push({ t: 'text', x: bw / 2, y: bh + 0.7, s: String(i + 1), al: 'c', size: 1 });
+            sk._add(m, dx, dy);
+        });
+        sk.setSel(new Set()); sk.clearSel && sk.clearSel();
+    }
     function showPT() {
         let p = $('#swsPtDlg');
         if (!p) {
@@ -2337,7 +2478,8 @@
                 sk.O().push({ t: 'text', x: (x0 + x1) / 2, y: y1 + 1.4, s: txt, al: 'c', size: 0.8 }); sk.commit('text'); return;
             }
             case 's2n': { const s2 = sub(); if (!s2.comp.length || !SIW.iupac) { say('Draw or select a structure first.', true); return; } let style = 'iupac'; try { if (root.localStorage.getItem('logidft.siw.nameStyle') === 'chemdraw') style = 'chemdraw'; } catch (e) { /* private mode */ } const g = SIW.iupac.name(s2.mol, { style }); say(g.ok ? g.name : 'Cannot name: ' + g.reason, !g.ok); if (g.ok && root.navigator.clipboard) root.navigator.clipboard.writeText(g.name).catch(() => {}); return; }
-            case 'n2s': { const q = (root.prompt('Name, CAS No. or SMILES to look up in PubChem (only what you type is sent):', '') || '').trim(); if (q) search(q); return; }
+            case 'n2s': { const q = (root.prompt('Name, CAS No. or SMILES. Common reagents and solvents are resolved offline; anything else is looked up in PubChem (only what you type is sent):', '') || '').trim(); if (!q) return; const off = nameToStructure(q); if (off) { sk.addFragment(Object.assign(off, { objs: [] })); say(`Added ${off._name || q} (offline).`); return; } search(q); return; }
+            case 'rgtable': rgroupTable(); return;
             case 'fill': fill(); return;
             case 'labreg': case 'labbold': sk.setLabelBold(a === 'labbold'); say(`${sk.sel.size ? 'Selected atom labels' : 'All atom labels'} ${a === 'labbold' ? 'bold' : 'regular'}.`); return;
             case 'bold': case 'italic': case 'sub': case 'sup': case 'formula': case 'al-l': case 'al-c': textStyle(a); return;
