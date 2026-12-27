@@ -511,8 +511,10 @@ dialog.swc[open]{display:flex}
 .swc .swc-dd button{display:flex;justify-content:space-between;gap:24px;width:100%;background:none;border:0;padding:5px 14px;font:13px Inter,system-ui,sans-serif;text-align:left;color:inherit;cursor:default}
 .swc .swc-dd button:hover{background:#2563eb;color:#fff}.swc .swc-dd button span{color:#8a93a3}.swc .swc-dd button:hover span{color:#dbe5fb}
 .swc .swc-dd hr{border:0;border-top:1px solid #e3e6eb;margin:4px 0}
-.swc .swc-cols{display:flex;flex-wrap:wrap;gap:4px;padding:8px;min-width:0;width:190px}
+.swc .swc-cols{display:flex;flex-wrap:wrap;gap:4px;padding:8px;min-width:0;width:200px}
 .swc .swc-cols .swc-sw{width:auto;padding:4px}.swc .swc-sw span{display:inline-block;width:18px;height:18px;border-radius:50%;border:1px solid rgba(0,0,0,.2)}
+.swc .swc-sw.on span{box-shadow:0 0 0 2px #fff,0 0 0 3.5px #2563eb}
+.swc .swc-cap{font-size:11px;font-weight:600;color:#667085;padding:2px 10px 0}
 .swc .swc-cus{width:100%;display:flex;align-items:center;gap:6px;font-size:12px;padding:4px 2px}.swc .swc-cus input{width:36px;height:22px;padding:0;border:0}
 .swc .swc-fly{padding:6px;min-width:0}.swc .swc-fly .cap{font-size:11px;color:#667085;padding:0 2px 4px}
 .swc .swc-fgrid{display:grid;grid-template-columns:repeat(5,38px);gap:4px}.swc .swc-fgrid .swc-pt{height:34px;border:1px solid #e3e6eb}

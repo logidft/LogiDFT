@@ -23,6 +23,12 @@
     const BG = { dark: '#171b22', light: '#fbfbfb' }, GRID = { dark: '#1f252e', light: '#ececec' }, INK = { dark: '#d6d9df', light: '#2b2f36' }, SEL = { dark: '#3b82f6', light: '#2563eb' };
     const COLOURS = ['#ef4444', '#2563eb', '#16a34a', '#f59e0b', '#9333ea'];
     const isCol = c => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c);
+    // the last 12 colours the person used, kept across sessions and shared by every colour picker (structure, highlight, ring fill)
+    const RKEY = 'logidft.siw.recentCols';
+    function recentCols() { try { const a = JSON.parse(root.localStorage.getItem(RKEY) || '[]'); return Array.isArray(a) ? a.filter(isCol).slice(0, 12) : []; } catch (e) { return []; } }
+    function pushRecent(c) { if (!isCol(c)) return; try { const a = recentCols().filter(x => x.toLowerCase() !== c.toLowerCase()); a.unshift(c); root.localStorage.setItem(RKEY, JSON.stringify(a.slice(0, 12))); } catch (e) { /* private mode */ } }
+    const HILITE_COLS = ['#fde047', '#fca5a5', '#86efac', '#93c5fd', '#f0abfc', '#fdba74', '#a5f3fc', '#d9f99d'];
+    const FILL_COLS = ['#bfdbfe', '#fef08a', '#bbf7d0', '#fecaca', '#e9d5ff', '#fed7aa', '#a7f3d0', '#fbcfe8'];
     const TWO = ['arrow', 'bracket', 'box', 'tlc', 'table', 'cut'];          // objects defined by two points
     const FONTS = ['Arial', 'Helvetica', 'Times New Roman', 'Calibri', 'Courier New'];
     const ORBITALS = [['p', 'p orbital'], ['s', 's orbital'], ['sp3', 'sp³ hybrid'], ['d', 'd orbital']];
@@ -2066,7 +2072,7 @@
     TEMPLATES.forEach(g => g[1].forEach(t => FLY.tpl.items.push([t[0], t[0], `<span class="swc-tn">${esc(t[0])}</span>`, g[0]])));
     const RINGS_P = [[3, 0, 'Cyclopropane', 'M12 5l7 12H5z'], [4, 0, 'Cyclobutane', 'M6 6h12v12H6z'], [5, 0, 'Cyclopentane', 'M12 4l8 6-3 9H7l-3-9z'], [6, 0, 'Cyclohexane', 'M12 3l8 4.600v9.200L12 21l-8-4.200V7.600z'], ['chair', 0, 'Cyclohexane chair', 'M3 13l5-4 6 1 7-3-5 6-6-1z'], [6, 1, 'Benzene', 'M12 3l8 4.600v9.200L12 21l-8-4.200V7.600zM9.200 12a2.800 2.800 0 1 0 5.600 0a2.800 2.800 0 1 0 -5.600 0'], [7, 0, 'Cycloheptane', 'M12 3l7 3.500 1.800 7.500-5 6H8.200l-5-6L5 6.500z'], [8, 0, 'Cyclooctane', 'M9 3h6l5 5v8l-5 5H9l-5-5V8z']];
     const HINT = {
-        hilite: 'Highlight: click an atom or bond to shade it (click again to clear). Colour menu sets the highlight colour.', rfill: 'Ring fill: click inside a ring to shade it (click again to clear).',
+        hilite: 'Highlight: click an atom or bond to shade it (click again to clear). Click the tool again for the colour.', rfill: 'Ring fill: click inside a ring to shade it (click again to clear). Click the tool again for the colour.',
         lasso: 'Lasso: drag around atoms and objects; double-click a structure to select it. Drag the selection to move, a corner handle to scale, the blue dot to rotate. Arrow keys nudge.',
         bond: 'Bond: click an atom to grow a bond, click a bond to change its order, drag for any direction. Over an atom: type an element (C N O S F P B I L=Cl R=Br) or press Enter for a label.',
         atom: 'Element: click an atom to change it, click empty space to place one, drag to draw a bond to it.',
@@ -2122,7 +2128,7 @@
   ${palBtn('tlc', 'TLC plate', svg('<rect x="6" y="3" width="12" height="18" rx="1"/><circle cx="10" cy="15" r="1.300" fill="currentColor"/><circle cx="14" cy="9" r="1.300" fill="currentColor"/>'))}${palBtn('table', 'Table', svg(P('M3 5h18M3 10h18M3 19h18M9 5v14M15 5v14')))}
   ${palBtn('frag', 'Mass fragmentation', svg('<path d="M4 18L20 6M8 4l8 16" stroke-dasharray="2.500 2"/>'))}${palBtn('group', 'Functional groups', svg(P('M4 18l5-3 5 3 5-3M9 15V8M9 8l-3-3M9 8l3-3')), 'grp')}
   ${palBtn('pen', 'Pen (freehand curve)', svg(P('M4 18c3-9 6 3 9-6s5-4 7-6')), 'pen')}${palBtn('mapbtn', 'Atom numbers (View)', '<b style="font-size:11px">#1</b>')}
-  ${palBtn('hilite', 'Highlight atoms and bonds (click to toggle; pick the colour from the Colour menu)', svg('<path d="M4 20l3-1 10-10-2-2L5 17z"/><path d="M14 6l2 2"/>'))}${palBtn('rfill', 'Fill a ring (click inside; click again to clear)', svg('<path d="M12 3l8 4.600v9.200L12 21l-8-4.200V7.600z" fill="currentColor" opacity="0.300"/>'))}
+  ${palBtn('hilite', 'Highlight atoms and bonds (click to toggle; click the tool again to pick the colour)', svg('<path d="M4 20l3-1 10-10-2-2L5 17z"/><path d="M14 6l2 2"/>'), 'hilite')}${palBtn('rfill', 'Fill a ring (click inside; click again to clear). Click the tool again to pick the colour', svg('<path d="M12 3l8 4.600v9.200L12 21l-8-4.200V7.600z" fill="currentColor" opacity="0.300"/>'), 'rfill')}
   ${palBtn('tpl', 'Templates', svg(P('M4 15l4-7h8l4 7-4 5H8z')), 'tpl')}${palBtn('cleanbtn', 'Clean Up Structure', svg(P('M4 20l8-8M13 5l6 6-5 5-6-6z')))}
   <span class="swc-psep"></span>
   ${RINGS_P.map(r => `<button type="button" class="swc-pt" data-ring="${r[0]}" data-arom="${r[1]}" title="${r[2]}" aria-label="${r[2]}">${svg(P(r[3]))}</button>`).join('')}
@@ -2148,7 +2154,8 @@
             if (e.target.id === 'swsZoom') zoom(e.target.value);
             else if (e.target.id === 'swsFont') { if (!S.sk.setFont(e.target.value)) say(`New text in ${e.target.value}.`); }
             else if (e.target.id === 'swsTsize') { if (!S.sk.setTextSize(Number(e.target.value))) say(`New text at ${e.target.selectedOptions[0].textContent} pt.`); }
-            else if (e.target.id === 'swsCustom') S.sk.setColour(e.target.value);
+            else if (e.target.id === 'swsCustom') { const c = e.target.value; if (S.sk.tool === 'hilite') { S.sk.hiliteCol = c; say('Highlight colour set. Click atoms or bonds.'); } else if (S.sk.tool === 'rfill') { S.sk.fillCol = c; say('Ring-fill colour set. Click inside a ring.'); } else S.sk.setColour(c); pushRecent(c); const dot = $('#swsColDot', S.dlg); if (dot && S.sk.tool !== 'hilite' && S.sk.tool !== 'rfill') dot.style.background = c; }
+            else if (e.target.id === 'swsFlyCol') { const k = e.target.dataset.flyk, c = e.target.value; if (k === 'hilite') { S.sk.hiliteCol = c; say('Highlight colour set. Click atoms or bonds.'); } else { S.sk.fillCol = c; say('Ring-fill colour set. Click inside a ring.'); } pushRecent(c); pickTool(k); }
             else if (e.target.id === 'swsGrpSel') { const sm = SIW.draw.kit.groupSmiles(e.target.value); if (sm) { S.sk.setTool('group', { group: sm }); markTool('group'); } }
             else if (e.target.matches('[data-role]')) { S.over[e.target.dataset.role] = e.target.value; renderRead(); }
             else if (e.target.matches('[data-sz]')) sizeInput(e.target, true);
@@ -2335,8 +2342,16 @@
         const m = MENUS[k]; closePop(); anchor.classList.add('on');
         showPop(anchor, `<div class="swc-dd">${m[1].map(it => it === '-' ? '<hr>' : `<button type="button" data-act="${esc(it[0])}" role="menuitem">${esc(it[1])}${it[0] === 'rs' && S.sk.showRS ? ' ✓' : ''}<span>${esc(it[2] || '')}</span></button>`).join('')}</div>`);
     }
+    /** A colour sub-palette for the highlight / ring-fill tool: presets + the recent 12 + a custom picker. */
+    function openColFly(b, key) {
+        const cur = (key === 'hilite' ? (S.sk.hiliteCol || '#fde047') : (S.sk.fillCol || '#bfdbfe')).toLowerCase();
+        const presets = key === 'hilite' ? HILITE_COLS : FILL_COLS, recent = recentCols();
+        const sw = c => `<button type="button" class="swc-sw${c.toLowerCase() === cur ? ' on' : ''}" data-flyv="${esc(c)}" data-flyk="${esc(key)}" title="${esc(c)}" aria-label="Colour ${esc(c)}"><span style="background:${esc(c)}"></span></button>`;
+        showPop(b, `<div class="swc-fly"><div class="cap">${key === 'hilite' ? 'Highlight' : 'Ring-fill'} colour</div><div class="swc-cols">${presets.map(sw).join('')}</div>${recent.length ? `<div class="swc-cap">Recent</div><div class="swc-cols">${recent.map(sw).join('')}</div>` : ''}<label class="swc-cus">Custom\u2026 <input type="color" id="swsFlyCol" data-flyk="${esc(key)}" value="${esc(cur)}"></label></div>`, true);
+    }
     function openFly(b) {
         const key = b.dataset.fly, f = FLY[key];
+        if (key === 'hilite' || key === 'rfill') { openColFly(b, key); return; }
         if (key === 'grp') {
             showPop(b, `<div class="swc-fly"><div class="cap">Functional group: pick, then click an atom</div><select id="swsGrpSel" size="12" aria-label="Functional group">${$('#swsGroup', S.dlg).innerHTML}</select></div>`, true);
             const s2 = $('#swsGrpSel', S.dlg); s2.value = $('#swsGroup', S.dlg).value; s2.focus(); return;
@@ -2352,7 +2367,7 @@
     }
     function openDrop(kind, anchor) {
         const it = (a, l) => `<button type="button" data-act="${a}" role="menuitem">${esc(l)}</button>`;
-        const html = kind === 'col' ? `<div class="swc-dd swc-cols">${['', ...COLOURS, '#0ea5e9', '#64748b', '#404081'].map(S.dlg._sw).join('')}<label class="swc-cus">Custom… <input type="color" id="swsCustom" value="#0ea5e9"></label></div>`
+        const html = kind === 'col' ? `<div class="swc-dd"><div class="swc-cols">${['', ...COLOURS, '#0ea5e9', '#64748b', '#404081'].map(S.dlg._sw).join('')}</div>${recentCols().length ? `<div class="swc-cap">Recent</div><div class="swc-cols">${recentCols().map(S.dlg._sw).join('')}</div>` : ''}<label class="swc-cus">Custom… <input type="color" id="swsCustom" value="#0ea5e9"></label></div>`
             : kind === 'align' ? `<div class="swc-dd">${[['al:left', 'Left Edges'], ['al:centre', 'Centres'], ['al:right', 'Right Edges'], ['al:top', 'Tops'], ['al:middle', 'Middles'], ['al:bottom', 'Bottoms'], ['al:hspace', 'Distribute Horizontally'], ['al:vspace', 'Distribute Vertically']].map(([a, l]) => it(a, l)).join('')}</div>`
                 : kind === 'flip' ? `<div class="swc-dd">${it('fliph', 'Flip Horizontal')}${it('flipv', 'Flip Vertical')}</div>`
                     : `<div class="swc-dd">${it('group', 'Group')}${it('ungroup', 'Ungroup')}${it('front', 'Bring to Front')}${it('back', 'Send to Back')}</div>`;
@@ -2588,7 +2603,7 @@
         const t = e.target.closest('[data-act],[data-sws],[data-t],[data-ring],[data-menu],[data-pop],[data-flyv],[data-role-x]'); if (!t) return;
         if (t.dataset.menu !== undefined) { const open2 = t.classList.contains('on'); closePop(); if (!open2) openMenu(Number(t.dataset.menu), t); return; }
         if (t.dataset.pop) { openDrop(t.dataset.pop, t); return; }
-        if (t.dataset.flyv !== undefined) { const k = t.dataset.flyk; if (k === 'tpl') { S.fly.tpl = t.dataset.flyv; pickTool('tpl'); } else pickTool(k === 'el' ? 'atom' : k, t.dataset.flyv); return; }
+        if (t.dataset.flyv !== undefined) { const k = t.dataset.flyk; if (k === 'hilite' || k === 'rfill') { const c = t.dataset.flyv; if (k === 'hilite') { S.sk.hiliteCol = c; say('Highlight colour set. Click atoms or bonds.'); } else { S.sk.fillCol = c; say('Ring-fill colour set. Click inside a ring.'); } pushRecent(c); pickTool(k); return; } if (k === 'tpl') { S.fly.tpl = t.dataset.flyv; pickTool('tpl'); } else pickTool(k === 'el' ? 'atom' : k, t.dataset.flyv); return; }
         if (t.dataset.ring !== undefined) {
             closePop();
             if (t.dataset.ring === 'chair') { S.fly.tpl = 'Cyclohexane (chair)'; S.sk.setTool('tpl'); }
@@ -2610,7 +2625,8 @@
             if (S.sk.tool === 'hilite') { S.sk.hiliteCol = c || '#fde047'; say(`Highlight colour set. Click atoms or bonds.`); }
             else if (S.sk.tool === 'rfill') { S.sk.fillCol = c || '#bfdbfe'; say('Ring-fill colour set. Click inside a ring.'); }
             else S.sk.setColour(c);
-            const dot = $('#swsColDot', S.dlg); if (dot) dot.style.background = c || ''; closePop(); return;
+            if (c) pushRecent(c);
+            const dot = $('#swsColDot', S.dlg); if (dot && S.sk.tool !== 'hilite' && S.sk.tool !== 'rfill') dot.style.background = c || ''; closePop(); return;
         }
         if (t.dataset.act === 'lock') { S.size.lock = !S.size.lock; renderSize(); return; }
         if (t.dataset.act === 'size0') { S.size = { unit: S.size.unit, w: 100, h: 100, lock: true }; if (S.size.unit === 'px') { const [w, h] = own(); S.size.w = Math.round(w); S.size.h = Math.round(h); } renderSize(); return; }
