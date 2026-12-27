@@ -340,22 +340,37 @@
         /** The selection's box on screen (for the scale handles), or null. */
         _selBox() {
             if (this.tool !== 'lasso' || !this.hasSel() || this.exporting) return null;
+            if (this._loneArrow() >= 0) return null;   // a lone arrow uses end handles, not a scale box
             let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
             this.sel.forEach(i => { const a = this.mol.atoms[i]; x0 = Math.min(x0, this.sx(a.x)); x1 = Math.max(x1, this.sx(a.x)); y0 = Math.min(y0, this.sy(a.y)); y1 = Math.max(y1, this.sy(a.y)); });
             this.osel.forEach(k => { const b = this.objBox(this.O()[k]); x0 = Math.min(x0, b[0]); x1 = Math.max(x1, b[2]); y0 = Math.min(y0, b[1]); y1 = Math.max(y1, b[3]); });
             return x0 > x1 ? null : [x0 - 10, y0 - 10, x1 + 10, y1 + 10];
         }
         _handle() {
-            if (this.tool !== 'lasso' || !this.hasSel() || this.exporting) return null;
+            if (this.tool !== 'lasso' || !this.hasSel() || this.exporting || this._loneArrow() >= 0) return null;
             let x0 = 1e9, y0 = 1e9, x1 = -1e9;
             this.sel.forEach(i => { const a = this.mol.atoms[i]; x0 = Math.min(x0, this.sx(a.x)); x1 = Math.max(x1, this.sx(a.x)); y0 = Math.min(y0, this.sy(a.y)); });
             this.osel.forEach(k => { const b = this.objBox(this.O()[k]); x0 = Math.min(x0, b[0]); x1 = Math.max(x1, b[2]); y0 = Math.min(y0, b[1]); });
             return [(x0 + x1) / 2, y0 - 34];
         }
+        /** The one selected arrow or line, when exactly that is selected (for the end handles). */
+        _loneArrow() {
+            if (this.sel.size || this.osel.size !== 1) return -1;
+            const k = Array.from(this.osel)[0], o = this.O()[k];
+            return o && o.t === 'arrow' ? k : -1;
+        }
         _down(e) {
             const [px, py] = this._pt(e);
             if (e.button !== 0 || e.altKey) { super._down(e); return; }
             this.cv.focus();
+            // ChemDraw: grab the head or tail of a selected arrow to re-aim or lengthen it; the mid handle bends a curved arrow
+            const la = this._loneArrow();
+            if (la >= 0 && this.tool === 'lasso') {
+                const o = this.O()[la], ends = [['tail', o.x1, o.y1], ['head', o.x2, o.y2]];
+                const curved = /^(curve|fish)$/.test(o.k);
+                for (const [which, mx, my] of ends) { if (Math.hypot(px - this.sx(mx), py - this.sy(my)) < 9) { this.drag = { kind: 'arrowend', k: la, which }; this.cv.setPointerCapture(e.pointerId); return; } }
+                if (curved) { const L = Math.hypot(o.x2 - o.x1, o.y2 - o.y1) || 1, b = (Number.isFinite(o.bend) ? o.bend : 0.35) * L, bx = (o.x1 + o.x2) / 2 + (o.y2 - o.y1) / L * b, by = (o.y1 + o.y2) / 2 - (o.x2 - o.x1) / L * b; if (Math.hypot(px - this.sx(bx), py - this.sy(by)) < 9) { this.drag = { kind: 'arrowbend', k: la }; this.cv.setPointerCapture(e.pointerId); return; } }
+            }
             const sb = this._selBox();
             if (sb) {
                 const corners = [[sb[0], sb[1]], [sb[2], sb[1]], [sb[0], sb[3]], [sb[2], sb[3]]], hit = corners.find(q => Math.abs(px - q[0]) < 7 && Math.abs(py - q[1]) < 7);
@@ -441,6 +456,17 @@
                 }
                 return;
             }
+            if (d && d.kind === 'arrowend') {
+                const o = this.O()[d.k]; let mx = this.mx(px), my = this.my(py);
+                if (!e.shiftKey) { const ox = d.which === 'head' ? o.x1 : o.x2, oy = d.which === 'head' ? o.y1 : o.y2, ang = Math.round(Math.atan2(my - oy, mx - ox) / (15 * RAD)) * 15 * RAD, L = Math.hypot(mx - ox, my - oy); mx = ox + Math.cos(ang) * L; my = oy + Math.sin(ang) * L; }
+                if (d.which === 'head') { o.x2 = mx; o.y2 = my; } else { o.x1 = mx; o.y1 = my; }
+                this.draw(); return;
+            }
+            if (d && d.kind === 'arrowbend') {
+                const o = this.O()[d.k], L = Math.hypot(o.x2 - o.x1, o.y2 - o.y1) || 1, nx = (o.y2 - o.y1) / L, ny = -(o.x2 - o.x1) / L;
+                let bend = ((this.mx(px) - (o.x1 + o.x2) / 2) * nx + (this.my(py) - (o.y1 + o.y2) / 2) * ny) / L;
+                o.bend = Math.max(-1.5, Math.min(1.5, Math.round(bend * 100) / 100)); this.draw(); return;
+            }
             if (d && d.kind === 'pen') { const q = [this.mx(px), this.my(py)], l = d.pts[d.pts.length - 1]; if (Math.hypot(q[0] - l[0], q[1] - l[1]) > 0.12) d.pts.push(q); this.draw(); return; }
             if (d && d.kind === 'lasso' && this.marq) { d.pts = [[d.px, d.py], [px, d.py], [px, py], [d.px, py]]; this.draw(); return; }
             if (d && d.kind === 'scale') {
@@ -459,6 +485,7 @@
         }
         _up(e) {
             const d = this.drag;
+            if (d && (d.kind === 'arrowend' || d.kind === 'arrowbend')) { this.drag = null; try { this.cv.releasePointerCapture(e.pointerId); } catch (x) { /* ignore */ } this.commit('move'); return; }
             if (d && d.kind === 'pen') { this.drag = null; try { this.cv.releasePointerCapture(e.pointerId); } catch (x) { /* ignore */ } if (d.pts.length > 2) { this.O().push(Object.assign({ t: 'curve', pts: d.pts.slice(0, 400).map(q => [Math.round(q[0] * 1000) / 1000, Math.round(q[1] * 1000) / 1000]) }, this.penDash ? { dash: true } : {})); this.commit('curve'); } else this.draw(); return; }
             if (d && d.kind === 'scale') { this.drag = null; try { this.cv.releasePointerCapture(e.pointerId); } catch (x) { /* ignore */ } if (d.f && d.f !== 1) this.commit('rotate'); else this.draw(); return; }
             if (d && (d.kind === 'arrow' || d.kind === 'rot' || d.kind === 'moveObj' || d.kind === 'bracket' || d.kind === 'box' || d.kind === 'chain' || d.kind === 'tlc' || d.kind === 'table')) {
@@ -1320,6 +1347,14 @@
             this._drawRS();
             this._drawMaps();
             if (this.showNums) { ctx.save(); ctx.font = `${this.fsPrint() * 0.5}px Arial, sans-serif`; ctx.fillStyle = '#d97706'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; this.mol.atoms.forEach((a, i) => { const ang = this.freeAngle(i) - 0.5; ctx.fillText(String(i + 1), this.sx(a.x) + Math.cos(ang) * this.scale * 0.42, this.sy(a.y) + Math.sin(ang) * this.scale * 0.42); }); ctx.restore(); }
+            // handles on a single selected arrow: head, tail and (for a curved arrow) the bend point
+            const la = !this.exporting ? this._loneArrow() : -1;
+            if (la >= 0) {
+                const o = this.O()[la]; ctx.save(); ctx.strokeStyle = SEL[this.theme]; ctx.fillStyle = '#ffffff'; ctx.lineWidth = 1.4;
+                [[o.x1, o.y1], [o.x2, o.y2]].forEach(([mx, my]) => { const x = this.sx(mx), y = this.sy(my); ctx.fillRect(x - 4, y - 4, 8, 8); ctx.strokeRect(x - 4, y - 4, 8, 8); });
+                if (/^(curve|fish)$/.test(o.k)) { const L = Math.hypot(o.x2 - o.x1, o.y2 - o.y1) || 1, b = (Number.isFinite(o.bend) ? o.bend : 0.35) * L, bx = (o.x1 + o.x2) / 2 + (o.y2 - o.y1) / L * b, by = (o.y1 + o.y2) / 2 - (o.x2 - o.x1) / L * b; ctx.fillStyle = SEL[this.theme]; ctx.beginPath(); ctx.arc(this.sx(bx), this.sy(by), 4.5, 0, 7); ctx.fill(); }
+                ctx.restore();
+            }
             const d = this.drag;
             if (d && d.kind === 'arrow') {
                 ctx.save(); ctx.strokeStyle = SEL[this.theme]; ctx.setLineDash([5, 4]); ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(d.px, d.py); ctx.lineTo(d.cur[0], d.cur[1]); ctx.stroke(); ctx.restore();

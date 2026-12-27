@@ -22,6 +22,7 @@
 
 - **Draw a Scheme**: the drawing tools plus arrows, plus signs, text, group labels on bonds (CO₂Me, OTBS), colours and rotation by a typed angle. Reads the roles, compound numbers, equiv and conditions, and **fills the reaction table**. Copy and paste with ChemDraw as CDXML; open and save `.cdxml`. Inserted as a sharp picture that opens again with **✎ Edit**.
 - **Scheme tools, batch 1** (closer to ChemDraw): eight arrow types including curved electron-pushing arrows, chain tool, brackets with labels, boxes, lone pairs, bold / hollow wedge / wavy / dashed / dative bonds, align and space evenly, italic text.
+- **Arrow end handles**: a selected arrow shows head and tail handles you drag with the cursor to re-aim or lengthen it, and a mid handle to bend a curved arrow (as in ChemDraw).
 - **Highlight and ring fill**: shade atoms, bonds or the inside of a ring in a colour, in the drawing and the SI picture.
 - **Clean Up** acts on the selected structure only when something is selected (the whole drawing otherwise).
 - **ChemDraw Magic hotkeys**: hover an atom (the blue hotspot) and press a key to add bonds, rings, groups, charges and labels, or a key over a bond for its order and style; Enter / Space move between the molecule and the hotspot; Ctrl / Alt / Shift + arrows for the reaction, rotation and move shortcuts.

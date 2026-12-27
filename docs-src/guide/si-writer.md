@@ -73,6 +73,7 @@ A tool with ◢ has a sub-palette: click the tool again (or right-click it) to o
 - **Highlight** shades atoms and bonds in a colour (click to toggle; the Colour menu sets the highlight colour); **Fill a ring** shades the inside of a ring (click again to clear). Both show in the SI picture; they are kept in the project but not sent to ChemDraw.
 - **Pen** draws freehand curves (solid or dashed); **Elements ◢** also has generic labels R, R¹–R⁴, X, Ar, Nu, E, LG, PG (drawn as in ChemDraw, not counted in the formula); **View ▸ Show Atom Numbers**.
 - **Arrows** (eight kinds, curved electron-pushing included), **brackets** with labels, **boxes**, **TLC plates**, **tables**, **orbitals**, **mass-fragmentation cuts** and **templates** (rings, L-amino acids, sugars, cages) work as before; double-click an object to edit it.
+- **Arrow handles:** select an arrow and drag its head or tail (the white squares) with the cursor to re-aim or lengthen it (15° steps, <kbd>Shift</kbd> for any angle); drag the blue mid dot to bend a curved arrow.
 
 **Look as in ChemDraw:** bonds are drawn in ChemDraw's ACS style (double bonds inside rings and shortened, C=O centred, spacing 18% of the bond or your file's own, wedges and hashes in proportion, bonds stopping at the letters). Atom labels are regular Arial; **Text ▸ Atom Labels: Bold** (or **B** with atoms selected) makes the selected labels, or all, bold.
 
