@@ -105,8 +105,10 @@
     }
     function fmtMmol(m) {
         if (m < 0.1) { const u = m * 1000; return (u >= 10 ? fx(u, 0) : fx(u, 1)) + ' µmol'; }
+        if (m >= 1000) return fx(m / 1000, m >= 10000 ? 1 : 2) + ' mol';
         return (m >= 10 ? fx(m, 1) : m >= 1 ? fx(m, 2) : fx(m, 3)) + ' mmol';
     }
+    const SCALE_U = { 'µmol': 0.001, umol: 0.001, mmol: 1, mol: 1000 };   // the reaction scale, in whatever unit, as mmol
     function fmtEquiv(e) {
         if (e < 0.5) { const p = e * 100; return (Math.abs(p - Math.round(p)) < 1e-6 ? fx(p, 0) : fx(p, 1)) + ' mol %'; }
         return (Math.abs(e * 10 - Math.round(e * 10)) < 1e-6 ? fx(e, 1) : fx(e, 2)) + ' equiv';
@@ -114,7 +116,7 @@
 
     function newReaction() {
         return {
-            mode: 'own', gp: '', scale: '0.20', rows: [{ name: '', equiv: '1.0', mw: '', conc: '', amount: '' }, { name: '', equiv: '', mw: '', conc: '', amount: '' }],
+            mode: 'own', gp: '', scale: '', scaleU: 'mmol', rows: [{ name: '', equiv: '1.0', mw: '', conc: '', amount: '' }, { name: '', equiv: '', mw: '', conc: '', amount: '' }],
             solvent: '', dry: true, conc: '0.10', vol: '', vessel: 'An oven-dried 10 mL Schlenk tube equipped with a magnetic stir bar', atm: 'N2',
             temp: 'rt', time: '12 h', light: '', workup: 'aq', extract: 'EtOAc', purif: 'fcc', eluent: ''
         };
@@ -122,7 +124,7 @@
 
     /** Each row with its amounts worked out. */
     function rows(rx, P) {
-        const scale = num(rx.scale);
+        const sc0 = num(rx.scale), scale = sc0 === null ? null : sc0 * (SCALE_U[rx.scaleU] || 1);
         return (rx.rows || []).filter(r => has(r.name)).map(r => {
             const g = reagent(r.name, P) || {};
             const mw = num(r.mw) || g.mw || null, eq = num(r.equiv), conc = num(r.conc);

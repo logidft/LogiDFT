@@ -136,6 +136,7 @@
 .sw-fl label{display:flex;flex-direction:column;gap:3px;color:var(--tx2);font-size:10.5px;min-width:0}
 .sw-fl label.span2{grid-column:span 2}.sw-fl label.span3{grid-column:span 3}.sw-fl label.all{grid-column:1/-1}
 .sw-fl label>input,.sw-fl label>select{width:100%}
+.sw-fl label>.sw-ir{display:flex;gap:4px;min-width:0}.sw-ir>input{flex:1 1 auto;min-width:0}.sw-ir>select{flex:0 0 auto;width:auto}
 .sw-chk{display:flex;flex-wrap:wrap;gap:4px 14px;margin:0 0 8px;color:var(--tx);font-size:12px}
 .sw-chk label{display:inline-flex;align-items:center;gap:5px;cursor:pointer}
 .sw-grp{border:1px solid var(--sw-line);border-radius:6px;margin-bottom:8px;background:var(--bg3)}

@@ -1040,11 +1040,14 @@
     const RX_WORKUP = [['aq', 'Dilute, wash with water and brine, dry, concentrate'], ['nh4cl', 'Quench with sat. NH4Cl, extract ×3, dry, concentrate'], ['nahco3', 'Quench with sat. NaHCO3, extract ×3, dry, concentrate'], ['celite', 'Filter through Celite, concentrate'], ['conc', 'Concentrate only'], ['none', 'No work-up']];
     const RX_PURIF = [['fcc', 'Flash column chromatography'], ['ptlc', 'Preparative TLC'], ['recryst', 'Recrystallization'], ['none', 'None']];
     const RX_VESSEL = ['An oven-dried 10 mL Schlenk tube equipped with a magnetic stir bar', 'An oven-dried 25 mL round-bottom flask equipped with a magnetic stir bar', 'An oven-dried 8 mL screw-cap vial equipped with a magnetic stir bar', 'A flame-dried 50 mL two-necked round-bottom flask equipped with a magnetic stir bar'];
-    function rowInfo(c, r) { const A = SIW.auto; return A && r && String(r.name || '').trim() ? (A.rows({ scale: c.rx.scale, rows: [r] }, P())[0] || {}) : {}; }
+    function rowInfo(c, r) { const A = SIW.auto; return A && r && String(r.name || '').trim() ? (A.rows({ scale: c.rx.scale, scaleU: c.rx.scaleU, rows: [r] }, P())[0] || {}) : {}; }
     function rxCell(c, i) {
         const A = SIW.auto, x = rowInfo(c, c.rx.rows[i]);
         const mm = x.mmol !== null && x.mmol !== undefined ? A.fmtMmol(x.mmol) : '';
-        return x.amount ? `<b>${esc(x.amount)}</b><span class="sw-mini">${esc(x.eq !== null && x.eq !== undefined && x.eq < 0.5 ? A.fmtEquiv(x.eq) : mm)}</span>` : String(c.rx.rows[i].name || '').trim() ? `<span class="sw-warnc" title="Type the MW (or the compound's formula)">MW?</span>` : '';
+        if (x.amount) return `<b>${esc(x.amount)}</b><span class="sw-mini">${esc(x.eq !== null && x.eq !== undefined && x.eq < 0.5 ? A.fmtEquiv(x.eq) : mm)}</span>`;
+        if (!String(c.rx.rows[i].name || '').trim()) return '';
+        // a named row with no amount: say which input is missing (the scale, or the MW)
+        return x.mw && x.mmol === null ? '<span class="sw-warnc" title="Set the reaction scale above">scale?</span>' : '<span class="sw-warnc" title="Type the MW (or the compound\'s formula)">MW?</span>';
     }
     function reactionHTML(c) {
         const A = SIW.auto; if (!A) return '';
@@ -1057,7 +1060,7 @@
         const modeOpts = [['own', 'Full procedure']].concat(gps.map(g => [g.id, `Following ${g.title || 'general procedure'}`]));
         const live = p.settings.rxLive !== false;
         return grp('Reaction table <span class="sw-mini" style="font-weight:400">→ writes the procedure</span>', 'rx', `
-            <div class="sw-fl" style="--c:3;margin-bottom:6px"><label class="span2"><span class="lt">Written as</span>${sel('rxmode', rx.mode === 'gp' ? rx.gp : 'own', modeOpts, 'data-rr="1"')}</label>${fld('Scale (mmol of 1.0 equiv)', 'c|rx.scale', rx.scale, 'placeholder="0.20"')}</div>
+            <div class="sw-fl" style="--c:3;margin-bottom:6px"><label class="span2"><span class="lt">Written as</span>${sel('rxmode', rx.mode === 'gp' ? rx.gp : 'own', modeOpts, 'data-rr="1"')}</label><label><span class="lt">Reaction scale</span><span class="sw-ir">${inp('c|rx.scale', rx.scale, 'inputmode="decimal" aria-label="Reaction scale" placeholder=""')}${sel('c|rx.scaleU', rx.scaleU || 'mmol', [['µmol', 'µmol'], ['mmol', 'mmol'], ['mol', 'mol']], 'aria-label="Scale unit"')}</span></label></div>
             <table class="sw-pk sw-rx"><colgroup><col><col style="width:12%"><col style="width:10%"><col style="width:16%"><col style="width:21%"><col style="width:26px"></colgroup>
               <tr><th>Reagent or compound</th><th>equiv</th><th>M</th><th>MW</th><th>Amount</th><th></th></tr>${rowsH}</table>
             <div class="sw-row" style="margin:6px 0 8px"><button type="button" class="sw-bt sm" data-sw="rx-add">+ Reagent</button></div>
