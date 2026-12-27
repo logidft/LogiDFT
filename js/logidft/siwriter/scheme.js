@@ -139,6 +139,9 @@
         fsPrint() { return ratioOf(this.mol.style) * this.scale; }
         _lw() { const st = this.mol.style; return (st && st.lw) || 0.75; }
         _bond() { const st = this.mol.style; return (st && st.bond) || PT_PER_UNIT; }
+        /** Points (of the document) to screen pixels. */
+        _pt2px(v) { return v * this.scale / this._bond(); }
+        _st(k, d) { const st = this.mol.style; return st && st[k] !== undefined ? st[k] : d; }
         /** Drawn as it prints: in the picture, and on the white page of the scheme window. */
         _print() { return !!(this.exporting || this.paper); }
         /**
@@ -187,7 +190,8 @@
                 rs.forEach(r => { ctx.font = this._font(r.k ? fs * 0.7 : fs, { b: r.b || (o && o.b), i: r.i, f: o && o.f }); r.w = ctx.measureText(r.t).width; w += r.w; });
                 return { rs, w };
             });
-            return { lines, fs, w: Math.max(0, ...lines.map(l => l.w)), lh: fs * 1.25 };
+            lines.forEach(l => { l.adv = fs * (l.rs.some(r => r.k === 'sup') ? 1.45 : 1.15); });
+            return { lines, fs, w: Math.max(0, ...lines.map(l => l.w)), lh: fs * 1.15 };
         }
         objBox(o) {
             if (o.t === 'orb') { const r = (o.size || 1) * this.scale * 0.75; return [this.sx(o.x) - r, this.sy(o.y) - r, this.sx(o.x) + r, this.sy(o.y) + r]; }
@@ -776,20 +780,57 @@
         // -------------------------------------------------------- drawing
         _ink() { return this._print() ? '#000000' : INK[this.theme]; }
         _labelled(i, info) { return this.mol.atoms[i].lab ? true : super._labelled(i, info); }
-        /** Half width and height (px) of the letters at atom i, so a bond stops at them as in ChemDraw; null when unlabelled. */
+        /**
+         * The text of atom i as ChemDraw writes it: runs (with subscripts), and which character sits on the atom.
+         * A label facing right starts with the atom's character; facing left it ends with it (HN, MeO2C, TBSO).
+         */
+        _labelRuns(i, info) {
+            const a = this.mol.atoms[i], nb = this.neighbours(i), m = this.mol;
+            let left = false;
+            if (nb.length) { const cx = nb.reduce((q, k) => q + m.atoms[k].x, 0) / nb.length; left = cx > a.x + 0.01; }
+            if (a.lab) {
+                let parts = labelParts(a.lab); if (left && nb.length === 1) parts = parts.slice().reverse(); else left = false;
+                const rs = []; parts.forEach(pc => { const mm = /^(.*?)(\d*)$/.exec(pc); if (mm[1]) rs.push({ t: mm[1] }); if (mm[2]) rs.push({ t: mm[2], sub: true }); });
+                return { rs, left };
+            }
+            const nH = info && info.nH ? info.nH[i] : 0, rs = [];
+            const hRuns = nH ? [{ t: 'H' }].concat(nH > 1 ? [{ t: String(nH), sub: true }] : []) : [];
+            if (left && hRuns.length) rs.push(...hRuns, { t: a.el }); else rs.push({ t: a.el }, ...hRuns);
+            return { rs, left: left && hRuns.length > 0 };
+        }
+        /** Lays out the label runs of atom i: x of each run, and the box of the character on the atom. */
+        _labelLayout(i, info) {
+            const a = this.mol.atoms[i], ctx = this._real, fs = this.fsPrint(), wt = this._labWeight(a);
+            const L = this._labelRuns(i, info), font = sub => `${wt} ${sub ? fs * 0.7 : fs}px Arial, Helvetica, sans-serif`;
+            L.rs.forEach(r => { ctx.font = font(r.sub); r.w = ctx.measureText(r.t).width; });
+            // the character on the atom: the first one, or the last when the label faces left
+            const aRun = L.left ? L.rs[L.rs.length - 1] : L.rs[0];
+            ctx.font = font(aRun.sub); const ch = L.left ? aRun.t.slice(-1) : aRun.t[0], cw = ctx.measureText(ch).width;
+            const before = L.left ? L.rs.reduce((q, r) => q + r.w, 0) - cw : 0;
+            return { rs: L.rs, font, x0: this.sx(a.x) - before - cw / 2, cw, fs };
+        }
+        /** Half width and height (px) of the character on atom i plus the document's margin, so a bond stops there as in ChemDraw. */
         _glyphBox(i) {
-            const a = this.mol.atoms[i], ctx = this._real, fs = this.fsPrint(), margin = this.scale * 1.6 / this._bond();   // ChemDraw's 2 pt margin, a little tighter
-            let txt = a.el;
-            if (a.lab) { const nb = this.neighbours(i), left = nb.length === 1 && this.mol.atoms[nb[0]].x > a.x + 0.01, parts = labelParts(a.lab); txt = (left ? parts[parts.length - 1] : parts[0]).replace(/\d+$/, ''); }
-            ctx.font = `${this._labWeight(a)} ${fs}px Arial, Helvetica, sans-serif`;
-            return [ctx.measureText(txt).width / 2 + margin, fs * 0.36 + margin];
+            const info = this.analyse(), Ly = this._labelLayout(i, info), margin = this._pt2px(this._st('mw', 2));
+            return [Ly.cw / 2 + margin, Ly.fs * 0.43 + margin];
+        }
+        _drawLabelPrint(a, i, info, col) {
+            const ctx = this._real, Ly = this._labelLayout(i, info), y = this.sy(a.y) + Ly.fs * 0.393;   // ChemDraw: the baseline 0.39 em below the atom
+            ctx.save(); ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+            const total = Ly.rs.reduce((q, r) => q + r.w, 0);
+            ctx.fillStyle = '#ffffff'; ctx.fillRect(Ly.x0 - 1, y - Ly.fs * 0.82, total + 2, Ly.fs * 1.05);
+            ctx.fillStyle = col; let x = Ly.x0;
+            Ly.rs.forEach(r => { ctx.font = Ly.font(r.sub); ctx.fillText(r.t, x, y + (r.sub ? Ly.fs * 0.22 : 0)); x += r.w; });
+            if (a.charge) { const q = a.charge; ctx.font = Ly.font(true); ctx.fillText((Math.abs(q) > 1 ? Math.abs(q) : '') + (q > 0 ? '+' : '−'), x + 0.5, y - Ly.fs * 0.45); }
+            ctx.restore();
         }
         _labWeight(a) { const st = this.mol.style || {}; return (a && a.bold !== undefined ? a.bold : st.labBold) ? 700 : 400; }
         _drawBondPrint(b, j, labelled, info, col) {
             const ctx = this._real, m = this.mol, A = m.atoms[b.a], B = m.atoms[b.b];
             const X1 = this.sx(A.x), Y1 = this.sy(A.y), X2 = this.sx(B.x), Y2 = this.sy(B.y), L = Math.hypot(X2 - X1, Y2 - Y1) || 1, ux = (X2 - X1) / L, uy = (Y2 - Y1) / L, nx = -uy, ny = ux;
             const lw = Math.max(0.8, this._lw() * this.scale / this._bond()), sp = ((m.style && m.style.sp) || 0.18) * this.scale;
-            const cutAt = i => { if (!labelled[i]) return 0; const [hw, hh] = this._glyphBox(i); return Math.min(Math.abs(ux) > 1e-6 ? hw / Math.abs(ux) : 1e9, Math.abs(uy) > 1e-6 ? hh / Math.abs(uy) : 1e9); };
+            // where the bond leaves the letter and its margin: a rounded outline (ChemDraw clips at the letter's shape, not its box)
+            const cutAt = i => { if (!labelled[i]) return 0; const [hw, hh] = this._glyphBox(i); return 1 / Math.sqrt((ux / hw) ** 2 + (uy / hh) ** 2); };
             const c1 = cutAt(b.a), c2 = cutAt(b.b);
             const sx1 = X1 + ux * c1, sy1 = Y1 + uy * c1, sx2 = X2 - ux * c2, sy2 = Y2 - uy * c2;
             ctx.save(); ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = lw; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
@@ -799,9 +840,9 @@
                 ctx.beginPath(); ctx.moveTo(sx1, sy1); ctx.lineTo(sx2 + nx * ww, sy2 + ny * ww); ctx.lineTo(sx2 - nx * ww, sy2 - ny * ww); ctx.closePath();
                 if (b.disp === 'hollow') ctx.stroke(); else ctx.fill();
             } else if (b.stereo === -1) {
-                const gap = Math.max(2, 2.7 * this.scale / this._bond()), len = Math.hypot(sx2 - sx1, sy2 - sy1), n = Math.max(3, Math.floor(len / gap));
+                const gap = Math.max(2, this._pt2px(this._st('hs', 2.7))), len = Math.hypot(sx2 - sx1, sy2 - sy1), n = Math.max(3, Math.floor(len / gap));
                 for (let k = 1; k <= n; k++) { const t = k / n, px = sx1 + (sx2 - sx1) * t, py = sy1 + (sy2 - sy1) * t, w = ww * t; line(px + nx * w, py + ny * w, px - nx * w, py - ny * w); }
-            } else if (b.disp === 'bold') { ctx.lineWidth = Math.max(lw * 2, 2 * this.scale / this._bond()); ctx.lineCap = 'butt'; line(sx1, sy1, sx2, sy2); }
+            } else if (b.disp === 'bold' && b.order === 1) { ctx.lineWidth = Math.max(lw * 1.5, this._pt2px(this._st('bw', 2))); ctx.lineCap = 'butt'; line(sx1, sy1, sx2, sy2); }
             else if (b.disp === 'dash') { ctx.setLineDash([this.scale * 0.1, this.scale * 0.08]); line(sx1, sy1, sx2, sy2); }
             else if (b.disp === 'wavy') {
                 const len = Math.hypot(sx2 - sx1, sy2 - sy1), n = Math.max(2, Math.round(len / (this.scale * 0.17))), am = this.scale * 0.07;
@@ -823,7 +864,8 @@
                 }
                 if (centred) { const h = sp / 2; line(sx1 + nx * h, sy1 + ny * h, sx2 + nx * h, sy2 + ny * h); line(sx1 - nx * h, sy1 - ny * h, sx2 - nx * h, sy2 - ny * h); }
                 else {
-                    line(sx1, sy1, sx2, sy2);
+                    // ChemDraw "Bold" on a double bond: the main line is bold (the front edge of a ring drawn in perspective)
+                    if (b.disp === 'bold') { ctx.save(); ctx.lineWidth = Math.max(lw * 1.5, this._pt2px(this._st('bw', 2))); ctx.lineCap = 'butt'; line(sx1, sy1, sx2, sy2); ctx.restore(); } else line(sx1, sy1, sx2, sy2);
                     const t1 = labelled[b.a] ? 0 : sp * 0.62, t2 = labelled[b.b] ? 0 : sp * 0.62;   // shortened ends meet the neighbouring bonds
                     line(sx1 + ux * t1 + nx * sp * side, sy1 + uy * t1 + ny * sp * side, sx2 - ux * t2 + nx * sp * side, sy2 - uy * t2 + ny * sp * side);
                 }
@@ -833,7 +875,7 @@
         _drawBond(b, j, labelled, info, pal) {
             if (this._print()) { this._drawBondPrint(b, j, labelled, info, b.col || '#000000'); return; }
             const col = b.col || (this._print() ? '#000000' : pal.bond);
-            if (!b.disp || b.order !== 1) { super._drawBond(b, j, labelled, info, Object.assign({}, pal, { bond: col })); return; }
+            if (!b.disp || (b.order !== 1 && b.disp !== 'bold')) { super._drawBond(b, j, labelled, info, Object.assign({}, pal, { bond: col })); return; }
             const ctx = this.ctx, m = this.mol, A = m.atoms[b.a], B = m.atoms[b.b];
             let x1 = this.sx(A.x), y1 = this.sy(A.y), x2 = this.sx(B.x), y2 = this.sy(B.y);
             const L = Math.hypot(x2 - x1, y2 - y1) || 1, ux = (x2 - x1) / L, uy = (y2 - y1) / L, nx = -uy, ny = ux, cut = this.scale * 0.3;
@@ -926,12 +968,14 @@
         _drawArrow(ctx, o, sc, lw) {
             const k = o.k || 'full', x1 = this.sx(o.x1), y1 = this.sy(o.y1), x2 = this.sx(o.x2), y2 = this.sy(o.y2), L = Math.hypot(x2 - x1, y2 - y1) || 1;
             let ux = (x2 - x1) / L, uy = (y2 - y1) / L;
-            const hl = Math.min(L * 0.5, sc * 0.3), hw = sc * 0.1, nx = -uy, ny = ux;
+            // ChemDraw: head length, centre (where the shaft meets the head) and half width in % of the line width
+            const lwPt = this._lw(), toPx = v => this._pt2px(v / 100 * lwPt);
+            const hl = Math.min(L * 0.5, toPx(o.hs || 660)), hc = Math.min(hl, toPx(o.hc || 577)), hw = toPx(o.hw || 200), nx = -uy, ny = ux;
             const head = (hx, hy, dx, dy, half) => {   // a filled head at (hx, hy) pointing along (dx, dy); half: 1 or -1 for one side only
                 const px = -dy, py = dx;
                 ctx.beginPath(); ctx.moveTo(hx, hy);
                 ctx.lineTo(hx - dx * hl + (half === -1 ? 0 : px * hw), hy - dy * hl + (half === -1 ? 0 : py * hw));
-                ctx.lineTo(hx - dx * hl * 0.75, hy - dy * hl * 0.75);
+                ctx.lineTo(hx - dx * hc, hy - dy * hc);
                 ctx.lineTo(hx - dx * hl - (half === 1 ? 0 : px * hw), hy - dy * hl - (half === 1 ? 0 : py * hw));
                 ctx.closePath(); ctx.fill();
             };
@@ -939,7 +983,7 @@
             if (k === 'curve' || k === 'fish') {
                 const P = this._curvePts(o), n = P.length - 1, c = P.c;
                 const tx = x2 - c[0], ty = y2 - c[1], tl = Math.hypot(tx, ty) || 1;
-                ctx.beginPath(); ctx.moveTo(P[0][0], P[0][1]); for (let i = 1; i < n; i++) ctx.lineTo(P[i][0], P[i][1]); ctx.lineTo(x2 - tx / tl * hl * 0.7, y2 - ty / tl * hl * 0.7); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(P[0][0], P[0][1]); for (let i = 1; i < n; i++) ctx.lineTo(P[i][0], P[i][1]); ctx.lineTo(x2 - tx / tl * hc, y2 - ty / tl * hc); ctx.stroke();
                 head(x2, y2, tx / tl, ty / tl, k === 'fish' ? (o.bend < 0 ? -1 : 1) : 0);
                 return;
             }
@@ -959,13 +1003,14 @@
             if (k === 'line') { line(x1, y1, x2, y2); return; }
             if (k === 'dash') ctx.setLineDash([sc * 0.15, sc * 0.1]);
             const s0 = k === 'res' ? hl * 0.7 : 0;
-            line(x1 + ux * s0, y1 + uy * s0, x2 - ux * hl * 0.7, y2 - uy * hl * 0.7);
+            line(x1 + ux * (k === 'res' ? hc : 0), y1 + uy * (k === 'res' ? hc : 0), x2 - ux * hc, y2 - uy * hc);
             ctx.setLineDash([]);
             head(x2, y2, ux, uy, 0);
             if (k === 'res') head(x1, y1, -ux, -uy, 0);
             if (k === 'nogo') { const mx = (x1 + x2) / 2, my = (y1 + y2) / 2, r = hw * 1.6; line(mx - r, my - r, mx + r, my + r); line(mx - r, my + r, mx + r, my - r); }
         }
         _drawLabel(a, i, x, y, info, pal) {
+            if (this._print()) { this._drawLabelPrint(a, i, info, a.col || '#000000'); return; }
             if (a.lab) { this._drawLab(a, i, x, y, pal); return; }
             this._curBold = this._labWeight(a) === 700;
             const col = a.col || (this._print() ? '#000000' : null);
@@ -1035,7 +1080,8 @@
                 } else {
                     const L = this._layout(o), x = this.sx(o.x); let y = this.sy(o.y);
                     ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
-                    L.lines.forEach(line => {
+                    L.lines.forEach((line, li) => {
+                        if (li) y += line.adv - L.lh;   // a line with a superscript sits lower, as in ChemDraw
                         let cx = o.al === 'l' ? x : o.al === 'r' ? x - line.w : x - line.w / 2;
                         line.rs.forEach(r => { ctx.font = this._font(r.k ? L.fs * 0.7 : L.fs, { b: r.b || (o && o.b), i: r.i, f: o && o.f }); ctx.fillText(r.t, cx, y + (r.k === 'sub' ? L.fs * 0.25 : r.k === 'sup' ? -L.fs * 0.38 : 0)); cx += r.w; });
                         y += L.lh;
@@ -1159,13 +1205,13 @@
             if (!b || !Number.isInteger(b.a) || !Number.isInteger(b.b) || b.a === b.b || !atoms[b.a] || !atoms[b.b]) return null;
             const o = { a: b.a, b: b.b, order: [1, 2, 3].includes(b.order) ? b.order : 1, stereo: [-1, 0, 1].includes(b.stereo) ? b.stereo : 0 };
             if (isCol(b.col)) o.col = b.col;
-            if (BOND_DISP.includes(b.disp) && o.order === 1) o.disp = b.disp;
+            if (BOND_DISP.includes(b.disp) && (o.order === 1 || (b.disp === 'bold' && o.order === 2))) o.disp = b.disp;
             bonds.push(o);
         }
         for (const x of (Array.isArray(m.objs) ? m.objs : []).slice(0, MAX_OBJS)) {
             if (!x || typeof x !== 'object') continue;
             let o = null;
-            if (x.t === 'arrow' && [x.x1, x.y1, x.x2, x.y2].every(fin)) { o = { t: 'arrow', x1: x.x1, y1: x.y1, x2: x.x2, y2: x.y2 }; if (ARROWS.includes(x.k) && x.k !== 'full') o.k = x.k; if (Number.isFinite(x.bend) && Math.abs(x.bend) <= 2) o.bend = x.bend; if (Number.isInteger(x.n) && x.n > 0 && x.n < 100) o.n = x.n; }
+            if (x.t === 'arrow' && [x.x1, x.y1, x.x2, x.y2].every(fin)) { o = { t: 'arrow', x1: x.x1, y1: x.y1, x2: x.x2, y2: x.y2 }; if (ARROWS.includes(x.k) && x.k !== 'full') o.k = x.k; if (Number.isFinite(x.bend) && Math.abs(x.bend) <= 2) o.bend = x.bend; if (Number.isInteger(x.n) && x.n > 0 && x.n < 100) o.n = x.n; ['hs', 'hc', 'hw'].forEach(k => { if (Number.isFinite(x[k]) && x[k] > 0 && x[k] < 5000) o[k] = x[k]; }); }
             else if (x.t === 'orb' && fin(x.x) && fin(x.y)) { o = { t: 'orb', x: x.x, y: x.y, k: ORBITALS.some(q => q[0] === x.k) ? x.k : 'p', ang: Number.isFinite(x.ang) ? x.ang : 0 }; if (Number.isFinite(x.size) && x.size >= 0.3 && x.size <= 4) o.size = x.size; }
             else if (x.t === 'tlc' && [x.x1, x.y1, x.x2, x.y2].every(fin) && Array.isArray(x.lanes)) { o = { t: 'tlc', x1: x.x1, y1: x.y1, x2: x.x2, y2: x.y2, lanes: x.lanes.slice(0, 8).filter(l => l && typeof l === 'object').map(l => ({ l: typeof l.l === 'string' ? l.l.slice(0, 12) : '', s: (Array.isArray(l.s) ? l.s : []).filter(v => Number.isFinite(v) && v >= 0 && v <= 1).slice(0, 6) })) }; }
             else if (x.t === 'table' && [x.x1, x.y1, x.x2, x.y2].every(fin) && Array.isArray(x.rows)) { o = { t: 'table', x1: x.x1, y1: x.y1, x2: x.x2, y2: x.y2, rows: x.rows.slice(0, 30).filter(Array.isArray).map(r => r.slice(0, 10).map(c => (typeof c === 'string' ? c.slice(0, 80) : ''))) }; }
@@ -1188,7 +1234,7 @@
         const out = { atoms, bonds, objs }, st = m.style;
         if (st && typeof st === 'object') {
             const v = (x, lo, hi) => Number.isFinite(x) && x >= lo && x <= hi;
-            const o = {}; if (v(st.lw, 0.1, 5)) o.lw = st.lw; if (v(st.lab, 4, 30)) o.lab = st.lab; if (v(st.bond, 5, 60)) o.bond = st.bond; if (v(st.sp, 0.05, 0.4)) o.sp = st.sp; if (typeof st.labBold === 'boolean') o.labBold = st.labBold;
+            const o = {}; if (v(st.lw, 0.1, 5)) o.lw = st.lw; if (v(st.lab, 4, 30)) o.lab = st.lab; if (v(st.bond, 5, 60)) o.bond = st.bond; if (v(st.sp, 0.05, 0.4)) o.sp = st.sp; if (typeof st.labBold === 'boolean') o.labBold = st.labBold; if (v(st.bw, 0.2, 10)) o.bw = st.bw; if (v(st.hs, 0.5, 10)) o.hs = st.hs; if (v(st.mw, 0, 10)) o.mw = st.mw;
             if (Object.keys(o).length) out.style = o;
         }
         return atoms.length || objs.length ? out : null;
@@ -1258,7 +1304,7 @@
                 if (/End$/.test(disp)) { const k = A; A = B; B = k; }
                 const o = { a: A, b: B, order: ord >= 3 ? 3 : ord >= 1.5 ? 2 : 1, stereo: ord === 1 ? stereo : 0 };
                 const dk = { Bold: 'bold', Wavy: 'wavy', Dash: 'dash', HollowWedgeBegin: 'hollow', HollowWedgeEnd: 'hollow', Dative: 'dative' }[disp];
-                if (dk && o.order === 1 && !o.stereo) o.disp = dk;
+                if (dk && (o.order === 1 || (dk === 'bold' && o.order === 2)) && !o.stereo) o.disp = dk;
                 const col = colOf(b); if (col) o.col = col;
                 bonds.push(o);
             });
@@ -1282,6 +1328,7 @@
                     if (h && t) {
                         const o = { t: 'arrow', x1: t[0], y1: t[1], x2: h[0], y2: h[1] }, at = k => c.getAttribute(k) || '';
                         const ang = Number(at('AngularSize')) || 0, half = /^Half/.test(at('ArrowheadHead'));
+                        [['HeadSize', 'hs'], ['ArrowheadCenterSize', 'hc'], ['ArrowheadWidth', 'hw']].forEach(([k2, f2]) => { const v = Number(at(k2)); if (v > 0 && v < 5000) o[f2] = v; });
                         if (Math.abs(ang) > 1) {
                             o.k = half ? 'fish' : 'curve';
                             const L = Math.hypot(h[0] - t[0], h[1] - t[1]) || 1, ce = pt(at('Center3D')), ma = pt(at('MajorAxisEnd3D'));
@@ -1315,6 +1362,8 @@
         const nv = (k, lo, hi) => { const v = Number(top.getAttribute(k)); return Number.isFinite(v) && v >= lo && v <= hi ? v : null; };
         const style = {}; const lw = nv('LineWidth', 0.1, 5), ls = nv('LabelSize', 4, 30), bl = nv('BondLength', 5, 60), bs = nv('BondSpacing', 5, 40), lf = nv('LabelFace', 0, 255);
         if (lw) style.lw = lw; if (ls) style.lab = ls; if (bl) style.bond = bl; if (bs) style.sp = bs / 100; if (lf !== null) style.labBold = !!(lf & 1);
+        const bw = nv('BoldWidth', 0.2, 10), hs = nv('HashSpacing', 0.5, 10), mw = nv('MarginWidth', 0, 10);
+        if (bw) style.bw = bw; if (hs) style.hs = hs; if (mw !== null) style.mw = mw;
         // scale: the median bond becomes 1 unit; text sits a little lower in our model (we anchor text on its baseline too)
         const L = bonds.map(b => Math.hypot(atoms[b.a].x - atoms[b.b].x, atoms[b.a].y - atoms[b.b].y)).filter(v => v > 0).sort((p, q) => p - q);
         const unit = L.length ? L[Math.floor(L.length / 2)] : PT_PER_UNIT, f = 1 / unit;
@@ -1377,7 +1426,7 @@
                         arc = ` Center3D="${X(cx)} ${Y(cy)} 0" MajorAxisEnd3D="${X(cx + r)} ${Y(cy)} 0" MinorAxisEnd3D="${X(cx)} ${Y(cy + r)} 0" AngularSize="${(th * sg).toFixed(2)}"`;
                     }
                 }
-                body += `<arrow id="${nid()}" BoundingBox="${X(Math.min(o.x1, o.x2))} ${Y(Math.min(o.y1, o.y2))} ${X(Math.max(o.x1, o.x2))} ${Y(Math.max(o.y1, o.y2))}" FillType="None" ArrowheadHead="${head}" ArrowheadType="${type}" HeadSize="1000" ArrowheadCenterSize="875" ArrowheadWidth="250" Head3D="${X(o.x2)} ${Y(o.y2)} 0" Tail3D="${X(o.x1)} ${Y(o.y1)} 0"${arc}${extra}${ci(o.col)}/>`;
+                body += `<arrow id="${nid()}" BoundingBox="${X(Math.min(o.x1, o.x2))} ${Y(Math.min(o.y1, o.y2))} ${X(Math.max(o.x1, o.x2))} ${Y(Math.max(o.y1, o.y2))}" FillType="None" ArrowheadHead="${head}" ArrowheadType="${type}" HeadSize="${o.hs || 660}" ArrowheadCenterSize="${o.hc || 577}" ArrowheadWidth="${o.hw || 200}" Head3D="${X(o.x2)} ${Y(o.y2)} 0" Tail3D="${X(o.x1)} ${Y(o.y1)} 0"${arc}${extra}${ci(o.col)}/>`;
             }
             else if (o.t === 'bracket') body += `<graphic id="${nid()}" BoundingBox="${X(o.x1)} ${Y(o.y1)} ${X(o.x2)} ${Y(o.y2)}" GraphicType="Bracket" BracketType="${o.k === 'rd' ? 'RoundPair' : 'SquarePair'}"${ci(o.col)}/>` + (o.lab ? `<t id="${nid()}" p="${X(o.x2 + 0.1)} ${Y(o.y2 + 0.3)}"><s font="3" size="8" face="0"${ci(o.col)}>${xa(o.lab)}</s></t>` : '');
             else if (o.t === 'box' && o.oval) body += `<graphic id="${nid()}" BoundingBox="${X((o.x1 + o.x2) / 2)} ${Y((o.y1 + o.y2) / 2)} ${X(o.x2)} ${Y(o.y2)}" GraphicType="Oval"${o.dash ? ' OvalType="Dashed"' : ''}${ci(o.col)}/>`;
@@ -1389,7 +1438,7 @@
             }
         });
         const table = ['<color r="1" g="1" b="1"/>', '<color r="0" g="0" b="0"/>'].concat(used.map(c => `<color r="${(parseInt(c.slice(1, 3), 16) / 255).toFixed(3)}" g="${(parseInt(c.slice(3, 5), 16) / 255).toFixed(3)}" b="${(parseInt(c.slice(5, 7), 16) / 255).toFixed(3)}"/>`)).join('');
-        return `<?xml version="1.0" encoding="UTF-8" ?>\n<!DOCTYPE CDXML SYSTEM "http://www.cambridgesoft.com/xml/cdxml.dtd" >\n<CDXML CreationProgram="LogiDFT" BondLength="${U}" LabelFont="3" LabelSize="${(m.style && m.style.lab) || 10}" LabelFace="${m.style && m.style.labBold ? 97 : 96}" BondSpacing="${Math.round(((m.style && m.style.sp) || 0.18) * 100)}" CaptionFont="3" CaptionSize="${(m.style && m.style.lab) || 10}" LineWidth="${(m.style && m.style.lw) || 0.6}" BoldWidth="2"><colortable>${table}</colortable><fonttable>${FONTS.map((f, k) => `<font id="${3 + k}" charset="iso-8859-1" name="${f}"/>`).join('')}</fonttable><page id="${nid()}">${body}</page></CDXML>\n`;
+        return `<?xml version="1.0" encoding="UTF-8" ?>\n<!DOCTYPE CDXML SYSTEM "http://www.cambridgesoft.com/xml/cdxml.dtd" >\n<CDXML CreationProgram="LogiDFT" BondLength="${U}" LabelFont="3" LabelSize="${(m.style && m.style.lab) || 10}" LabelFace="${m.style && m.style.labBold ? 97 : 96}" BondSpacing="${Math.round(((m.style && m.style.sp) || 0.18) * 100)}" CaptionFont="3" CaptionSize="${(m.style && m.style.lab) || 10}" LineWidth="${(m.style && m.style.lw) || 0.6}" BoldWidth="${(m.style && m.style.bw) || 2}" HashSpacing="${(m.style && m.style.hs) || 2.7}" MarginWidth="${m.style && m.style.mw !== undefined ? m.style.mw : 2}"><colortable>${table}</colortable><fonttable>${FONTS.map((f, k) => `<font id="${3 + k}" charset="iso-8859-1" name="${f}"/>`).join('')}</fonttable><page id="${nid()}">${body}</page></CDXML>\n`;
     }
 
     // ------------------------------------------------------------------ reading the scheme: roles and reaction table
