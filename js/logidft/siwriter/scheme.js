@@ -2064,7 +2064,7 @@
         tpl: { tool: 'tpl', items: [] }
     };
     TEMPLATES.forEach(g => g[1].forEach(t => FLY.tpl.items.push([t[0], t[0], `<span class="swc-tn">${esc(t[0])}</span>`, g[0]])));
-    const RINGS_P = [[3, 0, 'Cyclopropane', 'M12 5l7 12H5z'], [4, 0, 'Cyclobutane', 'M6 6h12v12H6z'], [5, 0, 'Cyclopentane', 'M12 4l8 6-3 9H7l-3-9z'], [6, 0, 'Cyclohexane', 'M12 3l8 4.600v9.200L12 21l-8-4.200V7.600z'], ['chair', 0, 'Cyclohexane chair', 'M3 13l5-4 6 1 7-3-5 6-6-1z'], [6, 1, 'Benzene', 'M12 3l8 4.600v9.200L12 21l-8-4.200V7.600zM12 6.500l5 2.900v5.600'], [7, 0, 'Cycloheptane', 'M12 3l7 3.500 1.800 7.500-5 6H8.200l-5-6L5 6.500z'], [8, 0, 'Cyclooctane', 'M9 3h6l5 5v8l-5 5H9l-5-5V8z']];
+    const RINGS_P = [[3, 0, 'Cyclopropane', 'M12 5l7 12H5z'], [4, 0, 'Cyclobutane', 'M6 6h12v12H6z'], [5, 0, 'Cyclopentane', 'M12 4l8 6-3 9H7l-3-9z'], [6, 0, 'Cyclohexane', 'M12 3l8 4.600v9.200L12 21l-8-4.200V7.600z'], ['chair', 0, 'Cyclohexane chair', 'M3 13l5-4 6 1 7-3-5 6-6-1z'], [6, 1, 'Benzene', 'M12 3l8 4.600v9.200L12 21l-8-4.200V7.600zM9.200 12a2.800 2.800 0 1 0 5.600 0a2.800 2.800 0 1 0 -5.600 0'], [7, 0, 'Cycloheptane', 'M12 3l7 3.500 1.800 7.500-5 6H8.200l-5-6L5 6.500z'], [8, 0, 'Cyclooctane', 'M9 3h6l5 5v8l-5 5H9l-5-5V8z']];
     const HINT = {
         hilite: 'Highlight: click an atom or bond to shade it (click again to clear). Colour menu sets the highlight colour.', rfill: 'Ring fill: click inside a ring to shade it (click again to clear).',
         lasso: 'Lasso: drag around atoms and objects; double-click a structure to select it. Drag the selection to move, a corner handle to scale, the blue dot to rotate. Arrow keys nudge.',
@@ -2132,7 +2132,7 @@
   <div class="swd-sec">Read from the Scheme</div><div id="swsRead"></div>
   <button type="button" class="sw-bt" data-act="fill" id="swsFill">Fill Reaction Table</button>
   <div id="swsNameBox"><div class="swd-sec">Compound Name from the Drawing</div><p class="swc-name" id="swsName"></p><label class="swd-chk"><input type="checkbox" id="swsUseName" checked> <span id="swsUseNameL">Use it for the compound</span></label></div>
-  <div class="swd-sec">Size in the SI</div><div class="sw-psize" id="swsSize"></div><p class="swd-empty" id="swsSizeNote"></p>
+  <div class="swd-sec">Size in the SI</div><div class="sw-psize" id="swsSize"></div>
   <div class="swc-sidebtns"><button type="button" class="sw-bt" data-act="copycd">Copy for ChemDraw</button><button type="button" class="sw-bt" data-act="save">Save as .cdxml</button><button type="button" class="sw-bt pri" data-act="insert" id="swsInsert">Insert into SI</button></div>
  </div>
 </div>
@@ -2513,8 +2513,7 @@
         const amount = x => x.type === 'structure' ? (x.role === 'product' ? (x.yield ? x.yield + '%' : '') : x.equiv ? (num(x.equiv) < 0.5 ? Math.round(num(x.equiv) * 1000) / 10 + ' mol %' : x.equiv + ' equiv') : '') : x.equiv ? (num(x.equiv) < 0.5 ? Math.round(num(x.equiv) * 1000) / 10 + ' mol %' : x.equiv + ' equiv') : '';
         const sub = f => esc(f).replace(/(\d+)/g, '<sub>$1</sub>');
         box.innerHTML = `<table class="sws-tab"><tr><th>Structure / text</th><th>Role</th><th>Amount</th></tr>${R.items.map(x => `<tr><td>${x.type === 'structure' ? `${x.id ? `<b>${esc(x.id)}</b> ` : ''}${sub(x.formula)}${x.unknown && x.unknown.length ? ` <span class="bad" title="Not counted: ${esc(x.unknown.join(', '))}">*</span>` : ''}` : esc(x.label)}</td>
-            <td><select data-role="${esc(x.key)}" aria-label="Role of ${esc(x.label)}">${ROLES.map(([v, l]) => `<option value="${v}"${x.role === v ? ' selected' : ''}>${l}</option>`).join('')}</select></td><td>${esc(amount(x))}</td></tr>`).join('')}</table>
-            <p class="swd-empty">${R.arrow ? 'Roles are guessed from where things sit (left of the arrow, above or below it, right of it); change any with its menu.' : 'Draw a reaction arrow so the roles can be read.'}${R.items.some(x => x.unknown && x.unknown.length) ? ' * a label that is not a known group is not counted in the formula.' : ''}</p>`;
+            <td><select data-role="${esc(x.key)}" aria-label="Role of ${esc(x.label)}">${ROLES.map(([v, l]) => `<option value="${v}"${x.role === v ? ' selected' : ''}>${l}</option>`).join('')}</select></td><td>${esc(amount(x))}</td></tr>`).join('')}</table>`;
         refresh(rx);
     }
     function renderName() {
@@ -2537,8 +2536,6 @@
     function renderSize() {
         const z = S.size, box = $('#swsSize', S.dlg); if (!box || box.contains(doc.activeElement)) return;
         box.innerHTML = `<label><span class="lt">W</span><input type="number" min="1" step="any" data-sz="w" value="${z.w}" aria-label="Width"></label><button type="button" class="sw-bt sm sw-lock${z.lock ? ' on' : ''}" data-act="lock" aria-pressed="${z.lock}" title="Lock the aspect ratio">${z.lock ? '🔒' : '🔓'}</button><label><span class="lt">H</span><input type="number" min="1" step="any" data-sz="h" value="${z.h}" aria-label="Height"></label><select data-sz="unit" aria-label="Unit"><option value="%"${z.unit === '%' ? ' selected' : ''}>%</option><option value="px"${z.unit === 'px' ? ' selected' : ''}>px</option></select><button type="button" class="sw-bt sm" data-act="size0">Reset</button>`;
-        const [w, h] = own();
-        $('#swsSizeNote', S.dlg).textContent = `Own size about ${Math.round(w)} × ${Math.round(h)} px (one bond = 14.4 px, as ChemDraw's ACS style). Wider than the text, it is scaled to the text width.`;
     }
     function sizeInput(t, rerender) {
         const z = S.size, k = t.dataset.sz, [w0, h0] = own();
