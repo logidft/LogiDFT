@@ -44,6 +44,39 @@ On a Mac, use <kbd>⌘</kbd> for <kbd>Ctrl</kbd>.
 | <kbd>Ctrl</kbd>+<kbd>V</kbd> | Paste a spectrum picture into the selected compound |
 | <kbd>Ctrl</kbd>+mouse wheel | Zoom the pages around the pointer (or pinch on a trackpad) |
 
+### Draw a Scheme (SI Writer) — ChemDraw hotkeys
+
+Hover an atom (the blue hotspot) and press a key, as in ChemDraw's Magic hotkeys.
+
+| Over an atom | Does |
+| --- | --- |
+| <kbd>1</kbd> / <kbd>0</kbd> | Grow a bond (zigzag / the other side) |
+| <kbd>2</kbd> | Carbonyl (C=O) |
+| <kbd>8</kbd> <kbd>z</kbd> | Double / triple bond |
+| <kbd>4</kbd> <kbd>5</kbd> | Wedge / hashed bond |
+| <kbd>3</kbd> <kbd>6</kbd> <kbd>7</kbd> <kbd>v</kbd> <kbd>u</kbd> | Benzene, cyclohexane, cyclopentane, cyclopropane, cyclobutane |
+| <kbd>9</kbd> | Two branches (<kbd>K</kbd>: three; or a gem-dimethyl) |
+| <kbd>o</kbd> <kbd>n</kbd> <kbd>s</kbd> <kbd>p</kbd> <kbd>f</kbd> <kbd>l</kbd> | OH, NH₂, SH, PH₂, F, Cl (element) |
+| <kbd>O</kbd> <kbd>N</kbd> <kbd>P</kbd> <kbd>F</kbd> <kbd>m</kbd> <kbd>e</kbd> <kbd>E</kbd> | OMe, NO₂, Ph, CF₃, Me, Et, CO₂Me (label) |
+| <kbd>y</kbd> <kbd>H</kbd> <kbd>Q</kbd> <kbd>A</kbd> | Boc, Cbz, Fmoc, Ac |
+| <kbd>b</kbd> <kbd>B</kbd> <kbd>i</kbd> <kbd>Z</kbd> | Br, BH₂, I, N₃ |
+| <kbd>+</kbd> / <kbd>−</kbd> | Raise / lower the charge |
+| <kbd>Enter</kbd> | Edit the label here |
+
+| Over a bond | Does |
+| --- | --- |
+| <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> | Single / double / triple |
+| <kbd>w</kbd> <kbd>h</kbd> <kbd>H</kbd> <kbd>b</kbd> <kbd>y</kbd> | Wedge, hashed wedge, hashed, bold, wavy |
+| <kbd>a</kbd> <kbd>z</kbd> <kbd>v</kbd> <kbd>4</kbd>–<kbd>8</kbd> | Fuse a benzene, cyclopentadiene, cyclopropane or 4–8-ring |
+
+| Selection | Does |
+| --- | --- |
+| <kbd>Enter</kbd> | Molecule → hotspot (deselect, keep the hotspot) |
+| <kbd>Space</kbd> / <kbd>Tab</kbd> | Hotspot → molecule (select it) |
+| <kbd>Ctrl</kbd>+arrow | Reaction shortcut: an arrow that way and a copy of the selection |
+| <kbd>Alt</kbd>+arrow | Rotate (← → 15°, ↑ ↓ 90°) |
+| <kbd>Shift</kbd>+arrow | Move 10 px (arrow alone: 1 px) |
+
 ### Draw a Scheme (SI Writer)
 
 | Keys | Action |

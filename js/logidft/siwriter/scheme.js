@@ -26,7 +26,7 @@
     const TWO = ['arrow', 'bracket', 'box', 'tlc', 'table', 'cut'];          // objects defined by two points
     const FONTS = ['Arial', 'Helvetica', 'Times New Roman', 'Calibri', 'Courier New'];
     const ORBITALS = [['p', 'p orbital'], ['s', 's orbital'], ['sp3', 'sp³ hybrid'], ['d', 'd orbital']];
-    const ARROWS = ['full', 'dash', 'eq', 'res', 'retro', 'nogo', 'curve', 'fish', 'line'], BOND_DISP = ['bold', 'hollow', 'wavy', 'dash', 'dative'];
+    const ARROWS = ['full', 'dash', 'eq', 'res', 'retro', 'nogo', 'curve', 'fish', 'line'], BOND_DISP = ['bold', 'hollow', 'wavy', 'dash', 'dative', 'hashed'];
     /** Templates: [name, SMILES or 'chair', [[atom index in the SMILES, wanted CIP label], …]] (wedges are set to give these). */
     const TEMPLATES = [
         ['Rings', [['Cyclohexane (chair)', 'chair'], ['Adamantane', 'adamantane'], ['Norbornane', 'norbornane'], ['Cyclooctane', 'C1CCCCCCC1'], ['Cyclopentadiene', 'C1=CCC=C1'], ['Naphthalene', 'c1ccc2ccccc2c1'], ['Indole', 'c1ccc2[nH]ccc2c1'], ['Pyridine', 'c1ccncc1'], ['Pyrrole', 'c1cc[nH]c1'], ['Furan', 'c1ccoc1'], ['Thiophene', 'c1ccsc1'], ['Imidazole', 'c1cnc[nH]1'], ['Piperidine', 'C1CCNCC1'], ['Morpholine', 'C1COCCN1'], ['Tetrahydrofuran', 'C1CCOC1']]],
@@ -135,6 +135,23 @@
             });
         }
         O() { if (!this.mol.objs) this.mol.objs = []; return this.mol.objs; }
+        _fills() { if (!this.mol.fills) this.mol.fills = []; return this.mol.fills; }
+        /** The smallest ring (atom indices) whose polygon contains model point (mx, my), or null. */
+        _ringAtPoint(mx, my) {
+            let G; try { G = C.buildGraph(this.mol); } catch (e) { return null; }
+            const rings = (G.rings || []).slice().sort((a, b) => a.length - b.length);
+            for (const r of rings) {
+                const pts = r.map(i => [this.mol.atoms[i].x, this.mol.atoms[i].y]);
+                let inside = false;
+                for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const xi = pts[i][0], yi = pts[i][1], xj = pts[j][0], yj = pts[j][1]; if (((yi > my) !== (yj > my)) && (mx < (xj - xi) * (my - yi) / (yj - yi) + xi)) inside = !inside; }
+                if (inside) return r.slice();
+            }
+            return null;
+        }
+        removeAtom(i) {
+            if (this.mol.fills) this.mol.fills = this.mol.fills.filter(f => !f.ring.includes(i)).map(f => ({ ring: f.ring.map(k => k > i ? k - 1 : k), col: f.col }));
+            super.removeAtom(i);
+        }
         /** Labels and text at print size (10 pt on a 14.4 pt bond, as in ChemDraw), on screen and in the picture. */
         fsPrint() { return ratioOf(this.mol.style) * this.scale; }
         _lw() { const st = this.mol.style; return (st && st.lw) || 0.75; }
@@ -152,7 +169,7 @@
             const me = this;
             return new Proxy(real, {
                 get(t, p) {
-                    if (p === 'fillRect' && me._print()) return (x, y, w, h) => { const f = t.fillStyle; if (f === GRID.light) return; if (f === BG.light) { t.fillStyle = '#ffffff'; t.fillRect(x, y, w, h); t.fillStyle = f; return; } t.fillRect(x, y, w, h); };
+                    if (p === 'fillRect' && me._print()) return (x, y, w, h) => { const f = t.fillStyle; if (f === GRID.light) return; if (f === BG.light) { if (me._skipBg) return; t.fillStyle = '#ffffff'; t.fillRect(x, y, w, h); t.fillStyle = f; me._afterBg && me._afterBg(); return; } t.fillRect(x, y, w, h); };
                     const v = t[p]; return typeof v === 'function' ? v.bind(t) : v;
                 },
                 set(t, p, v) {
@@ -360,6 +377,24 @@
             if (t === 'orb') { const o = { t: 'orb', x: ai >= 0 ? this.mol.atoms[ai].x : this.mx(px), y: ai >= 0 ? this.mol.atoms[ai].y : this.my(py), k: this.orbKind || 'p', ang: -Math.PI / 2 }; this.O().push(o); this.commit('orbital'); return; }
             if (t === 'map') { if (ai >= 0) { const a = this.mol.atoms[ai]; if (e.shiftKey || a.map) delete a.map; else { const used = new Set(this.mol.atoms.map(x => x.map).filter(Boolean)); let n = 1; while (used.has(n)) n++; a.map = n; } this.commit('charge'); } return; }
             if (t === 'frag') { const bj = ai < 0 ? this.hitBond(px, py) : -1; if (bj >= 0) this.cutBond(bj); return; }
+            if (t === 'hilite') {
+                const col = this.hiliteCol || '#fde047', bj = ai < 0 ? this.hitBond(px, py) : -1;
+                if (ai >= 0) { const a = this.mol.atoms[ai]; a.hl = (a.hl === col) ? undefined : col; if (!a.hl) delete a.hl; this.commit('colour'); }
+                else if (bj >= 0) { const b = this.mol.bonds[bj]; b.hl = (b.hl === col) ? undefined : col; if (!b.hl) delete b.hl; this.commit('colour'); }
+                return;
+            }
+            if (t === 'erase' && this._fills().length && ai < 0 && this.hitBond(px, py) < 0) {
+                const ring = this._ringAtPoint(this.mx(px), this.my(py));
+                if (ring) { const key = ring.slice().sort((a2, b2) => a2 - b2).join(','), fills = this._fills(), at = fills.findIndex(f => f.ring.slice().sort((a2, b2) => a2 - b2).join(',') === key); if (at >= 0) { fills.splice(at, 1); this.commit('erase'); return; } }
+            }
+            if (t === 'rfill') {
+                const ring = this._ringAtPoint(this.mx(px), this.my(py));
+                if (!ring) { if (this.hooks.say) this.hooks.say('Click inside a ring to fill it.', true); return; }
+                const key = ring.slice().sort((a2, b2) => a2 - b2).join(','), fills = this._fills();
+                const at = fills.findIndex(f => f.ring.slice().sort((a2, b2) => a2 - b2).join(',') === key);
+                if (at >= 0) fills.splice(at, 1); else fills.push({ ring, col: this.fillCol || '#bfdbfe' });
+                this.commit('colour'); return;
+            }
             if (t === 'arrow' || t === 'bracket' || t === 'box' || t === 'tlc' || t === 'table') { this.drag = { kind: t, px, py, cur: [px, py] }; this.cv.setPointerCapture(e.pointerId); return; }
             if (t === 'chain') { this.drag = { kind: 'chain', from: ai, px: ai >= 0 ? this.sx(this.mol.atoms[ai].x) : px, py: ai >= 0 ? this.sy(this.mol.atoms[ai].y) : py, cur: [px, py] }; this.cv.setPointerCapture(e.pointerId); return; }
             if (t === 'tpl') { const m = this.hooks.template && this.hooks.template(); if (m && m.atoms.length) { const [x0, y0, x1, y1] = extentOf(m); this._add(m, this.mx(px) - (x0 + x1) / 2, this.my(py) - (y0 + y1) / 2); this.commit('paste'); } return; }
@@ -415,6 +450,7 @@
                 d.f = f; this.info = null; this.draw(); return;
             }
             super._move(e);
+            if (!d && this.hover) { if (this.hover.atom !== undefined && (this.hot !== this.hover.atom || this._keyMoved)) { this.hot = this.hover.atom; this._keyMoved = false; } else if (this.hover.bond !== undefined && this._keyMoved) this._keyMoved = false; }
             if (d && d.kind === 'moveSel' && d.moved && d.objs) {
                 const dx = (px - d.px) / this.scale, dy = (py - d.py) / this.scale;
                 d.objs.forEach(([k, o0]) => { const o = clone(o0); this._moveObj(o, dx, dy); this.O()[k] = o; });
@@ -678,10 +714,145 @@
             } else return false;
             this.info = null; this.commit('move'); return true;
         }
+        /** The atom keys act on: the hotspot after a key, else the atom under the pointer (ChemDraw's hotspot). */
+        _hotAtom() {
+            const h = this.hover, ok = i => i !== null && i !== undefined && i >= 0 && !!this.mol.atoms[i];
+            if (this._keyMoved && ok(this.hot)) return this.hot;
+            if (h && h.atom !== undefined && ok(h.atom)) return h.atom;
+            return ok(this.hot) ? this.hot : -1;
+        }
+        _hotBond() { const h = this.hover; return !this._keyMoved && h && h.bond !== undefined && this.mol.bonds[h.bond] ? h.bond : -1; }
+        _dirs(i) { const A = this.mol.atoms[i]; return this.neighbours(i).map(k => Math.atan2(this.mol.atoms[k].y - A.y, this.mol.atoms[k].x - A.x)); }
+        /** Directions for a new bond from atom i: [zigzag (key 1), the other side (key 0)]. */
+        _bondDirs(i) {
+            const d = this._dirs(i), main = this.freeAngle(i);
+            if (d.length === 1) { const c = [d[0] + 2 * Math.PI / 3, d[0] - 2 * Math.PI / 3]; const diff = t => Math.abs(Math.atan2(Math.sin(t - main), Math.cos(t - main))); const alt = diff(c[0]) < diff(c[1]) ? c[1] : c[0]; return [main, alt]; }
+            if (!d.length) return [-30 * RAD, 30 * RAD];
+            return [main, main];
+        }
+        _grow(i, ang, order, stereo, el) {
+            const A = this.mol.atoms[i], n = this.addAtom(el || 'C', A.x + Math.cos(ang), A.y + Math.sin(ang));
+            this.addBond(i, n, order || 1, stereo || 0); if (stereo && this.mol.bonds.length) { const b = this.mol.bonds[this.mol.bonds.length - 1]; if (b.a !== i) { b.b = b.a; b.a = i; } }
+            return n;
+        }
+        /** A ring through atom i (the atom becomes a ring vertex), its centre in direction ang. */
+        _ringThrough(i, n, arom, ang) {
+            const A = this.mol.atoms[i], R = 1 / (2 * Math.sin(Math.PI / n)), cx = A.x + Math.cos(ang) * R, cy = A.y + Math.sin(ang) * R, a0 = ang + Math.PI;
+            const ids = [i]; for (let k = 1; k < n; k++) ids.push(this.addAtom('C', cx + Math.cos(a0 + 2 * Math.PI * k / n) * R, cy + Math.sin(a0 + 2 * Math.PI * k / n) * R));
+            for (let k = 0; k < n; k++) this.addBond(ids[k], ids[(k + 1) % n], arom && n === 6 && k % 2 === 1 ? 2 : 1, 0);
+            return ids;
+        }
+        _ring(n, arom, px, py) { const k0 = this.ringN, a0 = this.arom; this.ringN = n; this.arom = !!arom; this.ringAt(px, py); this.ringN = k0; this.arom = a0; }
+        /** ChemDraw's hotkeys over an atom (the hotspot): bonds, chains, rings, groups and labels; true when the key was one of them. */
+        _atomKey(k, i) {
+            const m = this.mol, A = m.atoms[i], deg = this.neighbours(i).length, [d1, d0] = this._bondDirs(i);
+            const sx = this.sx(A.x), sy = this.sy(A.y);
+            const LABEL = { o: 'OH', q: 'OH', O: 'OMe', n: 'NH2', w: 'NH2', N: 'NO2', s: 'SH', S: 'SiH3', p: 'PH2', P: 'Ph', f: 'F', F: 'CF3', l: 'Cl', C: 'Cl', L: 'Li', b: 'Br', B: 'BH2', h: 'H', H: 'Cbz', y: 'Boc', Q: 'Fmoc', m: 'Me', M: 'MgBr', c: 'CH3', i: 'I', d: 'D', A: 'Ac', e: 'Et', E: 'CO2Me', Z: 'N3' };
+            const ELEM = { OH: 'O', NH2: 'N', SH: 'S', PH2: 'P', F: 'F', Cl: 'Cl', Br: 'Br', I: 'I', Li: 'Li', H: 'H', SiH3: 'Si', BH2: 'B' };
+            const RING = { 3: [6, 1], a: [6, 1], j: [6, 1], J: [6, 1], 6: [6, 0], 7: [5, 0], v: [3, 0], u: [4, 0] };
+            const straight = () => { const d = this._dirs(i); return d.length === 1 ? d[0] + Math.PI : d.length ? this.freeAngle(i) : 0; };
+            let hot = null;
+            if (LABEL[k]) {
+                const v = LABEL[k];
+                if (ELEM[v]) { delete A.lab; A.el = ELEM[v]; A.charge = 0; }
+                else { if (deg > 1) { if (this.hooks.say) this.hooks.say(`${v} goes on a bond end; this atom has ${deg} bonds.`, true); return true; } A.lab = v; A.el = 'C'; A.charge = 0; }
+                this.commit('label'); return true;
+            }
+            if (deg >= 2) {   // an atom inside a chain or ring: substituents and spiro rings
+                if (k === '9') { const fr = this._freeDirs(i, 2); fr.forEach(t => this._grow(i, t)); }
+                else if (k === 'K') { const fr = this._freeDirs(i, 2); this._grow(i, fr[0], 1, 1); this._grow(i, fr[1], 1, -1); }
+                else if (k === '2') this._grow(i, d1, 2, 0, 'O');
+                else if (k === '0' || k === '1') hot = this._grow(i, d1);
+                else if (k === 'v' || k === 'u' || k === '7' || k === '6') this._ringThrough(i, RING[k][0], false, this.freeAngle(i));   // spiro
+                else if (k === '8') hot = this._grow(i, d1, 2);
+                else if (k === 'z') hot = this._grow(i, d1, 3);
+                else return false;
+            } else {   // an end atom: grow the chain
+                if (k === '1') hot = this._grow(i, d1);
+                else if (k === '0') hot = this._grow(i, d0);
+                else if (k === '2') { hot = this._grow(i, d1); const [o1] = this._bondDirs(hot); this._grow(hot, o1, 2, 0, 'O'); }
+                else if (k === '4') hot = this._grow(i, d1, 1, 1);
+                else if (k === '5') hot = this._grow(i, d1, 1, -1);
+                else if (k === '8') hot = this._grow(i, d1, 2);
+                else if (k === 'z') hot = this._grow(i, d1, 3);
+                else if (k === '9') { const fr = this._freeDirs(i, 2); fr.forEach(t => this._grow(i, t)); }
+                else if (k === 'k') { hot = this._grow(i, d1, 1, 0, 'S'); const fr = this._freeDirs(hot, 3); this._grow(hot, fr[1], 2, 0, 'O'); this._grow(hot, fr[2], 2, 0, 'O'); }
+                else if (RING[k]) this._ringThrough(i, RING[k][0], !!RING[k][1], straight());
+                else if (k === 'K') { this._freeDirs(i, 3).forEach(t => this._grow(i, t)); }
+                else return false;
+            }
+            if (hot !== null) { this.hot = hot; this._keyMoved = true; }
+            this.commit('bond'); return true;
+        }
+        /** n free directions around atom i, spread through the largest gaps (for branches and spiro substituents). */
+        _freeDirs(i, n) {
+            const d = this._dirs(i).sort((p, q) => p - q);
+            if (!d.length) return Array.from({ length: n }, (v, k) => -Math.PI / 2 + k * 2 * Math.PI / n);
+            const gaps = d.map((v, k) => [v, (k + 1 < d.length ? d[k + 1] : d[0] + 2 * Math.PI) - v]).sort((p, q) => q[1] - p[1]);
+            if (gaps.length === 1) return Array.from({ length: n }, (v, k) => gaps[0][0] + gaps[0][1] * (k + 1) / (n + 1));
+            const out = []; for (let k = 0; out.length < n; k++) { const g = gaps[k % gaps.length], parts = Math.floor(k / gaps.length) + 1; out.push(g[0] + g[1] * parts / (parts + 1)); if (k > 12) break; }
+            return out;
+        }
+        /** ChemDraw's hotkeys over a bond: style, order and fused rings. */
+        _bondKey(k, j) {
+            const b = this.mol.bonds[j], A = this.mol.atoms[b.a], B = this.mol.atoms[b.b], mx = this.sx((A.x + B.x) / 2), my = this.sy((A.y + B.y) / 2);
+            const plain = () => { delete b.disp; b.stereo = 0; };
+            if (k === 'w') { plain(); b.order = 1; b.stereo = b.stereo === 1 ? 0 : 1; b.stereo = 1; }
+            else if (k === 'h' || k === 'W') { plain(); b.order = 1; b.stereo = -1; }
+            else if (k === 'H') { plain(); b.order = 1; b.disp = 'hashed'; }
+            else if (k === 'b') { plain(); b.order = 1; b.disp = 'bold'; }
+            else if (k === 'B') { plain(); b.order = 2; b.disp = 'bold'; }
+            else if (k === 'd') { plain(); b.order = 1; b.disp = 'dash'; }
+            else if (k === 'D') { plain(); b.order = 2; b.disp = 'dash'; }
+            else if (k === 'y') { plain(); b.order = 1; b.disp = 'wavy'; }
+            else if (k === '1' || k === '2' || k === '3') { plain(); b.order = Number(k); }
+            else if (k === 'a') this._ring(6, true, mx, my);
+            else if (k === 'z') this._ring(5, true, mx, my);
+            else if (k === 'v') this._ring(3, false, mx, my);
+            else if (/^[45678]$/.test(k)) this._ring(Number(k), false, mx, my);
+            else if (k === '9' || k === '0') this._ring(6, false, mx, my);
+            else return false;
+            this.commit('bond'); return true;
+        }
+        /** Ctrl+arrow: the selection copied beyond a reaction arrow (ChemDraw's reaction shortcut). */
+        _reactionShortcut(dx, dy) {
+            const part = this.part(), [x0, y0, x1, y1] = extentOf(part), w = x1 - x0, h = y1 - y0, gap = 1.2, L = 3;
+            const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+            const sx2 = dx > 0 ? x1 + gap : dx < 0 ? x0 - gap : cx, sy2 = dy > 0 ? y1 + gap : dy < 0 ? y0 - gap : cy;
+            const ex = sx2 + dx * L, ey = sy2 + dy * L;
+            this.O().push({ t: 'arrow', x1: sx2, y1: sy2, x2: ex, y2: ey });
+            const ox = dx ? (dx > 0 ? ex + gap - x0 : ex - gap - x1) : 0, oy = dy ? (dy > 0 ? ey + gap - y0 : ey - gap - y1) : 0;
+            this._add(part, ox, oy); this.fit(); this.commit('paste');
+        }
         _key(e) {
             if (this._editing) return;
-            const mod = e.ctrlKey || e.metaKey;
-            if (!mod && e.key === 'Enter' && this.hover && this.hover.atom !== undefined) { e.preventDefault(); this.editAtomText(this.hover.atom); return; }
+            const mod = e.ctrlKey || e.metaKey, k = e.key;
+            const AR = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[k];
+            if (AR && this.hasSel()) {
+                e.preventDefault();
+                if (mod) { this._reactionShortcut(AR[0], AR[1]); return; }
+                if (e.altKey) { this.rotateSel(AR[0] ? AR[0] * 15 : AR[1] * 90); return; }
+                const st = (e.shiftKey ? 10 : 1) / this.scale;   // 1 or 10 pixels, as in ChemDraw
+                this.sel.forEach(i => { this.mol.atoms[i].x += AR[0] * st; this.mol.atoms[i].y += AR[1] * st; }); this.osel.forEach(q => this._moveObj(this.O()[q], AR[0] * st, AR[1] * st)); this.info = null; this.commit('move'); return;
+            }
+            if (!mod && !e.altKey && k === 'Enter' && this.hasSel() && this.sel.size) { e.preventDefault(); this.hot = Array.from(this.sel)[0]; this._keyMoved = true; this.clearSel(); this.draw(); return; }   // molecule to hotspot
+            if (!mod && !e.altKey && (k === ' ' || k === 'Tab')) { const i = this._hotAtom(); if (i >= 0) { e.preventDefault(); this.setSel(this.component(i)); this.hot = null; this._keyMoved = false; this.draw(); return; } }   // hotspot to molecule
+            if (AR && !mod && !e.altKey) {   // move the hotspot to the neighbour that way
+                const i = this._hotAtom(); if (i < 0) return;
+                e.preventDefault();
+                const want = Math.atan2(AR[1], AR[0]); let best = -1, bd = 1.2;
+                this.neighbours(i).forEach(q => { const t = Math.atan2(this.mol.atoms[q].y - this.mol.atoms[i].y, this.mol.atoms[q].x - this.mol.atoms[i].x), dd = Math.abs(Math.atan2(Math.sin(t - want), Math.cos(t - want))); if (dd < bd) { bd = dd; best = q; } });
+                if (best >= 0) { this.hot = best; this._keyMoved = true; this.draw(); }
+                return;
+            }
+            if (!mod && !e.altKey && k.length === 1 && k !== '.' && k !== '+' && k !== '-' && k !== '=') {
+                const j = this._hotBond();
+                if (j >= 0 && this._bondKey(k, j)) { e.preventDefault(); return; }
+                const i = j >= 0 ? -1 : this._hotAtom();
+                if (i >= 0 && this._atomKey(k, i)) { e.preventDefault(); return; }
+            }
+            if (!mod && (k === '+' || k === '-' || k === '=') && this._keyMoved && this.hot >= 0 && this.mol.atoms[this.hot]) { this.mol.atoms[this.hot].charge = (this.mol.atoms[this.hot].charge || 0) + (k === '-' ? -1 : 1); this.commit('charge'); return; }
+            if (!mod && e.key === 'Enter' && this._hotAtom() >= 0) { e.preventDefault(); this.editAtomText(this._hotAtom()); return; }
             if (!mod && /^Arrow(Left|Right|Up|Down)$/.test(e.key) && this.hasSel()) {
                 e.preventDefault(); const st = e.shiftKey ? 1 : 0.1, dx = e.key === 'ArrowLeft' ? -st : e.key === 'ArrowRight' ? st : 0, dy = e.key === 'ArrowUp' ? -st : e.key === 'ArrowDown' ? st : 0;
                 this.sel.forEach(i => { this.mol.atoms[i].x += dx; this.mol.atoms[i].y += dy; }); this.osel.forEach(k => this._moveObj(this.O()[k], dx, dy)); this.info = null; this.commit('move'); return;
@@ -771,6 +942,27 @@
             this.osel.forEach(k => { const o = this.O()[k]; if (TWO.includes(o.t)) { [o.x1, o.y1] = g(o.x1, o.y1); [o.x2, o.y2] = g(o.x2, o.y2); } else [o.x, o.y] = g(o.x, o.y); });
             this.info = null; this.commit('rotate');
         }
+        /** Clean Up: tidy the whole drawing, or only the structures that the selection touches. */
+        cleanUp() {
+            if (!this.mol.atoms.length) return false;
+            if (!this.sel.size) { const m = clone(this.mol); NS.layout2D(m, { keep: true }); m.objs = this.mol.objs; this.setMol(m, { keepHistory: true, fit: false }); return true; }
+            // the components any selected atom belongs to
+            const comps = [], done = new Set();
+            this.sel.forEach(i => { if (done.has(i)) return; const c = Array.from(this.component(i)); c.forEach(k => done.add(k)); comps.push(c); });
+            let any = false;
+            comps.forEach(ids => {
+                if (ids.length < 2) return;
+                const map = new Map(ids.map((v, k) => [v, k]));
+                const sub = { atoms: ids.map(i => { const a = this.mol.atoms[i]; return { el: a.el, x: a.x, y: a.y, charge: a.charge || 0, radical: a.radical || 0, lab: a.lab }; }), bonds: this.mol.bonds.filter(b => map.has(b.a) && map.has(b.b)).map(b => ({ a: map.get(b.a), b: map.get(b.b), order: b.order, stereo: b.stereo || 0 })) };
+                const cx0 = ids.reduce((s, i) => s + this.mol.atoms[i].x, 0) / ids.length, cy0 = ids.reduce((s, i) => s + this.mol.atoms[i].y, 0) / ids.length;
+                NS.layout2D(sub, { keep: true });
+                const cx1 = sub.atoms.reduce((s, a) => s + a.x, 0) / sub.atoms.length, cy1 = sub.atoms.reduce((s, a) => s + a.y, 0) / sub.atoms.length;
+                ids.forEach((i, k) => { this.mol.atoms[i].x = sub.atoms[k].x - cx1 + cx0; this.mol.atoms[i].y = sub.atoms[k].y - cy1 + cy0; });
+                any = true;
+            });
+            if (any) { this.info = null; this.commit('move'); }
+            return any;
+        }
         editLabel(i) {
             const a = this.mol.atoms[i], nb = this.neighbours(i).length;
             if (nb > 1) { if (this.hooks.say) this.hooks.say('A group label goes on the end of a bond: an atom with one bond.', true); return; }
@@ -850,8 +1042,11 @@
             } else if (b.stereo === -1) {
                 const gap = Math.max(2, this._pt2px(this._st('hs', 2.7))), len = Math.hypot(sx2 - sx1, sy2 - sy1), n = Math.max(3, Math.floor(len / gap));
                 for (let k = 1; k <= n; k++) { const t = k / n, px = sx1 + (sx2 - sx1) * t, py = sy1 + (sy2 - sy1) * t, w = ww * t; line(px + nx * w, py + ny * w, px - nx * w, py - ny * w); }
+            } else if (b.disp === 'hashed' && b.order === 1) {
+                const gap = Math.max(2, this._pt2px(this._st('hs', 2.7))), len = Math.hypot(sx2 - sx1, sy2 - sy1), n = Math.max(3, Math.floor(len / gap)), w = ww * 0.7;
+                for (let k = 0; k <= n; k++) { const t = k / n, px = sx1 + (sx2 - sx1) * t, py = sy1 + (sy2 - sy1) * t; line(px + nx * w, py + ny * w, px - nx * w, py - ny * w); }
             } else if (b.disp === 'bold' && b.order === 1) { ctx.lineWidth = Math.max(lw * 1.5, this._pt2px(this._st('bw', 2))); ctx.lineCap = 'butt'; line(sx1, sy1, sx2, sy2); }
-            else if (b.disp === 'dash') { ctx.setLineDash([this.scale * 0.1, this.scale * 0.08]); line(sx1, sy1, sx2, sy2); }
+            else if (b.disp === 'dash' && b.order === 1) { ctx.setLineDash([this.scale * 0.1, this.scale * 0.08]); line(sx1, sy1, sx2, sy2); }
             else if (b.disp === 'wavy') {
                 const len = Math.hypot(sx2 - sx1, sy2 - sy1), n = Math.max(2, Math.round(len / (this.scale * 0.17))), am = this.scale * 0.07;
                 ctx.beginPath(); ctx.moveTo(sx1, sy1); for (let k = 1; k <= n * 8; k++) { const t = k / (n * 8), w = Math.sin(t * n * Math.PI * 2) * am; ctx.lineTo(sx1 + (sx2 - sx1) * t + nx * w, sy1 + (sy2 - sy1) * t + ny * w); } ctx.stroke();
@@ -875,7 +1070,9 @@
                     // ChemDraw "Bold" on a double bond: the main line is bold (the front edge of a ring drawn in perspective)
                     if (b.disp === 'bold') { ctx.save(); ctx.lineWidth = Math.max(lw * 1.5, this._pt2px(this._st('bw', 2))); ctx.lineCap = 'butt'; line(sx1, sy1, sx2, sy2); ctx.restore(); } else line(sx1, sy1, sx2, sy2);
                     const t1 = labelled[b.a] ? 0 : sp * 0.62, t2 = labelled[b.b] ? 0 : sp * 0.62;   // shortened ends meet the neighbouring bonds
+                    if (b.disp === 'dash') ctx.setLineDash([this.scale * 0.08, this.scale * 0.07]);   // a dashed double bond (delocalised)
                     line(sx1 + ux * t1 + nx * sp * side, sy1 + uy * t1 + ny * sp * side, sx2 - ux * t2 + nx * sp * side, sy2 - uy * t2 + ny * sp * side);
+                    ctx.setLineDash([]);
                 }
             } else line(sx1, sy1, sx2, sy2);
             ctx.restore();
@@ -1046,6 +1243,21 @@
             });
             ctx.restore();
         }
+        /** Ring fills and atom / bond highlights, drawn under the structure. */
+        _drawFillsHilite() {
+            const ctx = this._real; ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+            (this.mol.fills || []).forEach(f => {
+                if (f.ring.some(i => !this.mol.atoms[i])) return;
+                ctx.save(); ctx.globalAlpha = 0.5; ctx.fillStyle = f.col; ctx.beginPath();
+                f.ring.forEach((i, k) => { const a = this.mol.atoms[i]; if (k) ctx.lineTo(this.sx(a.x), this.sy(a.y)); else ctx.moveTo(this.sx(a.x), this.sy(a.y)); });
+                ctx.closePath(); ctx.fill(); ctx.restore();
+            });
+            const hw = Math.max(5, this.scale * 0.28);
+            ctx.save(); ctx.lineCap = 'round'; ctx.globalAlpha = 0.55;
+            this.mol.bonds.forEach(b => { if (!b.hl) return; const A = this.mol.atoms[b.a], B = this.mol.atoms[b.b]; ctx.strokeStyle = b.hl; ctx.lineWidth = hw; ctx.beginPath(); ctx.moveTo(this.sx(A.x), this.sy(A.y)); ctx.lineTo(this.sx(B.x), this.sy(B.y)); ctx.stroke(); });
+            this.mol.atoms.forEach(a => { if (!a.hl) return; ctx.fillStyle = a.hl; ctx.beginPath(); ctx.arc(this.sx(a.x), this.sy(a.y), hw * 0.62, 0, 7); ctx.fill(); });
+            ctx.restore();
+        }
         _drawObjs() {
             const ctx = this._real, sc = this.scale, lw = this._print() ? Math.max(0.8, this._lw() * this.scale / this._bond()) : 2;
             this.O().forEach((o, k) => {
@@ -1104,6 +1316,7 @@
                 ctx.restore();
             });
             this._drawLonePairs();
+            if (!this.exporting && this.hot !== null && this.hot !== undefined && this.mol.atoms[this.hot] && this._keyMoved) { const a = this.mol.atoms[this.hot]; ctx.save(); ctx.fillStyle = 'rgba(59,130,246,0.35)'; ctx.beginPath(); ctx.arc(this.sx(a.x), this.sy(a.y), Math.max(6, this.scale * 0.2), 0, 7); ctx.fill(); ctx.restore(); }
             this._drawRS();
             this._drawMaps();
             if (this.showNums) { ctx.save(); ctx.font = `${this.fsPrint() * 0.5}px Arial, sans-serif`; ctx.fillStyle = '#d97706'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; this.mol.atoms.forEach((a, i) => { const ang = this.freeAngle(i) - 0.5; ctx.fillText(String(i + 1), this.sx(a.x) + Math.cos(ang) * this.scale * 0.42, this.sy(a.y) + Math.sin(ang) * this.scale * 0.42); }); ctx.restore(); }
@@ -1151,7 +1364,7 @@
                     ['Draw structures, then an arrow, plus signs and text for the conditions', 'or paste a scheme from ChemDraw (Edit ▸ Copy As ▸ CDXML Text, then Ctrl+V here)'].forEach((l, k) => ctx.fillText(l, this.W / 2, this.H / 2 - 8 + k * 22));
                     return;
                 }
-            } else super.draw();
+            } else { this._afterBg = () => { this._afterBg = null; this._drawFillsHilite(); }; super.draw(); this._afterBg = null; }
             this._real.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); this._drawObjs();
         }
         analyse() {
@@ -1216,13 +1429,15 @@
             if (typeof a.g === 'string' && /^[a-z0-9]{1,16}$/.test(a.g)) o.g = a.g;
             if (Number.isInteger(a.map) && a.map > 0 && a.map < 1000) o.map = a.map;
             if (typeof a.bold === 'boolean') o.bold = a.bold;
+            if (isCol(a.hl)) o.hl = a.hl;
             atoms.push(o);
         }
         for (const b of m.bonds.slice(0, MAX_ATOMS * 2)) {
             if (!b || !Number.isInteger(b.a) || !Number.isInteger(b.b) || b.a === b.b || !atoms[b.a] || !atoms[b.b]) return null;
             const o = { a: b.a, b: b.b, order: [1, 2, 3].includes(b.order) ? b.order : 1, stereo: [-1, 0, 1].includes(b.stereo) ? b.stereo : 0 };
             if (isCol(b.col)) o.col = b.col;
-            if (BOND_DISP.includes(b.disp) && (o.order === 1 || (b.disp === 'bold' && o.order === 2))) o.disp = b.disp;
+            if (BOND_DISP.includes(b.disp) && (o.order === 1 || ((b.disp === 'bold' || b.disp === 'dash') && o.order === 2))) o.disp = b.disp;
+            if (isCol(b.hl)) o.hl = b.hl;
             bonds.push(o);
         }
         for (const x of (Array.isArray(m.objs) ? m.objs : []).slice(0, MAX_OBJS)) {
@@ -1255,7 +1470,9 @@
             const o = {}; if (v(st.lw, 0.1, 5)) o.lw = st.lw; if (v(st.lab, 4, 30)) o.lab = st.lab; if (v(st.bond, 5, 60)) o.bond = st.bond; if (v(st.sp, 0.05, 0.4)) o.sp = st.sp; if (typeof st.labBold === 'boolean') o.labBold = st.labBold; if (v(st.bw, 0.2, 10)) o.bw = st.bw; if (v(st.hs, 0.5, 10)) o.hs = st.hs; if (v(st.mw, 0, 10)) o.mw = st.mw;
             if (Object.keys(o).length) out.style = o;
         }
-        return atoms.length || objs.length ? out : null;
+        const fills = (Array.isArray(m.fills) ? m.fills : []).slice(0, 100).map(f => (f && Array.isArray(f.ring) && f.ring.every(i => Number.isInteger(i) && i >= 0 && i < atoms.length) && f.ring.length >= 3 && isCol(f.col)) ? { ring: f.ring.slice(0, 20), col: f.col } : null).filter(Boolean);
+        if (fills.length) out.fills = fills;
+        return atoms.length || objs.length || fills.length ? out : null;
     }
 
     // ------------------------------------------------------------------ ChemDraw CDXML: read
@@ -1318,11 +1535,11 @@
                 if (A === undefined || B === undefined || A === B) return;
                 const ord = Number(b.getAttribute('Order') || 1), disp = b.getAttribute('Display') || '';
                 let stereo = 0;
-                if (/^Wedge(Begin|End)$/.test(disp)) stereo = 1; else if (/^WedgedHash(Begin|End)$|^Hash$/.test(disp)) stereo = -1;
+                if (/^Wedge(Begin|End)$/.test(disp)) stereo = 1; else if (/^WedgedHash(Begin|End)$/.test(disp)) stereo = -1;
                 if (/End$/.test(disp)) { const k = A; A = B; B = k; }
                 const o = { a: A, b: B, order: ord >= 3 ? 3 : ord >= 1.5 ? 2 : 1, stereo: ord === 1 ? stereo : 0 };
-                const dk = { Bold: 'bold', Wavy: 'wavy', Dash: 'dash', HollowWedgeBegin: 'hollow', HollowWedgeEnd: 'hollow', Dative: 'dative' }[disp];
-                if (dk && (o.order === 1 || (dk === 'bold' && o.order === 2)) && !o.stereo) o.disp = dk;
+                const dk = { Bold: 'bold', Wavy: 'wavy', Dash: 'dash', HollowWedgeBegin: 'hollow', HollowWedgeEnd: 'hollow', Dative: 'dative', Hash: 'hashed' }[disp];
+                if (dk && (o.order === 1 || ((dk === 'bold' || dk === 'dash') && o.order === 2)) && !o.stereo) o.disp = dk;
                 const col = colOf(b); if (col) o.col = col;
                 bonds.push(o);
             });
@@ -1429,7 +1646,7 @@
             });
             m.bonds.forEach(b => {
                 if (!ids.has(b.a) || !ids.has(b.b)) return;
-                f += `<b id="${nid()}" B="${ids.get(b.a)}" E="${ids.get(b.b)}"${b.order > 1 ? ` Order="${b.order}"` : ''}${b.stereo === 1 ? ' Display="WedgeBegin"' : b.stereo === -1 ? ' Display="WedgedHashBegin"' : b.disp ? ` Display="${{ bold: 'Bold', wavy: 'Wavy', dash: 'Dash', hollow: 'HollowWedgeBegin', dative: 'Dative' }[b.disp]}"` : ''}${ci(b.col)}/>`;
+                f += `<b id="${nid()}" B="${ids.get(b.a)}" E="${ids.get(b.b)}"${b.order > 1 ? ` Order="${b.order}"` : ''}${b.stereo === 1 ? ' Display="WedgeBegin"' : b.stereo === -1 ? ' Display="WedgedHashBegin"' : b.disp ? ` Display="${{ bold: 'Bold', wavy: 'Wavy', dash: 'Dash', hollow: 'HollowWedgeBegin', dative: 'Dative', hashed: 'Hash' }[b.disp]}"` : ''}${ci(b.col)}/>`;
             });
             body += f + '</fragment>';
         });
@@ -1696,6 +1913,7 @@
     TEMPLATES.forEach(g => g[1].forEach(t => FLY.tpl.items.push([t[0], t[0], `<span class="swc-tn">${esc(t[0])}</span>`, g[0]])));
     const RINGS_P = [[3, 0, 'Cyclopropane', 'M12 5l7 12H5z'], [4, 0, 'Cyclobutane', 'M6 6h12v12H6z'], [5, 0, 'Cyclopentane', 'M12 4l8 6-3 9H7l-3-9z'], [6, 0, 'Cyclohexane', 'M12 3l8 4.600v9.200L12 21l-8-4.200V7.600z'], ['chair', 0, 'Cyclohexane chair', 'M3 13l5-4 6 1 7-3-5 6-6-1z'], [6, 1, 'Benzene', 'M12 3l8 4.600v9.200L12 21l-8-4.200V7.600zM12 6.500l5 2.900v5.600'], [7, 0, 'Cycloheptane', 'M12 3l7 3.500 1.800 7.500-5 6H8.200l-5-6L5 6.500z'], [8, 0, 'Cyclooctane', 'M9 3h6l5 5v8l-5 5H9l-5-5V8z']];
     const HINT = {
+        hilite: 'Highlight: click an atom or bond to shade it (click again to clear). Colour menu sets the highlight colour.', rfill: 'Ring fill: click inside a ring to shade it (click again to clear).',
         lasso: 'Lasso: drag around atoms and objects; double-click a structure to select it. Drag the selection to move, a corner handle to scale, the blue dot to rotate. Arrow keys nudge.',
         bond: 'Bond: click an atom to grow a bond, click a bond to change its order, drag for any direction. Over an atom: type an element (C N O S F P B I L=Cl R=Br) or press Enter for a label.',
         atom: 'Element: click an atom to change it, click empty space to place one, drag to draw a bond to it.',
@@ -1751,6 +1969,7 @@
   ${palBtn('tlc', 'TLC plate', svg('<rect x="6" y="3" width="12" height="18" rx="1"/><circle cx="10" cy="15" r="1.300" fill="currentColor"/><circle cx="14" cy="9" r="1.300" fill="currentColor"/>'))}${palBtn('table', 'Table', svg(P('M3 5h18M3 10h18M3 19h18M9 5v14M15 5v14')))}
   ${palBtn('frag', 'Mass fragmentation', svg('<path d="M4 18L20 6M8 4l8 16" stroke-dasharray="2.500 2"/>'))}${palBtn('group', 'Functional groups', svg(P('M4 18l5-3 5 3 5-3M9 15V8M9 8l-3-3M9 8l3-3')), 'grp')}
   ${palBtn('pen', 'Pen (freehand curve)', svg(P('M4 18c3-9 6 3 9-6s5-4 7-6')), 'pen')}${palBtn('mapbtn', 'Atom numbers (View)', '<b style="font-size:11px">#1</b>')}
+  ${palBtn('hilite', 'Highlight atoms and bonds (click to toggle; pick the colour from the Colour menu)', svg('<path d="M4 20l3-1 10-10-2-2L5 17z"/><path d="M14 6l2 2"/>'))}${palBtn('rfill', 'Fill a ring (click inside; click again to clear)', svg('<path d="M12 3l8 4.600v9.200L12 21l-8-4.200V7.600z" fill="currentColor" opacity="0.300"/>'))}
   ${palBtn('tpl', 'Templates', svg(P('M4 15l4-7h8l4 7-4 5H8z')), 'tpl')}${palBtn('cleanbtn', 'Clean Up Structure', svg(P('M4 20l8-8M13 5l6 6-5 5-6-6z')))}
   <span class="swc-psep"></span>
   ${RINGS_P.map(r => `<button type="button" class="swc-pt" data-ring="${r[0]}" data-arom="${r[1]}" title="${r[2]}" aria-label="${r[2]}">${svg(P(r[3]))}</button>`).join('')}
@@ -1963,7 +2182,7 @@
             case 'unnum': sk.numberArrows(false); return;
             case 'expand': sk.expandLabels(); return;
             case 'contract': sk.contractLabel(); return;
-            case 'clean': if (!sk.mol.atoms.length) return; { const m = clone(sk.mol); NS.layout2D(m, { keep: true }); sk.setMol(m, { keepHistory: true, fit: false }); } return;
+            case 'clean': if (!sk.mol.atoms.length) { say('Draw something first.', true); return; } if (sk.cleanUp()) say(sk.sel.size ? 'Cleaned up the selected structure.' : ''); else say('Nothing to clean up.', true); return;
             case 'check': { const n = sk.analyse().bad.size; say(n ? `${n} atom${n === 1 ? ' has' : 's have'} too many bonds (circled in red).` : 'No valence problems found.', !!n); return; }
             case 'analysis': { const s2 = sk.sel.size ? sk.sel : null, f = formulaInfo(sk.mol, s2); if (!f.formula) { say('Nothing to analyse.', true); return; } const { counts } = countsOf(sk.mol, s2), K = SIW.chem; let ea = ''; try { const e2 = K.analysis(f.formula); ea = Object.keys(e2).map(k => `${k} ${e2[k].toFixed(2)}`).join(', '); } catch (e) { ea = ''; } say(`${f.formula} · MW ${f.mw ? f.mw.toFixed(2) : '—'} · exact mass ${K.monoMass(counts).toFixed(4)}${ea ? ' · EA ' + ea : ''}${f.unknown.length ? ' · not counted: ' + f.unknown.join(', ') : ''}`); return; }
             case 'props': {
@@ -2122,7 +2341,13 @@
         }
         const a = t.dataset.sws;
         if (a === 'rot') { const v = Number($('#swsDeg', S.dlg).value); if (Number.isFinite(v) && v) { if (!S.sk.hasSel()) say('Select something first (lasso or marquee).', true); else S.sk.rotateSel(v * Number(t.dataset.dir)); } return; }
-        if (t.dataset.act === 'col') { S.sk.setColour(t.dataset.c || null); const dot = $('#swsColDot', S.dlg); if (dot) dot.style.background = t.dataset.c || ''; closePop(); return; }
+        if (t.dataset.act === 'col') {
+            const c = t.dataset.c || null;
+            if (S.sk.tool === 'hilite') { S.sk.hiliteCol = c || '#fde047'; say(`Highlight colour set. Click atoms or bonds.`); }
+            else if (S.sk.tool === 'rfill') { S.sk.fillCol = c || '#bfdbfe'; say('Ring-fill colour set. Click inside a ring.'); }
+            else S.sk.setColour(c);
+            const dot = $('#swsColDot', S.dlg); if (dot) dot.style.background = c || ''; closePop(); return;
+        }
         if (t.dataset.act === 'lock') { S.size.lock = !S.size.lock; renderSize(); return; }
         if (t.dataset.act === 'size0') { S.size = { unit: S.size.unit, w: 100, h: 100, lock: true }; if (S.size.unit === 'px') { const [w, h] = own(); S.size.w = Math.round(w); S.size.h = Math.round(h); } renderSize(); return; }
         if (t.dataset.act) act(t.dataset.act);

@@ -70,6 +70,7 @@ A tool with ◢ has a sub-palette: click the tool again (or right-click it) to o
 - **Text:** click empty paper with **A**. Numbers after a letter become subscripts; select characters and use **B**, *I*, X₂, X² in the bar (or `**3a**`, `*n*-Bu`).
 - **Selection:** lasso or marquee; drag to move, a corner handle to scale, the blue dot to rotate (<kbd>Shift</kbd>: 15° steps); arrow keys nudge (<kbd>Shift</kbd>: further).
 - **Structure ▸ Chemical Properties…**: formula, MW, exact mass, elemental analysis, logP and molar refractivity (Crippen), tPSA (Ertl), H-bond donors / acceptors, rotatable bonds, rule of five, and boiling point, melting point and heats of formation (Joback), for the selected structure. All are offline estimates by published methods; **Insert as Text** puts the main values under the structure.
+- **Highlight** shades atoms and bonds in a colour (click to toggle; the Colour menu sets the highlight colour); **Fill a ring** shades the inside of a ring (click again to clear). Both show in the SI picture; they are kept in the project but not sent to ChemDraw.
 - **Pen** draws freehand curves (solid or dashed); **Elements ◢** also has generic labels R, R¹–R⁴, X, Ar, Nu, E, LG, PG (drawn as in ChemDraw, not counted in the formula); **View ▸ Show Atom Numbers**.
 - **Arrows** (eight kinds, curved electron-pushing included), **brackets** with labels, **boxes**, **TLC plates**, **tables**, **orbitals**, **mass-fragmentation cuts** and **templates** (rings, L-amino acids, sugars, cages) work as before; double-click an object to edit it.
 
