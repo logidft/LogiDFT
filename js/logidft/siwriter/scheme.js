@@ -1570,6 +1570,20 @@
         }
         return out;
     }
+    /** Atoms ids of drawing m as a plain molecule, group labels drawn out (CO2Me → atoms); { mol } or { reason }. */
+    function plainMol(m, ids) {
+        ids = ids.slice().sort((a, b) => a - b); const map = new Map(ids.map((v, k) => [v, k]));
+        const sub = { atoms: ids.map(i => { const a = m.atoms[i]; return { el: a.lab ? 'C' : a.el, x: a.x, y: a.y, charge: a.charge || 0, radical: a.radical || 0, lab: a.lab }; }), bonds: m.bonds.filter(b => map.has(b.a) && map.has(b.b)).map(b => ({ a: map.get(b.a), b: map.get(b.b), order: b.order, stereo: b.stereo || 0 })) };
+        if (!sub.atoms.some(a => a.lab)) return { mol: { atoms: sub.atoms.map(a => ({ el: a.el, x: a.x, y: a.y, charge: a.charge, radical: a.radical })), bonds: sub.bonds } };
+        const bad = sub.atoms.filter(a => a.lab && !EXPAND[a.lab]).map(a => a.lab); if (bad.length) return { reason: `${bad.join(', ')} is not a known group.` };
+        const tmp = new NS.Sketcher(doc.createElement('canvas'), {}); tmp.setMol(sub, { fit: false });
+        for (let i = tmp.mol.atoms.length - 1; i >= 0; i--) {
+            const a = tmp.mol.atoms[i]; if (!a.lab) continue;
+            const nb = tmp.neighbours(i); if (nb.length !== 1) return { reason: `The label ${a.lab} is not on a bond end.` };
+            const lab = a.lab; tmp.removeAtom(i); tmp.placeGroup(EXPAND[lab], nb[0] > i ? nb[0] - 1 : nb[0], 0, 0);
+        }
+        return { mol: { atoms: tmp.mol.atoms.map(a => ({ el: a.el, x: a.x, y: a.y, charge: a.charge || 0, radical: a.radical || 0 })), bonds: tmp.mol.bonds.map(b => ({ a: b.a, b: b.b, order: b.order, stereo: b.stereo || 0 })) } };
+    }
     /**
      * The structure that names the compound: the only structure of a drawing without arrows, or the product of a scheme.
      * Labels are drawn out first (CO2Me → atoms), then named offline. { ok, name, formula, mol, which, id } or { ok: false, reason }.
@@ -1698,7 +1712,7 @@
         ['Edit', [['undo', 'Undo', 'Ctrl+Z'], ['redo', 'Redo', 'Ctrl+Y'], '-', ['cut', 'Cut', 'Ctrl+X'], ['copy', 'Copy', 'Ctrl+C'], ['paste', 'Paste', 'Ctrl+V'], ['copycd', 'Copy As CDXML Text'], ['copymol', 'Copy As MOL Text'], '-', ['selall', 'Select All', 'Ctrl+A'], ['del', 'Delete', 'Del'], ['clear', 'Clear the Page']]],
         ['View', [['zin', 'Zoom In', 'Ctrl+wheel'], ['zout', 'Zoom Out'], ['z100', 'Actual Size (100%)'], ['fit', 'Fit to Window'], '-', ['rs', 'Show Stereochemistry (R/S)'], ['nums', 'Show Atom Numbers']]],
         ['Object', [['group', 'Group'], ['ungroup', 'Ungroup'], ['front', 'Bring to Front'], ['back', 'Send to Back'], '-', ['al:left', 'Align Left Edges'], ['al:centre', 'Align Centres'], ['al:right', 'Align Right Edges'], ['al:top', 'Align Tops'], ['al:middle', 'Align Middles'], ['al:bottom', 'Align Bottoms'], ['al:hspace', 'Distribute Horizontally'], ['al:vspace', 'Distribute Vertically'], '-', ['fliph', 'Flip Horizontal'], ['flipv', 'Flip Vertical'], ['rotate', 'Rotate…'], ['scale', 'Scale…'], '-', ['num', 'Number the Arrows'], ['unnum', 'Remove Arrow Numbers']]],
-        ['Structure', [['expand', 'Expand Label'], ['contract', 'Contract Label…'], '-', ['clean', 'Clean Up Structure'], ['rs', 'Show Stereochemistry (R/S)'], ['check', 'Check Structure'], '-', ['analysis', 'Analysis (formula, MW, exact mass, EA)'], ['s2n', 'Structure to Name (IUPAC)'], ['n2s', 'Name to Structure (PubChem)…'], '-', ['t:map', 'Atom-to-Atom Map'], ['t:frag', 'Mass Fragmentation'], ['fill', 'Fill Reaction Table from Scheme']]],
+        ['Structure', [['expand', 'Expand Label'], ['contract', 'Contract Label…'], '-', ['clean', 'Clean Up Structure'], ['rs', 'Show Stereochemistry (R/S)'], ['check', 'Check Structure'], '-', ['analysis', 'Analysis (formula, MW, exact mass, EA)'], ['props', 'Chemical Properties…'], ['s2n', 'Structure to Name (IUPAC)'], ['n2s', 'Name to Structure (PubChem)…'], '-', ['t:map', 'Atom-to-Atom Map'], ['t:frag', 'Mass Fragmentation'], ['fill', 'Fill Reaction Table from Scheme']]],
         ['Text', [['labreg', 'Atom Labels: Regular'], ['labbold', 'Atom Labels: Bold'], '-', ['bold', 'Bold', 'Ctrl+B'], ['italic', 'Italic', 'Ctrl+I'], ['sub', 'Subscript'], ['sup', 'Superscript'], ['formula', 'Formula Style (auto subscripts)'], '-'].concat([['ts:0.8', 'Size 8'], ['ts:0.9', 'Size 9'], ['ts:1', 'Size 10'], ['ts:1.2', 'Size 12'], ['ts:1.4', 'Size 14'], ['ts:1.8', 'Size 18'], '-']).concat(FONTS.map(f => ['f:' + f, f]))],
         ['Help', [['guide', 'Guide: Drawing a Scheme'], ['keys', 'Keyboard Shortcuts']]]
     ];
@@ -1952,6 +1966,32 @@
             case 'clean': if (!sk.mol.atoms.length) return; { const m = clone(sk.mol); NS.layout2D(m, { keep: true }); sk.setMol(m, { keepHistory: true, fit: false }); } return;
             case 'check': { const n = sk.analyse().bad.size; say(n ? `${n} atom${n === 1 ? ' has' : 's have'} too many bonds (circled in red).` : 'No valence problems found.', !!n); return; }
             case 'analysis': { const s2 = sk.sel.size ? sk.sel : null, f = formulaInfo(sk.mol, s2); if (!f.formula) { say('Nothing to analyse.', true); return; } const { counts } = countsOf(sk.mol, s2), K = SIW.chem; let ea = ''; try { const e2 = K.analysis(f.formula); ea = Object.keys(e2).map(k => `${k} ${e2[k].toFixed(2)}`).join(', '); } catch (e) { ea = ''; } say(`${f.formula} · MW ${f.mw ? f.mw.toFixed(2) : '—'} · exact mass ${K.monoMass(counts).toFixed(4)}${ea ? ' · EA ' + ea : ''}${f.unknown.length ? ' · not counted: ' + f.unknown.join(', ') : ''}`); return; }
+            case 'props': {
+                if (!SIW.props) return;
+                const ids = sk.sel.size ? Array.from(sk.component(Array.from(sk.sel)[0])) : (sk.mol.atoms.length ? Array.from(sk.component(0)) : []);
+                if (!ids.length) { say('Draw or select a structure first.', true); return; }
+                const pm = plainMol(sk.mol, ids); if (!pm.mol) { say(pm.reason, true); return; }
+                let x; try { x = SIW.props.properties(pm.mol); } catch (e) { say('Could not work out the properties: ' + e.message, true); return; }
+                const f = v => Number.isFinite(v) ? v : null, jb = x.joback, K2C = v => f(v) === null ? '—' : `${v.toFixed(1)} K (${(v - 273.15).toFixed(1)} °C)`;
+                const rows = [['Formula', esc(x.formula).replace(/(\d+)/g, '<sub>$1</sub>')], ['Molecular weight', f(x.mw) !== null ? x.mw.toFixed(2) : '—'], ['Exact mass', f(x.mono) !== null ? x.mono.toFixed(4) : '—'],
+                    ['Elemental analysis', x.ea ? Object.keys(x.ea).map(k => `${k} ${x.ea[k].toFixed(2)}`).join(', ') : '—'],
+                    ['logP (Crippen)', x.logP.toFixed(2)], ['Molar refractivity (Crippen)', x.mr.toFixed(2) + ' cm³/mol'], ['tPSA (Ertl)', x.tpsa.toFixed(2) + ' Å²'],
+                    ['H-bond donors / acceptors', `${x.hbd} / ${x.hba}`], ['Rotatable bonds', x.rot], ['Heavy atoms · rings (aromatic)', `${x.heavy} · ${x.rings} (${x.arRings})`],
+                    ['Rule of five', x.lipinski ? `${x.lipinski} violation${x.lipinski === 1 ? '' : 's'}` : 'passes'],
+                    ['Boiling point (Joback)', K2C(jb.Tb)], ['Melting point (Joback)', K2C(jb.Tm)], ['ΔH<sub>f</sub>° gas (Joback)', f(jb.Hf) !== null ? jb.Hf.toFixed(1) + ' kJ/mol' : '—'], ['ΔG<sub>f</sub>° gas (Joback)', f(jb.Gf) !== null ? jb.Gf.toFixed(1) + ' kJ/mol' : '—']];
+                const note = `Estimates by published methods (Crippen 1999, Ertl 2000, Joback 1987), not measurements.${jb.complete ? '' : ' Joback: some atoms are in no Joback group, so its values are incomplete.'}${x.untyped.length ? ' Crippen: ' + x.untyped.length + ' atoms have no type.' : ''}`;
+                S.lastProps = { x, ids };
+                const anchor = S.dlg.querySelector('.swc-m:nth-child(5)');
+                showPop(anchor, `<div class="swc-dd swc-props"><div class="swd-sec" style="padding:6px 12px 2px">Chemical Properties${sk.sel.size ? ' (selection)' : ''}</div><table class="sws-tab">${rows.map(r => `<tr><td>${r[0]}</td><td><b>${r[1]}</b></td></tr>`).join('')}</table><p class="swd-empty" style="padding:4px 12px">${esc(note)}</p><div style="display:flex;gap:6px;padding:4px 12px 8px"><button type="button" class="sw-bt" data-act="propsins">Insert as Text</button><button type="button" class="sw-bt" data-act="propscopy">Copy</button></div></div>`);
+                return;
+            }
+            case 'propsins': case 'propscopy': {
+                const L = S.lastProps; if (!L) return; const x = L.x;
+                const txt = `${x.formula}\nMW ${x.mw ? x.mw.toFixed(2) : '—'}; exact mass ${x.mono ? x.mono.toFixed(4) : '—'}\nlogP ${x.logP.toFixed(2)}; tPSA ${x.tpsa.toFixed(1)} Å²`;
+                if (a === 'propscopy') { copyText(txt.replace(/\n/g, '; '), 'the properties'); return; }
+                const [x0, y0, x1, y1] = extentOf({ atoms: L.ids.map(i => sk.mol.atoms[i]), objs: [] });
+                sk.O().push({ t: 'text', x: (x0 + x1) / 2, y: y1 + 1.4, s: txt, al: 'c', size: 0.8 }); sk.commit('text'); return;
+            }
             case 's2n': { const s2 = sub(); if (!s2.comp.length || !SIW.iupac) { say('Draw or select a structure first.', true); return; } let style = 'iupac'; try { if (root.localStorage.getItem('logidft.siw.nameStyle') === 'chemdraw') style = 'chemdraw'; } catch (e) { /* private mode */ } const g = SIW.iupac.name(s2.mol, { style }); say(g.ok ? g.name : 'Cannot name: ' + g.reason, !g.ok); if (g.ok && root.navigator.clipboard) root.navigator.clipboard.writeText(g.name).catch(() => {}); return; }
             case 'n2s': { const q = (root.prompt('Name, CAS No. or SMILES to look up in PubChem (only what you type is sent):', '') || '').trim(); if (q) search(q); return; }
             case 'fill': fill(); return;

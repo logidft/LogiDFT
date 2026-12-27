@@ -522,3 +522,7 @@ dialog.swc[open]{display:flex}
 .swc input.sws-ed{min-width:90px;max-width:200px}
 .swc .sw-psize{display:flex;flex-wrap:wrap;align-items:center;gap:4px}.swc .sw-psize input{width:58px;height:26px}
 .swc .swc-name{margin:0;font-size:12.5px;line-height:1.4;word-break:break-word}
+.swc .swc-props{min-width:360px;max-width:440px}.swc .swc-props td{padding:3px 12px;font-size:12.5px}.swc .swc-props td:first-child{color:#5b6472}
+.swc .swc-props .sws-tab td{border-top:1px solid #e9ecf0}.swc .swc-props .sws-tab tr:first-child td{border-top:0}
+.swc .swc-dd.swc-props button.sw-bt{width:auto;display:inline-flex;justify-content:center;border:1px solid #c5c9d1;border-radius:4px;background:#fff;padding:5px 12px;color:#1f2328}
+.swc .swc-dd.swc-props button.sw-bt:hover{background:#dbe5fb;color:#1f2328}

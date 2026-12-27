@@ -22,6 +22,7 @@
 
 - **Draw a Scheme**: the drawing tools plus arrows, plus signs, text, group labels on bonds (CO₂Me, OTBS), colours and rotation by a typed angle. Reads the roles, compound numbers, equiv and conditions, and **fills the reaction table**. Copy and paste with ChemDraw as CDXML; open and save `.cdxml`. Inserted as a sharp picture that opens again with **✎ Edit**.
 - **Scheme tools, batch 1** (closer to ChemDraw): eight arrow types including curved electron-pushing arrows, chain tool, brackets with labels, boxes, lone pairs, bold / hollow wedge / wavy / dashed / dative bonds, align and space evenly, italic text.
+- **Chemical Properties**: logP and MR (Crippen), tPSA (Ertl), donors / acceptors, rotatable bonds, rule of five, Joback boiling and melting points and heats of formation, offline (values agree with RDKit's).
 - **Pen, generic labels, atom numbers**: freehand curves (also through CDXML), R, R¹–R⁴, X, Ar and other generic labels, Show Atom Numbers.
 - **Matched to a ChemDraw file at high zoom**: the attached letter sits on the atom (Cl, HN, Me on the left), labels on ChemDraw's baseline, bonds stop at the letter shape plus the document margin, bold front edges of rings, ChemDraw arrowhead sizes, document bold width, hash spacing and margin, ChemDraw line height.
 - **ChemDraw bonds and names**: bonds drawn in ChemDraw's ACS style, regular atom labels with bold as an option, and the compound's name and formula filled from the drawn structure or the scheme's product (asks before replacing).
