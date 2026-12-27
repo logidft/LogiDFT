@@ -364,7 +364,7 @@ table.sw-pk td.x button:hover{color:var(--sw-err)}
 /* Draw or Find a Structure (siwriter/draw.js) */
 .sw-rxn{display:flex;gap:3px;align-items:center}.sw-rxn input{flex:1;min-width:0}.sw-rxn .sw-bt{padding:0 5px}
 .sw-idrow .sw-bt{flex:none}
-dialog.sw-draw{max-width:none;width:min(992px,96vw);height:min(820px,94vh);padding:0;display:none;flex-direction:column;background:var(--bg2);border:1px solid var(--sw-line);border-radius:10px;color:var(--tx);font:13px Inter,system-ui,sans-serif}
+dialog.sw-draw{max-width:none;width:95vw;height:95vh;margin:auto;padding:0;display:none;flex-direction:column;background:var(--bg2);border:1px solid var(--sw-line);border-radius:10px;color:var(--tx);font:13px Inter,system-ui,sans-serif}
 dialog.sw-draw[open]{display:flex}
 .sw-draw input,.sw-draw select{background:var(--sw-in);border:1px solid var(--sw-line);color:var(--tx);border-radius:4px;font:13px Inter,system-ui,sans-serif;height:30px;padding:0 8px;min-width:0}
 .sw-draw input[type=checkbox]{height:auto;width:auto;padding:0}
@@ -473,7 +473,7 @@ dialog.sw-scheme{width:min(1240px,97vw);height:min(860px,95vh)}
 .sws-tab .bad{color:#ef4444}
 .sw-scheme #swsSize{flex-wrap:wrap}
 /* Draw a Scheme, ChemDraw-style window (siwriter/scheme.js): menus, document/text bar, tool palette, white page, status bar */
-dialog.swc{--swc-ink:#111;width:100vw;height:100vh;max-width:none;max-height:none;margin:0;padding:0;border:0;border-radius:0;background:#eceef1;color:#1f2328;display:none;flex-direction:column;font:13px Inter,system-ui,sans-serif}
+dialog.swc{--swc-ink:#111;width:95vw;height:95vh;max-width:none;max-height:none;margin:auto;padding:0;border:1px solid #c5c9d1;border-radius:10px;overflow:hidden;background:#eceef1;color:#1f2328;display:none;flex-direction:column;font:13px Inter,system-ui,sans-serif}
 dialog.swc[open]{display:flex}
 .swc .swc-title{height:34px;min-height:34px;background:#2a2f38;color:#eef0f3;display:flex;align-items:center;gap:12px;padding:0 12px}
 .swc .swc-title .swd-for{background:#3a404b;color:#c5cbd5}.swc .swc-title .swd-x{margin-left:auto;color:#dfe3ea}
