@@ -21,6 +21,7 @@
 **New**
 
 - **Draw a Scheme**: the drawing tools plus arrows, plus signs, text, group labels on bonds (CO₂Me, OTBS), colours and rotation by a typed angle. Reads the roles, compound numbers, equiv and conditions, and **fills the reaction table**. Copy and paste with ChemDraw as CDXML; open and save `.cdxml`. Inserted as a sharp picture that opens again with **✎ Edit**.
+- **Editable ChemDraw in the Word SI**: a drawn scheme is now embedded in the exported Word document as a ChemDraw object (binary CDX in an OLE object, written from the public CDX format), so it opens in ChemDraw on double-click; the picture remains the preview. First release — structures, labels, text and arrows, in black; falls back to the picture when ChemDraw is not installed.
 - **Colours**: the highlight and ring-fill tools now have their own colour choosers (click the tool again), and every colour picker remembers your **last 12 colours** across sessions.
 - **Document Settings**: a ChemDraw-style panel (File ▸ Document Settings…) to set the drawing's style live — fixed bond length, bond spacing (% or absolute), line / bold / margin / hash widths, chain angle, label size and bold, caption font, R/S and atom-number indicators — in points, inches or cm, with Reset to ACS.
 - **SVG export**: File ▸ Save as SVG / Copy as SVG writes the scheme as a vector SVG at true page sizes, editable in Illustrator or Inkscape and matching the inserted picture.

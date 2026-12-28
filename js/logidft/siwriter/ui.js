@@ -926,6 +926,8 @@
                 try { await SIW.store.put(id, r.blob); } catch (e) { toast('Could not store the picture: ' + (e.message || e), 'error'); return false; }
                 const im = Object.assign({ id, w: Math.round(r.w * 10) / 10, h: Math.round(r.h * 10) / 10, scheme: r.scheme }, r.size);
                 if (!(Number(im.dw) > 0)) { delete im.dw; delete im.dh; }
+                // a drawn scheme can go into the Word file as an editable ChemDraw object (built from the saved scheme at export); the picture stays as the preview
+                if (SIW.cdxole && r.scheme && ((r.scheme.atoms || []).length || (r.scheme.objs || []).length)) im.ole = { prog: SIW.cdxole.PROG, bw: im.w, drawn: true };
                 const k = old ? t.imgs.indexOf(old) : -1;
                 if (k >= 0) t.imgs[k] = im; else t.imgs = (t.imgs || []).concat([im]);
                 // the compound's name, formula and structure from the drawing (the structure, or the scheme's product)
@@ -956,6 +958,14 @@
     /** Every stored picture id the project uses: spectra, figures, table pictures and compound schemes. */
     /** Stored ids of a picture's embedded objects: its own (ChemDraw, MestReNova) and each ChemDraw structure floating on it (data and preview). */
     const oleIds = (id, m) => [id + '~ole', id + '~olepv'].concat(...((m && m.floats) || []).map((f, i) => [`${id}~f${i}ole`, `${id}~f${i}olepv`]));
+    /** Map of image id -> saved scheme, for drawn schemes to be written as editable ChemDraw OLE objects in the Word export. */
+    function drawnSchemes() {
+        const map = {}, p = P();
+        const fig = im => { if (im && im.scheme && im.ole && im.ole.drawn) map[im.id] = im.scheme; };
+        p.compounds.forEach(c => (c.figs || []).forEach(f => (f.imgs || []).forEach(fig)));
+        p.sections.forEach(s => s.blocks.forEach(b => { (b.imgs || []).forEach(fig); (b.rows || []).forEach(r => r.cells.forEach(c => (c.imgs || []).forEach(fig))); }));
+        return map;
+    }
     const spOleIds = sp => oleIds(sp.id, sp.ole);
     /** Stores the objects the importer kept for a picture; returns what the project keeps about them (no data). */
     async function storeOle(id, o) {
@@ -1973,12 +1983,17 @@
             const D = await SIW.store.lib('docx');
             const items = documentItems();
             let dftImgs = null;   // the profile figure and structure pictures, drawn by Analyse once per export
+            const schemeOle = drawnSchemes();   // drawn schemes -> editable ChemDraw OLE objects, built on demand below
             const images = async id => {
                 if (id.startsWith('dft:')) {
                     if (!dftImgs) dftImgs = NS.AnalyseSI ? await NS.AnalyseSI.images() : {};
                     const pic = id === 'dft:fig' ? dftImgs.figure : (dftImgs.structs || [])[Number(id.split(':')[2])];
                     return pic ? pic.png : null;
                 }
+                const mo = /^(.+)~ole$/.exec(id);
+                if (mo && schemeOle[mo[1]]) { try { return SIW.cdxole.schemeToOle(schemeOle[mo[1]]) || null; } catch (e) { return null; } }   // null -> export falls back to the picture
+                const mp = /^(.+)~olepv$/.exec(id);
+                if (mp && schemeOle[mp[1]]) return null;   // no separate preview: the picture is used
                 const b = await SIW.store.get(id); return b ? new Uint8Array(await b.arrayBuffer()) : null;
             };
             let review = null;
