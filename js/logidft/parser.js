@@ -276,12 +276,19 @@
         const elecEnergy = parseElectronicEnergy(lines);
         const thermo = parseThermochemistry(lines);
 
-        // Fallback: derive the sums from the corrections if only those were printed
+        // The thermal corrections are added to the FINAL (best) electronic energy, which is the last
+        // energy in the file. When a job optimises + does frequencies at one level and then a single
+        // point at a higher level (opt+freq then a refined SP, same geometry), the program's printed
+        // total free/enthalpy energies pair the correction with the LOWER-level energy; here they are
+        // recombined with the single point so G = E(single point) + thermal correction, as is standard.
         if (elecEnergy !== null) {
-            if (thermo.sumElecZpe === null && thermo.zpeCorr !== null) thermo.sumElecZpe = elecEnergy + thermo.zpeCorr;
-            if (thermo.sumElecThermalE === null && thermo.thermalEnergyCorr !== null) thermo.sumElecThermalE = elecEnergy + thermo.thermalEnergyCorr;
-            if (thermo.sumElecThermalH === null && thermo.thermalEnthalpyCorr !== null) thermo.sumElecThermalH = elecEnergy + thermo.thermalEnthalpyCorr;
-            if (thermo.sumElecThermalG === null && thermo.thermalGibbsCorr !== null) thermo.sumElecThermalG = elecEnergy + thermo.thermalGibbsCorr;
+            const printedG = thermo.sumElecThermalG;
+            if (thermo.zpeCorr !== null) thermo.sumElecZpe = elecEnergy + thermo.zpeCorr;
+            if (thermo.thermalEnergyCorr !== null) thermo.sumElecThermalE = elecEnergy + thermo.thermalEnergyCorr;
+            if (thermo.thermalEnthalpyCorr !== null) thermo.sumElecThermalH = elecEnergy + thermo.thermalEnthalpyCorr;
+            if (thermo.thermalGibbsCorr !== null) thermo.sumElecThermalG = elecEnergy + thermo.thermalGibbsCorr;
+            // flag a composite opt+freq / single-point job (the SP refined the electronic energy)
+            if (printedG !== null && thermo.sumElecThermalG !== null && Math.abs(printedG - thermo.sumElecThermalG) > 1e-5) thermo.compositeEnergy = true;
         }
 
         // ORCA prints its own thermochemistry block (no Gaussian-style labels)

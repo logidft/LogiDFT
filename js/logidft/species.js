@@ -111,13 +111,14 @@
 
         let elecEnergy = null, energySource = null;
         if (s && s.elecEnergy !== null) { elecEnergy = s.elecEnergy; energySource = 'sp'; }
-        else if (f && f.elecEnergy !== null) { elecEnergy = f.elecEnergy; energySource = 'freq'; }
+        else if (f && f.elecEnergy !== null) { elecEnergy = f.elecEnergy; energySource = f.compositeEnergy ? 'composite' : 'freq'; }
 
         const corr = k => (f && f[k] !== null && f[k] !== undefined ? f[k] : null);
         const zpeCorr = corr('zpeCorr'), tE = corr('thermalEnergyCorr'), tH = corr('thermalEnthalpyCorr'), tG = corr('thermalGibbsCorr');
         const plus = (c) => (elecEnergy !== null && c !== null ? elecEnergy + c : null);
 
-        if (f && !s) warnings.push('No single-point (sp) log paired. E is taken from the frequency job; add the matching sp file (e.g. name_sp.log).');
+        if (f && !s && !f.compositeEnergy) warnings.push('No single-point (sp) log paired. E is taken from the frequency job; add the matching sp file (e.g. name_sp.log).');
+        if (f && !s && f.compositeEnergy) warnings.push('This log optimised and ran frequencies, then a single point at a higher level: E is that single point, combined with the thermal correction.');
         if (s && !f) warnings.push('No frequency log paired, so no thermal correction: G, H and E₀ are unavailable (only E).');
         if (f && f.thermalGibbsCorr === null) warnings.push(`${f.fileName}: no thermochemistry found (was a frequency calculation run?)`);
         [f, s].filter(Boolean).forEach(l => { if (l.terminatedNormally === false) warnings.push(`${l.fileName}: no normal-termination message (job may be incomplete)`); });
@@ -151,8 +152,9 @@
             terminatedNormally: [f, s].filter(Boolean).every(l => l.terminatedNormally !== false),
             atoms: atoms,
             energySource: energySource,
+            compositeEnergy: !!(f && f.compositeEnergy),
             elecEnergy: elecEnergy,
-            freqLevelEnergy: f ? f.elecEnergy : null,
+            freqLevelEnergy: f ? (f.compositeEnergy ? null : f.elecEnergy) : null,
             zpeCorr: zpeCorr,
             thermalEnergyCorr: tE,
             thermalEnthalpyCorr: tH,

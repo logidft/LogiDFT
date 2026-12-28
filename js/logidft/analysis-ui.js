@@ -210,6 +210,8 @@
                 <td class="n">${f6(raw.thermalGibbsCorr)}</td><td class="n">${sg(conv(c.qhDelta || 0), d)}</td><td class="n">${sg(conv(c.ssCorr || 0), d)}</td><td class="n">${c.conc ? fx(c.conc, 3) : '—'}</td><td class="n b">${f6(sp.thermalGibbsCorr)}</td><td class="n">${f6(sp.sumElecThermalG)}</td></tr>`;
         }).join('');
         h += card('Structures', `<div class="ascroll"><table class="tbl"><thead><tr><th>Structure</th><th>Log</th><th class="n">T (K)</th><th class="n">ν</th><th class="n">ν &lt; ν₀</th><th class="n">G corr. printed (Eh)</th><th class="n">Δ thermal (${esc(u.label)})</th><th class="n">Δ std. state (${esc(u.label)})</th><th class="n">c (M)</th><th class="n">G corr. used (Eh)</th><th class="n">G (Eh)</th></tr></thead><tbody>${rows}</tbody></table></div>`);
+        if (files.some(sp => sp.compositeEnergy || (sp._freq && sp._freq.compositeEnergy)))
+            h += note('A log here optimised and ran frequencies at one level and then a single point at a higher level. G (and H, E₀) is the single-point electronic energy plus that log’s thermal correction — not the combined total the program printed, which used the lower-level energy.');
         return h;
     }
 
