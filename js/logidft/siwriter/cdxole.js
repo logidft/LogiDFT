@@ -215,7 +215,7 @@
             const nm = []; for (let i = 0; i < name.length; i++) { nm.push(name.charCodeAt(i) & 0xff, (name.charCodeAt(i) >> 8) & 0xff); }
             nm.push(0, 0); const nameBytes = (name.length + 1) * 2;
             const b = new Buf().raw(nm); while (b.len() < 64) b.u8(0);
-            b.u16(nameBytes).u8(type).u8(1);                   // name length, object type, colour (1=black)
+            b.u16(nameBytes).u8(type).u8(type === 5 ? 0 : 1);  // name length, object type, colour (root red, streams black - as ChemDraw writes)
             b.i32(left).i32(right).i32(child);
             b.raw(clsid || new Uint8Array(16));
             b.u32(0).u32(0).u32(0).u32(0).u32(0);              // state (4), create FILETIME (8), modify FILETIME (8) = 20 bytes
@@ -225,15 +225,16 @@
         // red-black-ish tree: a balanced BST over sorted stream names, hung off Root's child
         const sorted = streamNames.slice().sort((a, b) => a.length - b.length || (a < b ? -1 : a > b ? 1 : 0));
         const idxOf = n => names.indexOf(n);
-        const links = {}; names.forEach(n => links[n] = { left: ENDC, right: ENDC, child: ENDC });
-        const build = lo => { if (lo.length === 0) return ENDC; const mid = lo[Math.floor(lo.length / 2)]; links[mid].left = build(lo.slice(0, Math.floor(lo.length / 2))); links[mid].right = build(lo.slice(Math.floor(lo.length / 2) + 1)); return idxOf(mid); };
+        // directory sibling/child "none" is NOSTREAM (0xFFFFFFFF = FREE here), NOT the FAT end-of-chain marker
+        const links = {}; names.forEach(n => links[n] = { left: FREE, right: FREE, child: FREE });
+        const build = lo => { if (lo.length === 0) return FREE; const mid = lo[Math.floor(lo.length / 2)]; links[mid].left = build(lo.slice(0, Math.floor(lo.length / 2))); links[mid].right = build(lo.slice(Math.floor(lo.length / 2) + 1)); return idxOf(mid); };
         links['Root Entry'].child = build(sorted);
         names.forEach((n, i) => {
-            if (i === 0) { entry(n, 5, CD_CLSID, miniStream.length ? bigStartOf('__mini__') : ENDC, miniStream.length, ENDC, ENDC, links[n].child); return; }
+            if (i === 0) { entry(n, 5, CD_CLSID, miniStream.length ? bigStartOf('__mini__') : ENDC, miniStream.length, FREE, FREE, links[n].child); return; }
             const d = datas[n], isSmall = d.length < MINICUT;
-            entry(n, 2, null, isSmall ? miniStart[n] : bigStartOf(n), d.length, links[n].left, links[n].right, ENDC);
+            entry(n, 2, null, isSmall ? miniStart[n] : bigStartOf(n), d.length, links[n].left, links[n].right, FREE);
         });
-        while (dirBuf.len() < dirSectors * SECT) dirBuf.u8(0);
+        while (dirBuf.len() < dirSectors * SECT) dirBuf.u8(0xFF);   // unused directory entries: 0xFF-filled, as ChemDraw writes them
 
         // ---- mini-FAT sectors ----
         const miniFatBuf = new Buf(); miniFat.forEach(v => miniFatBuf.u32(v));
