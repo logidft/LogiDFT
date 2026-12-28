@@ -154,7 +154,7 @@
             energySource: energySource,
             compositeEnergy: !!(f && f.compositeEnergy),
             elecEnergy: elecEnergy,
-            freqLevelEnergy: f ? (f.compositeEnergy ? null : f.elecEnergy) : null,
+            freqLevelEnergy: f ? (f.compositeEnergy ? (f.geomElecEnergy !== null && f.geomElecEnergy !== undefined ? f.geomElecEnergy : null) : f.elecEnergy) : null,
             zpeCorr: zpeCorr,
             thermalEnergyCorr: tE,
             thermalEnthalpyCorr: tH,

@@ -291,6 +291,18 @@
             if (printedG !== null && thermo.sumElecThermalG !== null && Math.abs(printedG - thermo.sumElecThermalG) > 1e-5) thermo.compositeEnergy = true;
         }
 
+        // For a composite opt+freq // single-point job, also keep the geometry-level electronic energy:
+        // the SCF of the frequency step, which the printed thermochemistry (and the coordinates) belong to.
+        // Relative energies use the single point above; the per-structure SI block reports this value.
+        let geomElecEnergy = null;
+        if (thermo.compositeEnergy) {
+            let tIdx = -1;
+            for (let i = lines.length - 1; i >= 0; i--) {
+                if (lines[i].indexOf('Sum of electronic and thermal Free Energies') !== -1) { tIdx = i; break; }
+            }
+            if (tIdx > 0) geomElecEnergy = parseElectronicEnergy(lines.slice(0, tIdx));
+        }
+
         // ORCA prints its own thermochemistry block (no Gaussian-style labels)
         if (program === 'ORCA' && thermo.thermalGibbsCorr === null && NS.orcaThermo) {
             const ot = NS.orcaThermo(lines);
@@ -345,6 +357,7 @@
             imaginaryFreqs: imaginaryFreqs,
             imaginaryModes: imaginaryModes,
             elecEnergy: elecEnergy,
+            geomElecEnergy: geomElecEnergy,
             atoms: atoms
         }, thermo, extras);
     }

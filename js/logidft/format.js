@@ -34,8 +34,11 @@
         lines.push(imagLine);
         lines.push('');
 
-        // 2. Electronic energy
-        const elecVal = file.elecEnergy !== null ? file.elecEnergy.toFixed(6) : 'N/A';
+        // 2. Electronic energy — the per-structure block reports the geometry-level energy (the SCF the
+        //    frequencies and the coordinates belong to): for a composite opt+freq//SP job or a freq+sp pair
+        //    that is the geometry log. The single-point energy used for relative energies is shown below.
+        const ef = (file.freqLevelEnergy !== null && file.freqLevelEnergy !== undefined) ? file.freqLevelEnergy : file.elecEnergy;
+        const elecVal = (ef !== null && ef !== undefined) ? ef.toFixed(6) : 'N/A';
         if (energyFormat === 'HF') {
             lines.push(`Electronic energy:   HF=${elecVal}`);
         } else if (energyFormat === 'E_DFT') {
@@ -46,9 +49,10 @@
 
         // 3. Corrections
         const formatPad = (val, extra = '') => {
-            if (val === null) return 'N/A';
+            if (val === null || val === undefined) return 'N/A';
             return val.toFixed(6).padStart(16) + extra;
         };
+        const sumWith = (c) => (ef !== null && ef !== undefined && c !== null && c !== undefined ? ef + c : null);
 
         // values exactly as the program printed them (the corrected ones follow below when a correction is active)
         const raw = file.rawThermo || file;
@@ -61,21 +65,14 @@
             if (file.thermalEnthalpyCorr !== raw.thermalEnthalpyCorr) lines.push(`Corrected thermal correction to Enthalpy=${formatPad(file.thermalEnthalpyCorr)}`);
         }
 
-        {
-            const e = file.elecEnergy, g = file.thermalGibbsCorr, tot = file.sumElecThermalG;
-            const f6 = v => v.toFixed(6);
-            const first = file.energySource === 'sp' ? 'HF (single-point)' : 'HF (frequency job; no sp log paired)';
-            const corrName = file.rawThermo && file.thermoLabel ? 'Corrected thermal correction to Gibbs (frequency)' : 'Thermal correction to Gibbs (frequency)';
-            lines.push(e !== null && g !== null && tot !== null
-                ? `Final energies = ${first} + ${corrName} = ${f6(e)} + ${f6(g)} = ${f6(tot)}`
-                : `Final energies = ${first} + ${corrName} = N/A (thermal correction or electronic energy missing)`);
+        // 4. Sums (geometry level: the electronic energy above + the matching correction)
+        lines.push(`Sum of electronic and zero-point Energies=${formatPad(sumWith(raw.zpeCorr))}`);
+        lines.push(`Sum of electronic and thermal Energies=${formatPad(sumWith(raw.thermalEnergyCorr))}`);
+        lines.push(`Sum of electronic and thermal Enthalpies=${formatPad(sumWith(raw.thermalEnthalpyCorr))}`);
+        lines.push(`Sum of electronic and thermal Free Energies=${formatPad(sumWith(raw.thermalGibbsCorr))}`);
+        if (file.rawThermo && file.thermoLabel) {
+            lines.push(`Corrected sum of electronic and thermal Free Energies (${file.thermoLabel})=${formatPad(sumWith(file.thermalGibbsCorr))}`);
         }
-
-        // 4. Sums
-        lines.push(`Sum of electronic and zero-point Energies=${formatPad(file.sumElecZpe)}`);
-        lines.push(`Sum of electronic and thermal Energies=${formatPad(file.sumElecThermalE)}`);
-        lines.push(`Sum of electronic and thermal Enthalpies=${formatPad(file.sumElecThermalH)}`);
-        lines.push(`Sum of electronic and thermal Free Energies=${formatPad(file.sumElecThermalG)}`);
 
         // 5. Separator & Cartesian coordinates
         lines.push('...................................................');

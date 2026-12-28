@@ -400,7 +400,7 @@
     function buildModel(o) {
         const files = o.files || [];
         // single-point energy with the Gibbs correction it is combined with (the corrected one when LogiDFT recomputed it)
-        const spRows = o.includeSP === false ? [] : files.filter(f => f.energySource === 'sp' && f.elecEnergy !== null)
+        const spRows = o.includeSP === false ? [] : files.filter(f => (f.energySource === 'sp' || f.energySource === 'composite') && f.elecEnergy !== null)
             .map(f => [f.title || 'Structure', f7(f.elecEnergy), f6(f.thermalGibbsCorr)]);
         const spHead = ['Intermediate/Transition State', 'E (a.u.)', 'Thermal correction to Gibbs Free Energy (a.u.)'];
         return {

@@ -86,7 +86,7 @@ export default defineConfig({
     socialLinks: [{ icon: 'github', link: REPO }],
     footer: {
       message: 'Free for academic and industry research.',
-      copyright: 'Copyright © 2026 Tushar Singha'
+      copyright: 'Copyright © 2026 LogiDFT'
     },
     docFooter: { prev: 'Previous page', next: 'Next page' }
   }
