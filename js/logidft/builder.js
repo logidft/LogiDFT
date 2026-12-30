@@ -170,24 +170,29 @@
     <div class="bph"><b>Input file</b><small id="bxFile"></small></div>
     <div class="bsec bexp">
       <div class="seg2" role="group" aria-label="Program"><button type="button" data-prog="gaussian" class="on">Gaussian</button><button type="button" data-prog="orca">ORCA</button></div>
-      <label class="bf">Job Type<select id="bxJob">${jobOpts}</select></label>
-      <div class="bf2"><label class="bf">Method<select id="bxFn">${fnOpts}</select></label><label class="bf">Basis<select id="bxBasis">${baOpts}</select></label></div>
-      <div class="bf2"><label class="bf">Restricted / Unrestricted<select id="bxRef">${refOpts}</select></label><label class="bf">Dispersion<select id="bxDisp">${dispOpts}</select></label></div>
-      <label class="bf bfc" id="bxBSrow" hidden><input type="checkbox" id="bxBS"> Broken-symmetry guess for an unrestricted singlet (guess=mix)</label>
-      <div class="bf2"><label class="bf">Solvent<select id="bxSolv">${solOpts}</select></label><label class="bf">Model<select id="bxModel"><option value="smd">SMD</option><option value="cpcm">CPCM</option></select></label></div>
-      <label class="bf" id="bxEcpRow" hidden>Basis for <span id="bxEcpEls"></span><select id="bxEcp">${Object.keys(I.ECPS).map(k => `<option value="${k}">${esc(I.ECPS[k][0])}</option>`).join('')}</select></label>
-      <div class="bf2" id="bxJobOpt" hidden><label class="bf" id="bxNsRow">Excited states<input type="number" id="bxNs" min="1" step="1" value="10"></label><label class="bf" id="bxIrcRow">IRC points per direction<input type="number" id="bxIrc" min="5" step="1" value="50"></label></div>
-      <div class="bf2"><label class="bf">Charge<input type="number" id="bxCharge" step="1" value="0"></label><label class="bf">Multiplicity<input type="number" id="bxMult" step="1" min="1" value="1"></label></div>
-      <div class="bf2"><label class="bf">Cores<input type="number" id="bxCores" min="1" step="1" value="8"></label><label class="bf">Memory (GB)<input type="number" id="bxMem" min="1" step="1" value="16"></label></div>
-      <label class="bf">Extra Keywords<input type="text" id="bxExtra" placeholder="added to the route / ! line, e.g. scf=xqc" autocomplete="off" spellcheck="false"></label>
-      <label class="bf bfc"><input type="checkbox" id="bxNbo"> NBO Population Analysis</label>
+      <div class="bgrp" id="bxQmGroup">
+        <label class="bf">Job Type<select id="bxJob">${jobOpts}</select></label>
+        <div class="bf2"><label class="bf">Method<select id="bxFn">${fnOpts}</select></label><label class="bf">Basis<select id="bxBasis">${baOpts}</select></label></div>
+        <div class="bf2"><label class="bf">Restricted / Unrestricted<select id="bxRef">${refOpts}</select></label><label class="bf">Dispersion<select id="bxDisp">${dispOpts}</select></label></div>
+        <label class="bf bfc" id="bxBSrow" hidden><input type="checkbox" id="bxBS"> Broken-symmetry guess for an unrestricted singlet (guess=mix)</label>
+        <div class="bf2"><label class="bf">Solvent<select id="bxSolv">${solOpts}</select></label><label class="bf">Model<select id="bxModel"><option value="smd">SMD</option><option value="cpcm">CPCM</option></select></label></div>
+        <label class="bf" id="bxEcpRow" hidden>Basis for <span id="bxEcpEls"></span><select id="bxEcp">${Object.keys(I.ECPS).map(k => `<option value="${k}">${esc(I.ECPS[k][0])}</option>`).join('')}</select></label>
+        <div class="bf2" id="bxJobOpt" hidden><label class="bf" id="bxNsRow">Excited states<input type="number" id="bxNs" min="1" step="1" value="10"></label><label class="bf" id="bxIrcRow">IRC points per direction<input type="number" id="bxIrc" min="5" step="1" value="50"></label></div>
+        <label class="bf">Extra Keywords<input type="text" id="bxExtra" placeholder="added to the route / ! line, e.g. scf=xqc" autocomplete="off" spellcheck="false"></label>
+        <label class="bf bfc"><input type="checkbox" id="bxNbo"> NBO Population Analysis</label>
+      </div>
+      <div class="bgrp" id="bxResGroup">
+        <div class="bf2"><label class="bf">Charge<input type="number" id="bxCharge" step="1" value="0"></label><label class="bf">Multiplicity<input type="number" id="bxMult" step="1" min="1" value="1"></label></div>
+        <div class="bf2"><label class="bf">Cores<input type="number" id="bxCores" min="1" step="1" value="8"></label><label class="bf">Memory (GB)<input type="number" id="bxMem" min="1" step="1" value="16"></label></div>
+      </div>
+      <div id="bxGroupsAnchor" hidden></div>
       <fieldset class="bclus" id="bxClus">
         <legend>Cluster Files (Any Job)</legend>
         <label class="bf bfc"><input type="checkbox" id="bxGenScript"><span>Generate Job Script<small>.job for the selected scheduler</small></span></label>
         <label class="bf bfc"><input type="checkbox" id="bxSeq"><span>Connect Jobs in Sequence<small>each step starts after the previous one succeeds</small></span></label>
         <div class="bseqwrap" id="bxSeqWrap" hidden>
           <div class="bseq">
-            <div class="bseq-h">Job Sequence <small>— click a step to edit it above</small></div>
+            <div class="bseq-h">Job Sequence <small>— click a step to edit it below</small></div>
             <ol class="bseq-list" id="bxSeqList"></ol>
             <div class="bseq-add"><label class="bf">+ Add Job<select id="bxAddJob">${addJobOpts}</select></label></div>
           </div>
@@ -197,8 +202,16 @@
           <div class="bf2"><label class="bf">CREST Method<select id="bxCrestM"><option value="gfn2">GFN2-xTB</option><option value="gfnff">GFN-FF</option></select></label><label class="bf">Energy Window (kcal/mol)<input type="number" id="bxCrestEwin" min="0.5" step="0.5" value="6"></label></div>
           <div class="bf2"><label class="bf">ALPB Solvent<select id="bxCrestAlpb"><option value="none">None</option>${solOpts}</select></label><label class="bf">Threads<input type="number" id="bxCrestThreads" min="1" step="1" value="8"></label></div>
         </div>
-        <div class="bschedwrap" id="bxSchedWrap" hidden>
-          <div class="bseq-h">Scheduler &amp; Submission</div>
+        <div class="bbox" id="bxSettingsBox" hidden>
+          <div class="bbox-h" id="bxSettingsHdr">Settings</div>
+          <div class="bgrp" id="bxSettingsHost"></div>
+        </div>
+        <div class="bbox" id="bxMolResBox" hidden>
+          <div class="bbox-h">Molecule &amp; Resources <small>— shared by every step</small></div>
+          <div class="bgrp" id="bxMolResHost"></div>
+        </div>
+        <div class="bschedwrap bbox" id="bxSchedWrap" hidden>
+          <div class="bbox-h">Scheduler &amp; Submission</div>
           <div class="bf2"><label class="bf">Scheduler<select id="bxSched"><option value="slurm">SLURM</option><option value="pbspro">PBS Pro</option><option value="pbstorque">PBS / Torque</option><option value="bash">Plain bash</option></select></label><label class="bf">Queue / Partition<input type="text" id="bxQueue" placeholder="(blank)" autocomplete="off" spellcheck="false"></label></div>
           <div class="bf2"><label class="bf">Walltime (Per Job)<input type="text" id="bxWall" value="48:00:00" autocomplete="off" spellcheck="false"></label><label class="bf">Account / Project<input type="text" id="bxAcct" placeholder="(optional)" autocomplete="off" spellcheck="false"></label></div>
           <label class="bf">Module / Environment Lines<textarea id="bxMods" rows="2" placeholder="(blank — add your 'module load …' / 'source …' lines)" autocomplete="off" spellcheck="false"></textarea></label>
@@ -637,7 +650,7 @@ ${plan && plan.ring ? '<div class="bhint">The rest of the molecule is relaxed au
     function syncStepFromExp() { const s = B.steps[B.selStep]; if (!s || s.job === 'crest') return; Object.assign(s, { job: B.exp.job }, qmPick(B.exp)); }
     function selectStep(i) {
         const s = B.steps[i]; if (!s) return;
-        if (s.job === 'crest') { B.selStep = i; renderSeqList(); const c = $('#bxCrest'); if (c) c.scrollIntoView({ block: 'nearest' }); return; }
+        if (s.job === 'crest') { const c = $('#bxCrest'); if (c) c.scrollIntoView({ block: 'nearest' }); return; }   // CREST is edited in its own box
         B.selStep = i;
         Object.assign(B.exp, { job: s.job, functional: s.functional, basis: s.basis, reference: s.reference, dispersion: s.dispersion, brokenSym: s.brokenSym, solvent: s.solvent, solvModel: s.solvModel, ecp: s.ecp, nbo: s.nbo, extra: s.extra, nstates: s.nstates, ircPoints: s.ircPoints });
         syncExportForm(); updateScanSection(); updateExport();
@@ -673,9 +686,29 @@ ${plan && plan.ring ? '<div class="bhint">The rest of the molecule is relaxed au
         else { steps = [Object.assign({ job: e.job }, qmPick(e))]; mainIndex = 0; }
         return { program: e.program, scheduler: B.clus.scheduler, queue: B.clus.queue, walltime: B.clus.walltime, account: B.clus.account, modules: B.clus.modules, separate: B.clus.separate, charge: e.charge, mult: e.mult, nproc: e.nproc, memGB: e.memGB, name: e.name, genScript: B.clus.genScript, sequence: B.clus.seq, coord: exportCoord(), steps: steps, mainIndex: mainIndex };
     }
+    // when Connect is on, move the editor + resources below the sequence (SETTINGS / MOLECULE boxes), as a per-step editor
+    function placeGroups() {
+        const qm = $('#bxQmGroup'), res = $('#bxResGroup'); if (!qm || !res) return;
+        if (B.clus.seq) {
+            $('#bxSettingsBox').hidden = false; $('#bxMolResBox').hidden = false;
+            const sh = $('#bxSettingsHost'), mh = $('#bxMolResHost');
+            if (qm.parentElement !== sh) sh.appendChild(qm);
+            if (res.parentElement !== mh) mh.appendChild(res);
+            const s = B.steps[B.selStep];
+            $('#bxSettingsHdr').innerHTML = s ? ('Settings · <b>step ' + (B.selStep + 1) + ' — ' + esc(NS.cluster.SHORT[s.job] || '') + '</b>') : 'Settings';
+        } else {
+            $('#bxSettingsBox').hidden = true; $('#bxMolResBox').hidden = true;
+            if (qm.parentElement && qm.parentElement.id === 'bxSettingsHost') {
+                const anchor = $('#bxGroupsAnchor');
+                anchor.parentNode.insertBefore(qm, anchor);
+                anchor.parentNode.insertBefore(res, anchor);
+            }
+        }
+    }
     function updateClusterUI() {
         const clus = $('#bxClus'); if (!clus || !NS.cluster) return;
         if (B.exp.spOn) migrateSpOn();   // one-time: old single-point tick -> a Single Point step
+        placeGroups();
         $('#bxSeqWrap').hidden = !B.clus.seq;
         $('#bxSchedWrap').hidden = !(B.clus.genScript || B.clus.seq);
         $('#bxGenScript').checked = B.clus.genScript; $('#bxSeq').checked = B.clus.seq;
