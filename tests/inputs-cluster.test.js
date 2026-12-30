@@ -116,6 +116,32 @@ test('ORCA hand-off goes through an xyz file', () => {
   assert.match(get(r, '02_sp.inp'), /\* xyzfile 0 1 01_optfreq\.xyz/);
 });
 
+test('single-job mode (Gaussian): one run.job + one --Link1-- input, submitted once', () => {
+  const r = CL.buildCluster(base({ submission: 'single' }), ATOMS);
+  assert.deepStrictEqual(r.errors, []);
+  for (const n of ['mol.xyz', 'constraints.inp', 'all.gjf.tpl', 'run.job', 'README.txt']) assert.ok(names(r).includes(n), 'missing ' + n);
+  assert.ok(!names(r).includes('submit_all.sh') && !names(r).includes('02_tsopt.job'), 'no per-step jobs / submit_all.sh');
+  const comb = get(r, 'all.gjf.tpl');
+  assert.strictEqual((comb.match(/--Link1--/g) || []).length, 2, 'two --Link1-- separators for 3 QM steps');
+  assert.strictEqual((comb.match(/@@COORDS@@/g) || []).length, 1, 'placeholder once');
+  assert.match(comb, /%oldchk=all\.chk[\s\S]*geom=check/, 'later sections read the previous geometry');
+  assert.match(get(r, 'run.job'), /\$GAUSSIAN all\.gjf/, 'run.job runs the combined input once');
+  assert.strictEqual(r.mainFile, 'run.job');
+});
+
+test('single-job mode (ORCA): one run.job + one $new_job input with xyz hand-off', () => {
+  const r = CL.buildCluster(base({ program: 'orca', submission: 'single', coord: null, steps: [
+    { job: 'optfreq', functional: 'b3lyp', basis: 'def2svp', dispersion: 'd3bj', solvent: 'none', solvModel: 'smd' },
+    { job: 'sp', functional: 'm062x', basis: 'def2tzvp', dispersion: 'none', solvent: 'none', solvModel: 'smd' }
+  ], mainIndex: 0 }), ATOMS);
+  assert.deepStrictEqual(r.errors, []);
+  assert.ok(names(r).includes('all.inp') && names(r).includes('run.job'), 'all.inp + run.job present');
+  const comb = get(r, 'all.inp');
+  assert.strictEqual((comb.match(/\$new_job/g) || []).length, 1, 'one $new_job for 2 steps');
+  assert.match(comb, /\* xyzfile 0 1 all\.xyz/, 'ORCA reads the previous geometry via xyzfile');
+  assert.match(get(r, 'run.job'), /\$ORCA all\.inp > all\.out/, 'run.job runs ORCA once');
+});
+
 test('BYTE-FOR-BYTE: the input text cluster writes equals buildInput directly (no change to existing output)', () => {
   // for a single job, the .gjf cluster writes must be identical to I.buildInput with the same options
   for (const job of ['opt', 'optfreq', 'freq', 'tsopt', 'sp', 'nmr', 'td']) {

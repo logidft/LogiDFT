@@ -43,7 +43,7 @@
         exp: { program: 'gaussian', job: 'optfreq', functional: 'b3lyp', basis: 'def2svp', reference: 'auto', dispersion: 'd3bj', dispTouched: false, brokenSym: false, solvent: 'none', solvModel: 'smd', charge: 0, mult: 1, nproc: 8, memGB: 16, name: 'molecule', step: 10, n: 36, multTouched: false, chargeTouched: false,
                ecp: 'none', nstates: 10, ircPoints: 50, nbo: false, extra: '', spOn: false, spFn: 'm062x', spBasis: 'def2tzvp', spSolv: 'same' },
         stale: false, importCharge: 0, regenTimer: 0, seed: 1,
-        clus: { genScript: false, seq: false, scheduler: 'pbspro', queue: '', walltime: '48:00:00', account: '', modules: '', separate: false },
+        clus: { genScript: false, seq: false, submission: 'chained', scheduler: 'pbspro', queue: '', walltime: '48:00:00', account: '', modules: '', separate: false },
         steps: [], selStep: 0, mainStep: 0, clusSel: '', clusFiles: null
     };
 
@@ -212,8 +212,9 @@
         </div>
         <div class="bschedwrap bbox" id="bxSchedWrap" hidden>
           <div class="bbox-h">Scheduler &amp; Submission</div>
+          <label class="bf" id="bxSubmitRow" hidden>Submission<select id="bxSubmit"><option value="chained">Chained jobs — one per step (afterok)</option><option value="single">Single job — all steps in one submission</option></select></label>
           <div class="bf2"><label class="bf">Scheduler<select id="bxSched"><option value="slurm">SLURM</option><option value="pbspro">PBS Pro</option><option value="pbstorque">PBS / Torque</option><option value="bash">Plain bash</option></select></label><label class="bf">Queue / Partition<input type="text" id="bxQueue" placeholder="(blank)" autocomplete="off" spellcheck="false"></label></div>
-          <div class="bf2"><label class="bf">Walltime (Per Job)<input type="text" id="bxWall" value="48:00:00" autocomplete="off" spellcheck="false"></label><label class="bf">Account / Project<input type="text" id="bxAcct" placeholder="(optional)" autocomplete="off" spellcheck="false"></label></div>
+          <div class="bf2"><label class="bf" id="bxWallLbl">Walltime (Per Job)<input type="text" id="bxWall" value="48:00:00" autocomplete="off" spellcheck="false"></label><label class="bf">Account / Project<input type="text" id="bxAcct" placeholder="(optional)" autocomplete="off" spellcheck="false"></label></div>
           <label class="bf">Module / Environment Lines<textarea id="bxMods" rows="2" placeholder="(blank — add your 'module load …' / 'source …' lines)" autocomplete="off" spellcheck="false"></textarea></label>
         </div>
         <div class="bwarn" id="bxClusWarn" hidden></div>
@@ -684,7 +685,7 @@ ${plan && plan.ring ? '<div class="bhint">The rest of the molecule is relaxed au
         let steps, mainIndex;
         if (B.clus.seq) { ensureSteps(); syncStepFromExp(); steps = B.steps; mainIndex = B.mainStep; }
         else { steps = [Object.assign({ job: e.job }, qmPick(e))]; mainIndex = 0; }
-        return { program: e.program, scheduler: B.clus.scheduler, queue: B.clus.queue, walltime: B.clus.walltime, account: B.clus.account, modules: B.clus.modules, separate: B.clus.separate, charge: e.charge, mult: e.mult, nproc: e.nproc, memGB: e.memGB, name: e.name, genScript: B.clus.genScript, sequence: B.clus.seq, coord: exportCoord(), steps: steps, mainIndex: mainIndex };
+        return { program: e.program, scheduler: B.clus.scheduler, submission: B.clus.submission, queue: B.clus.queue, walltime: B.clus.walltime, account: B.clus.account, modules: B.clus.modules, separate: B.clus.separate, charge: e.charge, mult: e.mult, nproc: e.nproc, memGB: e.memGB, name: e.name, genScript: B.clus.genScript, sequence: B.clus.seq, coord: exportCoord(), steps: steps, mainIndex: mainIndex };
     }
     // when Connect is on, move the editor + resources below the sequence (SETTINGS / MOLECULE boxes), as a per-step editor
     function placeGroups() {
@@ -713,6 +714,8 @@ ${plan && plan.ring ? '<div class="bhint">The rest of the molecule is relaxed au
         $('#bxSchedWrap').hidden = !(B.clus.genScript || B.clus.seq);
         $('#bxGenScript').checked = B.clus.genScript; $('#bxSeq').checked = B.clus.seq;
         $('#bxSched').value = B.clus.scheduler; $('#bxQueue').value = B.clus.queue; $('#bxWall').value = B.clus.walltime; $('#bxAcct').value = B.clus.account; $('#bxMods').value = B.clus.modules; $('#bxSep').checked = B.clus.separate;
+        $('#bxSubmit').value = B.clus.submission; $('#bxSubmitRow').hidden = !B.clus.seq;
+        const wl = $('#bxWallLbl'); if (wl && wl.childNodes[0]) wl.childNodes[0].nodeValue = (B.clus.submission === 'single' && B.clus.seq) ? 'Walltime (Total)' : 'Walltime (Per Job)';
         const crestStep = B.clus.seq && B.steps[0] && B.steps[0].job === 'crest';
         $('#bxCrest').hidden = !crestStep;
         if (crestStep) { const s = B.steps[0]; $('#bxCrestM').value = s.crestMethod || 'gfn2'; $('#bxCrestEwin').value = s.ewin || 6; $('#bxCrestAlpb').value = s.alpb || 'none'; $('#bxCrestThreads').value = s.threads || B.exp.nproc; }
@@ -727,7 +730,9 @@ ${plan && plan.ring ? '<div class="bhint">The rest of the molecule is relaxed au
         const cw = $('#bxClusWarn'), msgs = r.errors.map(m => '⛔ ' + esc(m)).concat(r.warnings.map(m => '⚠ ' + esc(m)));
         cw.hidden = !msgs.length; cw.innerHTML = msgs.join('<br>');
         const sum = $('#bxClusSum'); sum.hidden = false;
-        const chain = cfg.scheduler === 'bash' ? 'run in order (set -e)' : 'chained with <code>afterok</code>';
+        const chain = (cfg.submission === 'single' && cfg.sequence)
+            ? ('one submission: <code>' + (cfg.scheduler === 'bash' ? 'bash run.job' : 'qsub run.job') + '</code>')
+            : (cfg.scheduler === 'bash' ? 'run in order (set -e)' : 'chained with <code>afterok</code>');
         sum.innerHTML = r.errors.length ? 'Fix the problems above before the files can run.' : `Will write <b>${r.files.length} file${r.files.length > 1 ? 's' : ''}</b> — ${chain}.`;
         if (!B.clusSel || !r.files.some(f => f.name === B.clusSel)) B.clusSel = r.mainFile;
         const fb = $('#bxFiles');
@@ -1287,6 +1292,7 @@ ${plan && plan.ring ? '<div class="bhint">The rest of the molecule is relaxed au
         $('#bxSeq').addEventListener('change', e => { B.clus.seq = e.target.checked; if (e.target.checked) { ensureSteps(); if (B.steps[B.selStep] && B.steps[B.selStep].job === 'crest') B.selStep = B.mainStep; selectStep(B.selStep); } else updateExport(); });
         $('#bxAddJob').addEventListener('change', e => { const v = e.target.value; e.target.value = ''; addStep(v); });
         $('#bxSched').addEventListener('change', e => { B.clus.scheduler = e.target.value; B.clus.schedTouched = true; updateExport(); });
+        $('#bxSubmit').addEventListener('change', e => { B.clus.submission = e.target.value; updateExport(); });
         const cinp = (id, key) => $(id).addEventListener('input', e => { B.clus[key] = e.target.value; updateExport(); });
         cinp('#bxQueue', 'queue'); cinp('#bxWall', 'walltime'); cinp('#bxAcct', 'account'); cinp('#bxMods', 'modules');
         $('#bxSep').addEventListener('change', e => { B.clus.separate = e.target.checked; });

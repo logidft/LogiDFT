@@ -204,6 +204,68 @@ END{if(n>0){print n; print "final geometry (from ${logfile})"; for(i=1;i<=n;i++)
         return { files, run, warnings };
     }
 
+    // ---- single-job mode: combine the QM steps into one input --------------
+    // Gaussian uses --Link1--, ORCA uses $new_job. Geometry is handed forward
+    // sequentially (each step starts from the previous step's final geometry).
+    function buildCombined(cfg, qmSteps, atoms, fromCrest) {
+        const Inp = I();
+        const ext = cfg.program === 'orca' ? 'inp' : 'gjf';
+        const sep = cfg.program === 'orca' ? '\n$new_job\n' : '\n--Link1--\n';
+        const base = safeName(cfg.name);
+        const warnings = [];
+        const sections = qmSteps.map((step, i) => {
+            const opts = {
+                program: cfg.program, job: step.job, functional: step.functional, basis: step.basis, dispersion: step.dispersion,
+                solvent: step.solvent, solvModel: step.solvModel, reference: step.reference || 'auto', ecp: step.ecp || 'none',
+                nbo: !!step.nbo, extra: step.extra || '', nstates: step.nstates, ircPoints: step.ircPoints, coord: step.coord || cfg.coord, brokenSym: !!step.brokenSym,
+                charge: cfg.charge, mult: cfg.mult, nproc: cfg.nproc, memGB: cfg.memGB,
+                name: 'all', title: `${base} | ${SHORT[step.job]}`, ext: ext, fromCheck: i === 0 ? '' : 'all'
+            };
+            const built = Inp.buildInput(opts, atoms);
+            (built.warnings || []).forEach(w => warnings.push(`${SHORT[step.job]}: ${w}`));
+            return built.text.replace(/\n+$/, '');
+        });
+        let text = sections.join(sep) + '\n';
+        let isTpl = false;
+        if (fromCrest) { text = text.replace(coordBlock(atoms), '@@COORDS@@'); isTpl = true; }
+        return { text: text, ext: ext, name: `all.${ext}${isTpl ? '.tpl' : ''}`, isTpl: isTpl, warnings: warnings };
+    }
+    function buildSingleJob(cfg, atoms, base, files, warnings) {
+        const steps = (cfg.steps || []).filter(Boolean);
+        const crest = steps[0] && steps[0].job === 'crest' ? steps[0] : null;
+        const qmSteps = crest ? steps.slice(1) : steps;
+        const ext = cfg.program === 'orca' ? 'inp' : 'gjf';
+        const comb = buildCombined(cfg, qmSteps, atoms, !!crest);
+        comb.warnings.forEach(w => warnings.push(w));
+        files.push({ name: comb.name, text: comb.text });
+        const nextConstrained = crest && qmSteps[0] && CONSTRAINED[qmSteps[0].job];
+        const haveCoord = cfg.coord && cfg.coord.atoms && cfg.coord.atoms.length;
+        const withC = !!(nextConstrained && haveCoord);
+        if (withC) files.push({ name: 'constraints.inp', text: constraintsFile(cfg.coord) });
+        const isGauss = cfg.program !== 'orca';
+        const L = header(cfg, base, 'run');
+        if (cfg.scheduler !== 'bash') L.push('', 'set -e            # stop at the first failed step');
+        L.push('', '# --- edit these lines for your site ---');
+        if (crest) L.push('CREST="crest"');
+        L.push(`${isGauss ? 'GAUSSIAN' : 'ORCA'}="${isGauss ? 'g16' : 'orca'}"`, '');
+        if (crest) {
+            L.push('# 1) CREST conformer search on mol.xyz',
+                crestCmd(cfg, crest, withC).replace(/^crest /, '$CREST '), '',
+                '# 2) lowest conformer -> fill the combined input',
+                'N=$(head -1 crest_conformers.xyz)',
+                `awk -v n="$N" 'NR>=3 && NR<=n+2' crest_conformers.xyz > geom.xyz`,
+                `awk -v f=geom.xyz 'BEGIN{while((getline l < f)>0) c=c l ORS} /@@COORDS@@/{printf "%s",c; next} {print}' all.${ext}.tpl > all.${ext}`, '',
+                `# 3) all QM steps in one run (${isGauss ? '--Link1--' : '$new_job'})`);
+        } else {
+            L.push(`# all QM steps in one run (${isGauss ? '--Link1--' : '$new_job'})`);
+        }
+        if (isGauss) L.push('$GAUSSIAN all.gjf');
+        else L.push('$ORCA all.inp > all.out');
+        L.push('', 'echo "all steps finished"', '');
+        files.push({ name: 'run.job', text: L.join('\n') + '\n' });
+        return { mainFile: 'run.job' };
+    }
+
     // ---- build everything --------------------------------------------------
     /**
      * cfg: {program, scheduler, queue, walltime, account, modules, charge, mult, nproc, memGB,
@@ -224,6 +286,14 @@ END{if(n>0){print n; print "final geometry (from ${logfile})"; for(i=1;i<=n;i++)
         files.push({ name: 'mol.xyz', text: `${atoms.length}\ncharge ${q} multiplicity ${mult}\n${coordBlock(atoms)}\n` });
 
         const steps = (cfg.sequence ? cfg.steps : [cfg.steps[cfg.mainIndex] || cfg.steps[0]]).filter(Boolean);
+
+        // single-job mode: one run.job that runs every step in sequence (one submission)
+        if (cfg.sequence && cfg.submission === 'single' && steps.length) {
+            const r = buildSingleJob(cfg, atoms, base, files, warnings);
+            files.push({ name: 'README.txt', text: readme(cfg, steps, files, warnings) });
+            return { files, warnings, errors, mainFile: r.mainFile };
+        }
+
         const jobFiles = [];          // {file, key} for submit_all / run_all, in order
         let sourceName = '';          // last optimisation's base name (checkpoint/xyz hand-off)
         let crestPending = false;     // a CREST step produced crest_conformers.xyz for the next QM step
@@ -323,6 +393,9 @@ END{if(n>0){print n; print "final geometry (from ${logfile})"; for(i=1;i<=n;i++)
             'NOT been run on a cluster. Read them and edit the marked lines before use.', '');
         L.push('Program          : ' + (cfg.program === 'orca' ? 'ORCA 5/6' : 'Gaussian 16'));
         L.push('Scheduler        : ' + (SCHED[cfg.scheduler] || cfg.scheduler));
+        if (cfg.sequence) L.push('Submission        : ' + (cfg.submission === 'single'
+            ? 'single job - every step runs inside run.job (submit once: qsub run.job). The QM steps are combined into one input (' + (cfg.program === 'orca' ? 'ORCA $new_job' : 'Gaussian --Link1--') + '); each step starts from the previous step\'s final geometry, so order the steps accordingly.'
+            : 'chained jobs - one .job per step, submitted with submit_all.sh and chained with afterok.'));
         L.push('Cores / Memory   : ' + Math.max(1, Math.floor(cfg.nproc || 8)) + ' cores, ' + Math.max(1, Math.floor(cfg.memGB || 16)) + ' GB (per job)');
         if (cfg.scheduler !== 'bash') L.push('Walltime per job : ' + (String(cfg.walltime || '').trim() || '(not set)'));
         L.push('Queue/partition  : ' + (String(cfg.queue || '').trim() || '(blank)'));
