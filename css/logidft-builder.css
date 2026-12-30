@@ -157,7 +157,7 @@ input[type=range]{width:100%;accent-color:var(--blue)}
 .about-by{margin:6px 0 0;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--tx2)}
 .about-by+.about-me{margin-top:8px}
 /* About shown as a right-side drawer */
-dialog.dlg-drawer{position:fixed;inset:0 0 0 auto;margin:0;width:min(430px,94vw);max-width:94vw;height:100vh;max-height:100vh;border-radius:0;border:0;border-left:1px solid var(--bd,#3a3a3a);box-shadow:-18px 0 44px rgba(0,0,0,.34);overflow:auto;padding:24px 26px 28px}
+dialog.dlg-drawer{position:fixed;inset:0 0 0 auto;margin:0;width:min(430px,94vw);max-width:94vw;height:100vh;max-height:100vh;border-radius:0;border:0;border-left:1px solid var(--ln);background:var(--bg1);box-shadow:-18px 0 44px rgba(0,0,0,.34);overflow:auto;padding:24px 26px 28px}
 dialog.dlg-drawer[open]{animation:ld-drawer .22s cubic-bezier(.2,.7,.3,1)}
 @keyframes ld-drawer{from{transform:translateX(34px);opacity:.25}to{transform:translateX(0);opacity:1}}
 dialog.dlg-drawer::backdrop{background:rgba(8,10,14,.42)}
@@ -169,7 +169,7 @@ dialog.dlg-drawer::backdrop{background:rgba(8,10,14,.42)}
 .about-contact{line-height:1.6}
 .about-contact a{color:var(--blue,#6aa6ff);text-decoration:none}
 .about-contact a:hover{text-decoration:underline}
-:root[data-theme=light] dialog.dlg-drawer{border-left-color:#d7dbe2;box-shadow:-18px 0 40px rgba(20,24,34,.14)}
+:root[data-theme=light] dialog.dlg-drawer{background:var(--bg1);border-left-color:var(--ln);box-shadow:-18px 0 40px rgba(20,24,34,.14)}
 
 /* ---- one panel-header style for Analyse and Builder, sticky while the panel scrolls ---- */
 .ph,.bph,.si-bar{display:flex;align-items:center;gap:8px;height:34px;min-height:34px;padding:0 14px;margin:0;background:var(--bg4);color:var(--tx);border:0;border-bottom:1px solid var(--ln);font-size:11.5px;font-weight:600;line-height:1;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap;position:sticky;top:0;z-index:4}
@@ -292,3 +292,31 @@ dialog.dlg-drawer::backdrop{background:rgba(8,10,14,.42)}
 .ph .menu>.m .ic{width:14px;height:14px}
 .ph .drop{text-transform:none;letter-spacing:0;font-weight:400;white-space:normal;z-index:30}
 .drop.dright{left:auto;right:0}
+
+/* ---- Builder: Cluster files (scheduler scripts + chained job sequences) ---- */
+.bexp .bclus{border:1px solid var(--ln);border-radius:6px;padding:8px 9px 10px;margin:0;display:flex;flex-direction:column;gap:9px}
+.bexp .bclus>legend{font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--tx2);padding:0 5px;font-weight:700}
+.bexp .bclus .bfc{align-items:flex-start}
+.bexp .bclus .bfc small{display:block;color:var(--tx2);font-weight:400;font-size:10px;margin-top:1px}
+.bseq{border:1px solid var(--ln);border-radius:5px;overflow:hidden}
+.bseq-h{font-size:10px;letter-spacing:.05em;text-transform:uppercase;color:var(--tx2);background:var(--bg4);padding:5px 8px;font-weight:700}
+.bseq-h small{font-weight:400;text-transform:none;letter-spacing:0}
+.bseq-list{list-style:none;margin:0;padding:0}
+.bseq-step{display:flex;align-items:center;gap:7px;padding:6px 8px;border-top:1px solid var(--ln);cursor:pointer}
+.bseq-step:hover{background:var(--bg4)}
+.bseq-n{flex:0 0 auto;width:17px;height:17px;border-radius:50%;background:var(--bg5);color:var(--tx);font-size:10px;display:flex;align-items:center;justify-content:center}
+.bseq-main{flex:1;min-width:0}
+.bseq-main b{font-size:12px;color:var(--tx);display:flex;align-items:center;gap:5px}
+.bseq-main small{display:block;color:var(--tx2);font-size:10px;margin-top:1px}
+.bseq-tag{font-size:8px;letter-spacing:.04em;text-transform:uppercase;background:var(--or);color:#1a1205;border-radius:3px;padding:0 5px;font-weight:800}
+.bseq-step.is-sel{background:var(--bg3);box-shadow:inset 3px 0 var(--blue)}
+.bseq-step.is-sel .bseq-n{background:var(--blue);color:#fff}
+.bseq-x{padding:1px 6px;font-size:11px;min-width:0;line-height:1.4;flex:0 0 auto}
+.bseq-add{padding:6px 8px;border-top:1px solid var(--ln);background:var(--bg2)}
+.bexp .bcrest,.bexp .bschedwrap{display:flex;flex-direction:column;gap:8px}
+.bclus-sum{font-size:11px;color:var(--tx);background:var(--bg4);border:1px solid var(--ln);border-radius:4px;padding:6px 8px}
+.bclus-sum code{background:var(--bg5);padding:0 3px;border-radius:3px;font-family:var(--mono)}
+.bfiles{display:flex;flex-wrap:wrap;gap:3px}
+.bfile{font-size:10px;padding:2px 6px;border:1px solid var(--ln);border-radius:4px;background:var(--bg4);color:var(--tx2);font-family:var(--mono);cursor:pointer}
+.bfile.on{background:var(--blue);color:#fff;border-color:var(--blue)}
+.bexp .bclus textarea{width:100%;background:var(--bg5);border:1px solid var(--ln);border-radius:2px;color:var(--tx);padding:4px 6px;font:11px var(--mono);box-sizing:border-box;resize:vertical;min-height:40px}

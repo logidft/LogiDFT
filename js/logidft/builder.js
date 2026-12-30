@@ -42,7 +42,9 @@
         view: { style: 'pub', labels: 'none', hideH: false, bg: 'light', spin: false },
         exp: { program: 'gaussian', job: 'optfreq', functional: 'b3lyp', basis: 'def2svp', reference: 'auto', dispersion: 'd3bj', dispTouched: false, brokenSym: false, solvent: 'none', solvModel: 'smd', charge: 0, mult: 1, nproc: 8, memGB: 16, name: 'molecule', step: 10, n: 36, multTouched: false, chargeTouched: false,
                ecp: 'none', nstates: 10, ircPoints: 50, nbo: false, extra: '', spOn: false, spFn: 'm062x', spBasis: 'def2tzvp', spSolv: 'same' },
-        stale: false, importCharge: 0, regenTimer: 0, seed: 1
+        stale: false, importCharge: 0, regenTimer: 0, seed: 1,
+        clus: { genScript: false, seq: false, scheduler: 'pbspro', queue: '', walltime: '48:00:00', account: '', modules: '', separate: false },
+        steps: [], selStep: 0, mainStep: 0, clusSel: '', clusFiles: null
     };
 
     const ICON = {
@@ -95,7 +97,9 @@
         const grouped = (D) => { const g = {}; Object.keys(D).forEach(k => (g[D[k].group] = g[D[k].group] || []).push(k)); return Object.keys(g).map(n => `<optgroup label="${esc(n)}">${g[n].map(k => `<option value="${k}">${esc(D[k].label)}</option>`).join('')}</optgroup>`).join(''); };
         const fnOpts = grouped(I.FUNCTIONALS);
         const baOpts = grouped(I.BASES);
-        const jobOpts = Object.keys(I.JOBS).map(k => `<option value="${k}">${esc(I.JOBS[k])}</option>`).join('');
+        const SHORT_JOBS = { sp: 'Single Point', opt: 'Opt', optfreq: 'Opt + Freq', freq: 'Freq', tsopt: 'TS Opt + Freq', freeze: 'Constrained Opt', scan: 'Relaxed Scan', irc: 'IRC', nmr: 'NMR (GIAO)', td: 'TD-DFT' };
+        const jobOpts = Object.keys(I.JOBS).map(k => `<option value="${k}" title="${esc(I.JOBS[k])}">${esc(SHORT_JOBS[k] || I.JOBS[k])}</option>`).join('');
+        const addJobOpts = '<option value="">Add a step…</option>' + Object.keys(SHORT_JOBS).map(k => `<option value="${k}">${esc(SHORT_JOBS[k])}</option>`).join('') + '<option value="crest">CREST Conformer Search</option>';
         const refOpts = Object.keys(I.REFERENCES).map(k => `<option value="${k}">${esc(I.REFERENCES[k])}</option>`).join('');
         const dispOpts = Object.keys(I.DISPERSIONS).map(k => `<option value="${k}">${esc(I.DISPERSIONS[k])}</option>`).join('');
         const solOpts = Object.keys(I.SOLVENTS).map(k => `<option value="${k}">${esc(I.SOLVENTS[k][0])}</option>`).join('');
@@ -166,34 +170,49 @@
     <div class="bph"><b>Input file</b><small id="bxFile"></small></div>
     <div class="bsec bexp">
       <div class="seg2" role="group" aria-label="Program"><button type="button" data-prog="gaussian" class="on">Gaussian</button><button type="button" data-prog="orca">ORCA</button></div>
-      <label class="bf">Job<select id="bxJob">${jobOpts}</select></label>
+      <label class="bf">Job Type<select id="bxJob">${jobOpts}</select></label>
       <div class="bf2"><label class="bf">Method<select id="bxFn">${fnOpts}</select></label><label class="bf">Basis<select id="bxBasis">${baOpts}</select></label></div>
-      <div class="bf2"><label class="bf">Restricted / unrestricted<select id="bxRef">${refOpts}</select></label><label class="bf">Dispersion<select id="bxDisp">${dispOpts}</select></label></div>
+      <div class="bf2"><label class="bf">Restricted / Unrestricted<select id="bxRef">${refOpts}</select></label><label class="bf">Dispersion<select id="bxDisp">${dispOpts}</select></label></div>
       <label class="bf bfc" id="bxBSrow" hidden><input type="checkbox" id="bxBS"> Broken-symmetry guess for an unrestricted singlet (guess=mix)</label>
       <div class="bf2"><label class="bf">Solvent<select id="bxSolv">${solOpts}</select></label><label class="bf">Model<select id="bxModel"><option value="smd">SMD</option><option value="cpcm">CPCM</option></select></label></div>
       <label class="bf" id="bxEcpRow" hidden>Basis for <span id="bxEcpEls"></span><select id="bxEcp">${Object.keys(I.ECPS).map(k => `<option value="${k}">${esc(I.ECPS[k][0])}</option>`).join('')}</select></label>
       <div class="bf2" id="bxJobOpt" hidden><label class="bf" id="bxNsRow">Excited states<input type="number" id="bxNs" min="1" step="1" value="10"></label><label class="bf" id="bxIrcRow">IRC points per direction<input type="number" id="bxIrc" min="5" step="1" value="50"></label></div>
       <div class="bf2"><label class="bf">Charge<input type="number" id="bxCharge" step="1" value="0"></label><label class="bf">Multiplicity<input type="number" id="bxMult" step="1" min="1" value="1"></label></div>
       <div class="bf2"><label class="bf">Cores<input type="number" id="bxCores" min="1" step="1" value="8"></label><label class="bf">Memory (GB)<input type="number" id="bxMem" min="1" step="1" value="16"></label></div>
-      <label class="bf">Extra keywords<input type="text" id="bxExtra" placeholder="added to the route / ! line, e.g. scf=xqc" autocomplete="off" spellcheck="false"></label>
-      <label class="bf bfc"><input type="checkbox" id="bxNbo"> NBO population analysis</label>
-      <label class="bf bfc" id="bxSpRow"><input type="checkbox" id="bxSpOn"><span>Also write a single point on the optimised geometry (<i>name</i>_sp)</span></label>
-      <div id="bxSp" hidden>
-        <div class="bf2"><label class="bf">SP method<select id="bxSpFn">${fnOpts}</select></label><label class="bf">SP basis<select id="bxSpBasis">${baOpts}</select></label></div>
-        <label class="bf">SP solvent<select id="bxSpSolv"><option value="same">Same as the optimisation</option>${solOpts}</select></label>
-      </div>
+      <label class="bf">Extra Keywords<input type="text" id="bxExtra" placeholder="added to the route / ! line, e.g. scf=xqc" autocomplete="off" spellcheck="false"></label>
+      <label class="bf bfc"><input type="checkbox" id="bxNbo"> NBO Population Analysis</label>
+      <fieldset class="bclus" id="bxClus">
+        <legend>Cluster Files (Any Job)</legend>
+        <label class="bf bfc"><input type="checkbox" id="bxGenScript"><span>Generate Job Script<small>.job for the selected scheduler</small></span></label>
+        <label class="bf bfc"><input type="checkbox" id="bxSeq"><span>Connect Jobs in Sequence<small>each step starts after the previous one succeeds</small></span></label>
+        <div class="bseqwrap" id="bxSeqWrap" hidden>
+          <div class="bseq">
+            <div class="bseq-h">Job Sequence <small>— click a step to edit it above</small></div>
+            <ol class="bseq-list" id="bxSeqList"></ol>
+            <div class="bseq-add"><label class="bf">+ Add Job<select id="bxAddJob">${addJobOpts}</select></label></div>
+          </div>
+        </div>
+        <div class="bcrest" id="bxCrest" hidden>
+          <div class="bseq-h">CREST Settings <small>— for the selected step</small></div>
+          <div class="bf2"><label class="bf">CREST Method<select id="bxCrestM"><option value="gfn2">GFN2-xTB</option><option value="gfnff">GFN-FF</option></select></label><label class="bf">Energy Window (kcal/mol)<input type="number" id="bxCrestEwin" min="0.5" step="0.5" value="6"></label></div>
+          <div class="bf2"><label class="bf">ALPB Solvent<select id="bxCrestAlpb"><option value="none">None</option>${solOpts}</select></label><label class="bf">Threads<input type="number" id="bxCrestThreads" min="1" step="1" value="8"></label></div>
+        </div>
+        <div class="bschedwrap" id="bxSchedWrap" hidden>
+          <div class="bseq-h">Scheduler &amp; Submission</div>
+          <div class="bf2"><label class="bf">Scheduler<select id="bxSched"><option value="slurm">SLURM</option><option value="pbspro">PBS Pro</option><option value="pbstorque">PBS / Torque</option><option value="bash">Plain bash</option></select></label><label class="bf">Queue / Partition<input type="text" id="bxQueue" placeholder="(blank)" autocomplete="off" spellcheck="false"></label></div>
+          <div class="bf2"><label class="bf">Walltime (Per Job)<input type="text" id="bxWall" value="48:00:00" autocomplete="off" spellcheck="false"></label><label class="bf">Account / Project<input type="text" id="bxAcct" placeholder="(optional)" autocomplete="off" spellcheck="false"></label></div>
+          <label class="bf">Module / Environment Lines<textarea id="bxMods" rows="2" placeholder="(blank — add your 'module load …' / 'source …' lines)" autocomplete="off" spellcheck="false"></textarea></label>
+        </div>
+        <div class="bwarn" id="bxClusWarn" hidden></div>
+        <div class="bclus-sum" id="bxClusSum" hidden></div>
+      </fieldset>
       <div class="bscan" id="bxScan" hidden></div>
-      <label class="bf">Job name<input type="text" id="bxName" value="molecule" autocomplete="off" spellcheck="false"></label>
+      <label class="bf">Job Name<input type="text" id="bxName" value="molecule" autocomplete="off" spellcheck="false"></label>
       <div class="bwarn" id="bxWarn" hidden></div>
+      <div class="bfiles" id="bxFiles" hidden aria-label="Generated files"></div>
       <pre class="bout" id="bxOut" tabindex="0" aria-label="Input file preview"></pre>
+      <label class="bf bfc" id="bxSepRow" hidden><input type="checkbox" id="bxSep"> Save Files Separately (Not a .zip)</label>
       <div class="brow"><button type="button" class="bt2 wide blue" data-b="copy-input">${ic('copy')}Copy</button><button type="button" class="bt2 wide gold" data-b="save">${ic('down')}Save as…</button></div>
-      <div id="bxSpOut" hidden>
-        <div class="bsubh"><b>Single-point file</b><small id="bxSpFile"></small></div>
-        <p class="bhint">Run it after the optimisation finishes: it reads the converged geometry from the optimisation's checkpoint (Gaussian) or .xyz file (ORCA). LogiDFT pairs <i>name</i>.log with <i>name</i>_sp.log in the Analyse workspace.</p>
-        <div class="bwarn" id="bxSpWarn" hidden></div>
-        <pre class="bout" id="bxSpPre" tabindex="0" aria-label="Single-point input preview"></pre>
-        <div class="brow"><button type="button" class="bt2 wide blue" data-b="copy-sp">${ic('copy')}Copy</button><button type="button" class="bt2 wide gold" data-b="save-sp">${ic('down')}Save</button></div>
-      </div>
     </div>
   </aside>
 </div>
@@ -584,7 +603,7 @@ ${plan && plan.ring ? '<div class="bhint">The rest of the molecule is relaxed au
     function updateExport() {
         const out = $('#bxOut'); if (!out) return;
         const warn = $('#bxWarn');
-        if (!B.g) { out.textContent = ''; warn.hidden = true; $('#bxFile').textContent = ''; return; }
+        if (!B.g) { out.textContent = ''; warn.hidden = true; $('#bxFile').textContent = ''; updateClusterUI(); return; }
         const r = I.buildInput(inputOptions(), modelAtoms());
         r.text = fragText(r.text, B.exp.program);
         out.textContent = r.text;
@@ -599,21 +618,115 @@ ${plan && plan.ring ? '<div class="bhint">The rest of the molecule is relaxed au
         const e = B.exp;
         $('#bxJobOpt').hidden = !(e.job === 'td' || e.job === 'irc');
         $('#bxNsRow').hidden = e.job !== 'td'; $('#bxIrcRow').hidden = e.job !== 'irc';
-        const spOk = ['opt', 'optfreq', 'tsopt'].includes(e.job);
-        $('#bxSpRow').hidden = !spOk;
-        $('#bxSp').hidden = !(spOk && e.spOn);
-        const spBox = $('#bxSpOut');
-        if (spOk && e.spOn) {
-            const s = I.buildSPInput(inputOptions(), modelAtoms(), { functional: e.spFn, basis: e.spBasis, solvent: e.spSolv });
-            s.text = fragText(s.text, B.exp.program);
-            B.lastSP = s;
-            spBox.hidden = false;
-            $('#bxSpPre').textContent = s.text;
-            $('#bxSpFile').textContent = s.filename;
-            const sw = $('#bxSpWarn');
-            sw.hidden = !s.warnings.length;
-            sw.innerHTML = s.warnings.map(w => '⚠ ' + esc(w)).join('<br>');
-        } else { B.lastSP = null; spBox.hidden = true; }
+        updateClusterUI();   // shows the cluster output over the single input when Generate / Connect is on
+    }
+
+    // ------------------------------------------------------------------ cluster files (scheduler scripts + chained sequences)
+    const CLUS_DEFAULT_SCHED = { gaussian: 'pbspro', orca: 'slurm' };
+    const crestSolvOk = { water: 1, dmso: 1, mecn: 1, meoh: 1, dcm: 1, thf: 1, tol: 1, chcl3: 1, acetone: 1, dmf: 1 };
+    function clusActive() { return B.clus.genScript || B.clus.seq; }
+    function qmPick(e) { return { functional: e.functional, basis: e.basis, reference: e.reference, dispersion: e.dispersion, brokenSym: e.brokenSym, solvent: e.solvent, solvModel: e.solvModel, ecp: e.ecp, nbo: e.nbo, extra: e.extra, nstates: e.nstates, ircPoints: e.ircPoints }; }
+    function newStep(job) {
+        const e = B.exp;
+        if (job === 'crest') return { job: 'crest', crestMethod: 'gfn2', ewin: 6, alpb: crestSolvOk[e.solvent] ? e.solvent : 'none', threads: Math.max(1, Math.floor(e.nproc) || 8) };
+        const s = Object.assign({ job: job }, qmPick(e));
+        if (job === 'sp') { s.functional = 'm062x'; s.basis = 'def2tzvp'; s.dispersion = 'none'; s.nbo = false; }
+        return s;
+    }
+    function ensureSteps() { if (!B.steps.length) { B.steps = [Object.assign({ job: B.exp.job }, qmPick(B.exp))]; B.mainStep = 0; B.selStep = 0; } }
+    function syncStepFromExp() { const s = B.steps[B.selStep]; if (!s || s.job === 'crest') return; Object.assign(s, { job: B.exp.job }, qmPick(B.exp)); }
+    function selectStep(i) {
+        const s = B.steps[i]; if (!s) return;
+        if (s.job === 'crest') { B.selStep = i; renderSeqList(); const c = $('#bxCrest'); if (c) c.scrollIntoView({ block: 'nearest' }); return; }
+        B.selStep = i;
+        Object.assign(B.exp, { job: s.job, functional: s.functional, basis: s.basis, reference: s.reference, dispersion: s.dispersion, brokenSym: s.brokenSym, solvent: s.solvent, solvModel: s.solvModel, ecp: s.ecp, nbo: s.nbo, extra: s.extra, nstates: s.nstates, ircPoints: s.ircPoints });
+        syncExportForm(); updateScanSection(); updateExport();
+    }
+    function addStep(job) {
+        if (!job) return; ensureSteps();
+        if (job === 'crest') {
+            if (B.steps.some(s => s.job === 'crest')) { toast('Only one CREST step (step 1) is allowed.', 'error'); return; }
+            B.steps.unshift(newStep('crest')); B.mainStep++; B.selStep++; updateExport();
+        } else { B.steps.push(newStep(job)); selectStep(B.steps.length - 1); }
+    }
+    function delStep(i) {
+        if (i === B.mainStep) return;
+        B.steps.splice(i, 1);
+        if (B.mainStep > i) B.mainStep--;
+        if (B.selStep >= B.steps.length) B.selStep = B.steps.length - 1;
+        if (B.steps[B.selStep] && B.steps[B.selStep].job === 'crest') B.selStep = B.mainStep;
+        if (B.steps[B.selStep]) selectStep(B.selStep); else updateExport();
+    }
+    function renderSeqList() {
+        const ol = $('#bxSeqList'); if (!ol) return;
+        const SH = NS.cluster.SHORT, DE = NS.cluster.DESC, CM = NS.cluster.CREST_METHODS;
+        ol.innerHTML = B.steps.map((s, i) => {
+            const isMain = i === B.mainStep, isSel = i === B.selStep;
+            const sub = s.job === 'crest' ? ((CM[s.crestMethod] || 'GFN2-xTB') + ' · ewin ' + (Number(s.ewin) > 0 ? Number(s.ewin) : 6) + ' kcal/mol') : (s.functional ? (s.functional + '/' + s.basis) : DE[s.job]);
+            return `<li class="bseq-step${isSel ? ' is-sel' : ''}" data-step="${i}"><span class="bseq-n">${i + 1}</span><div class="bseq-main"><b>${esc(SH[s.job])}${isMain ? ' <span class="bseq-tag">main</span>' : ''}</b><small>${esc(sub)}</small></div>${isMain ? '' : `<button type="button" class="bt2 bseq-x" data-stepdel="${i}" title="Remove this step" aria-label="Remove">✕</button>`}</li>`;
+        }).join('');
+    }
+    function clusterCfg() {
+        const e = B.exp;
+        let steps, mainIndex;
+        if (B.clus.seq) { ensureSteps(); syncStepFromExp(); steps = B.steps; mainIndex = B.mainStep; }
+        else { steps = [Object.assign({ job: e.job }, qmPick(e))]; mainIndex = 0; }
+        return { program: e.program, scheduler: B.clus.scheduler, queue: B.clus.queue, walltime: B.clus.walltime, account: B.clus.account, modules: B.clus.modules, separate: B.clus.separate, charge: e.charge, mult: e.mult, nproc: e.nproc, memGB: e.memGB, name: e.name, genScript: B.clus.genScript, sequence: B.clus.seq, coord: exportCoord(), steps: steps, mainIndex: mainIndex };
+    }
+    function updateClusterUI() {
+        const clus = $('#bxClus'); if (!clus || !NS.cluster) return;
+        if (B.exp.spOn) migrateSpOn();   // one-time: old single-point tick -> a Single Point step
+        $('#bxSeqWrap').hidden = !B.clus.seq;
+        $('#bxSchedWrap').hidden = !(B.clus.genScript || B.clus.seq);
+        $('#bxGenScript').checked = B.clus.genScript; $('#bxSeq').checked = B.clus.seq;
+        $('#bxSched').value = B.clus.scheduler; $('#bxQueue').value = B.clus.queue; $('#bxWall').value = B.clus.walltime; $('#bxAcct').value = B.clus.account; $('#bxMods').value = B.clus.modules; $('#bxSep').checked = B.clus.separate;
+        const crestStep = B.clus.seq && B.steps[0] && B.steps[0].job === 'crest';
+        $('#bxCrest').hidden = !crestStep;
+        if (crestStep) { const s = B.steps[0]; $('#bxCrestM').value = s.crestMethod || 'gfn2'; $('#bxCrestEwin').value = s.ewin || 6; $('#bxCrestAlpb').value = s.alpb || 'none'; $('#bxCrestThreads').value = s.threads || B.exp.nproc; }
+        if (B.clus.seq) renderSeqList();
+        if (clusActive() && B.g) buildClusterNow();
+        else { $('#bxFiles').hidden = true; $('#bxSepRow').hidden = true; $('#bxClusSum').hidden = true; $('#bxClusWarn').hidden = true; B.clusFiles = null; }
+    }
+    function buildClusterNow() {
+        const cfg = clusterCfg();
+        const r = NS.cluster.buildCluster(cfg, modelAtoms().map(a => ({ el: a.el, x: a.x, y: a.y, z: a.z })));
+        B.clusFiles = r.files; B.clusMain = r.mainFile;
+        const cw = $('#bxClusWarn'), msgs = r.errors.map(m => '⛔ ' + esc(m)).concat(r.warnings.map(m => '⚠ ' + esc(m)));
+        cw.hidden = !msgs.length; cw.innerHTML = msgs.join('<br>');
+        const sum = $('#bxClusSum'); sum.hidden = false;
+        const chain = cfg.scheduler === 'bash' ? 'run in order (set -e)' : 'chained with <code>afterok</code>';
+        sum.innerHTML = r.errors.length ? 'Fix the problems above before the files can run.' : `Will write <b>${r.files.length} file${r.files.length > 1 ? 's' : ''}</b> — ${chain}.`;
+        if (!B.clusSel || !r.files.some(f => f.name === B.clusSel)) B.clusSel = r.mainFile;
+        const fb = $('#bxFiles');
+        if (r.files.length > 1) { fb.hidden = false; fb.innerHTML = r.files.map(f => `<button type="button" class="bfile${f.name === B.clusSel ? ' on' : ''}" data-file="${esc(f.name)}">${esc(f.name)}</button>`).join(''); }
+        else fb.hidden = true;
+        const sel = r.files.find(f => f.name === B.clusSel) || r.files[0];
+        $('#bxOut').textContent = sel ? sel.text : '';
+        $('#bxFile').textContent = `${B.clusSel}  ·  ${r.files.length} file${r.files.length > 1 ? 's' : ''}`;
+        $('#bxSepRow').hidden = r.files.length < 2;
+    }
+    function downloadBlob(blob, name) {
+        const url = root.URL.createObjectURL(blob);
+        const a = doc.createElement('a'); a.href = url; a.download = name; doc.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => root.URL.revokeObjectURL(url), 2000);
+    }
+    function saveCluster() {
+        if (!B.clusFiles || !B.clusFiles.length) return;
+        if (B.clusFiles.length === 1) { const f = B.clusFiles[0]; download(f.text, f.name, 'text/plain'); toast('Saved ' + f.name, 'success'); return; }
+        if (B.clus.separate) { B.clusFiles.forEach(f => download(f.text, f.name, 'text/plain')); toast('Saved ' + B.clusFiles.length + ' files', 'success'); return; }
+        const zip = NS.analysis.makeZip(B.clusFiles);
+        const nm = (B.exp.name || 'molecule') + '_cluster.zip';
+        downloadBlob(new root.Blob([zip], { type: 'application/zip' }), nm);
+        toast('Saved ' + nm, 'success');
+    }
+    // migrate a saved/loaded setting with the old single-point tick into a Single Point step
+    function migrateSpOn() {
+        const e = B.exp;
+        const sp = NS.cluster && NS.cluster.spStepFrom(e);
+        if (!sp) return;
+        ensureSteps();
+        if (!B.steps.some(s => s.job === 'sp')) B.steps.push(sp);
+        B.clus.seq = true; e.spOn = false;
     }
 
     function syncExportForm() {
@@ -628,12 +741,7 @@ ${plan && plan.ring ? '<div class="bhint">The rest of the molecule is relaxed au
         Array.from($('#bxBasis').options).forEach(o => { o.disabled = bad(I.BASES, o.value); });
         if (bad(I.FUNCTIONALS, e.functional)) { e.functional = 'b3lyp'; $('#bxFn').value = 'b3lyp'; }
         if (bad(I.BASES, e.basis)) { e.basis = 'def2svp'; $('#bxBasis').value = 'def2svp'; }
-        Array.from($('#bxSpFn').options).forEach(o => { o.disabled = bad(I.FUNCTIONALS, o.value); });
-        Array.from($('#bxSpBasis').options).forEach(o => { o.disabled = bad(I.BASES, o.value); });
-        if (bad(I.FUNCTIONALS, e.spFn)) e.spFn = 'm062x';
-        if (bad(I.BASES, e.spBasis)) e.spBasis = 'def2tzvp';
-        $('#bxSpFn').value = e.spFn; $('#bxSpBasis').value = e.spBasis; $('#bxSpSolv').value = e.spSolv;
-        $('#bxEcp').value = e.ecp; $('#bxNs').value = e.nstates; $('#bxIrc').value = e.ircPoints; $('#bxNbo').checked = e.nbo; $('#bxExtra').value = e.extra; $('#bxSpOn').checked = e.spOn;
+        $('#bxEcp').value = e.ecp; $('#bxNs').value = e.nstates; $('#bxIrc').value = e.ircPoints; $('#bxNbo').checked = e.nbo; $('#bxExtra').value = e.extra;
     }
 
     // ------------------------------------------------------------------ overall refresh
@@ -974,14 +1082,12 @@ ${plan && plan.ring ? '<div class="bhint">The rest of the molecule is relaxed au
             img.src = B.viewer.pngURI(); },
         ptable: () => openPeriodic(),
         'pt-close': () => { const d = $('#bPtDlg'); if (d.close) d.close(); },
-        save: () => openSave(),
+        save: () => { if (clusActive() && B.g && B.clusFiles && B.clusFiles.length) return saveCluster(); openSave(); },
         'save-cancel': () => { const d = $('#bSaveDlg'); if (d.close) d.close(); },
         'save-copy': () => { try { const f = makeFile(); copy(f.text, 'Copied ' + f.filename); } catch (err) { showSaveErr(err.message); } },
         'sel-dup': () => B.sk.duplicateSel(), 'sel-fliph': () => B.sk.flipSel('h'), 'sel-flipv': () => B.sk.flipSel('v'),
         'sel-rotl': () => B.sk.rotateSel(-15), 'sel-rotr': () => B.sk.rotateSel(15), 'sel-del': () => B.sk.deleteSel(), 'sel-none': () => B.sk.clearSel(),
-        'copy-input': () => { if (!B.g) return toast('Draw a molecule first.', 'error'); updateExport(); copy(B.lastInput.text, 'Copied the input file'); },
-        'copy-sp': () => { updateExport(); if (B.lastSP) copy(B.lastSP.text, 'Copied the single-point input'); },
-        'save-sp': () => { updateExport(); if (B.lastSP) download(B.lastSP.text, B.lastSP.filename, 'text/plain'); },
+        'copy-input': () => { if (!B.g) return toast('Draw a molecule first.', 'error'); updateExport(); if (clusActive() && B.clusFiles && B.clusFiles.length) { const f = B.clusFiles.find(ff => ff.name === B.clusSel) || B.clusFiles[0]; copy(f.text, 'Copied ' + f.name); } else copy(B.lastInput.text, 'Copied the input file'); },
         step: el => { const inp = $('#bVal'); if (!inp) return; const d = parseFloat(el.dataset.d); const v = parseFloat(inp.value) + d; inp.value = v.toFixed(selType() === 'bond' ? 3 : 1); applyValue(v, true); }
     };
 
@@ -1094,7 +1200,13 @@ ${plan && plan.ring ? '<div class="bhint">The rest of the molecule is relaxed au
             const t = e.target.closest('[data-tool]');
             if (t) { selectTool(t); return; }
             const p = e.target.closest('[data-prog]');
-            if (p) { B.exp.program = p.dataset.prog; syncExportForm(); updateExport(); return; }
+            if (p) { B.exp.program = p.dataset.prog; if (!B.clus.schedTouched) B.clus.scheduler = CLUS_DEFAULT_SCHED[p.dataset.prog] || B.clus.scheduler; syncExportForm(); updateExport(); return; }
+            const fd = e.target.closest('[data-file]');
+            if (fd) { B.clusSel = fd.dataset.file; buildClusterNow(); return; }
+            const sd = e.target.closest('[data-stepdel]');
+            if (sd) { delStep(+sd.dataset.stepdel); return; }
+            const st = e.target.closest('[data-step]');
+            if (st) { selectStep(+st.dataset.step); return; }
             const a = e.target.closest('[data-b]');
             if (a && ACT[a.dataset.b]) { ACT[a.dataset.b](a); }
         };
@@ -1133,11 +1245,23 @@ ${plan && plan.ring ? '<div class="bhint">The rest of the molecule is relaxed au
         $('#bxDisp').addEventListener('change', e => { B.exp.dispersion = e.target.value; B.exp.dispTouched = true; updateExport(); });
         $('#bxBS').addEventListener('change', e => { B.exp.brokenSym = e.target.checked; updateExport(); });
         $('#bxName').addEventListener('input', e => { B.exp.name = e.target.value || 'molecule'; updateExport(); });
-        sel('#bxEcp', 'ecp'); sel('#bxSpFn', 'spFn'); sel('#bxSpBasis', 'spBasis'); sel('#bxSpSolv', 'spSolv');
+        sel('#bxEcp', 'ecp');
         num('#bxNs', 'nstates', true); num('#bxIrc', 'ircPoints', true);
         $('#bxExtra').addEventListener('input', e => { B.exp.extra = e.target.value; updateExport(); });
         $('#bxNbo').addEventListener('change', e => { B.exp.nbo = e.target.checked; updateExport(); });
-        $('#bxSpOn').addEventListener('change', e => { B.exp.spOn = e.target.checked; updateExport(); });
+        // cluster files
+        $('#bxGenScript').addEventListener('change', e => { B.clus.genScript = e.target.checked; updateExport(); });
+        $('#bxSeq').addEventListener('change', e => { B.clus.seq = e.target.checked; if (e.target.checked) { ensureSteps(); if (B.steps[B.selStep] && B.steps[B.selStep].job === 'crest') B.selStep = B.mainStep; selectStep(B.selStep); } else updateExport(); });
+        $('#bxAddJob').addEventListener('change', e => { const v = e.target.value; e.target.value = ''; addStep(v); });
+        $('#bxSched').addEventListener('change', e => { B.clus.scheduler = e.target.value; B.clus.schedTouched = true; updateExport(); });
+        const cinp = (id, key) => $(id).addEventListener('input', e => { B.clus[key] = e.target.value; updateExport(); });
+        cinp('#bxQueue', 'queue'); cinp('#bxWall', 'walltime'); cinp('#bxAcct', 'account'); cinp('#bxMods', 'modules');
+        $('#bxSep').addEventListener('change', e => { B.clus.separate = e.target.checked; });
+        const crestStep = () => (B.steps[0] && B.steps[0].job === 'crest' ? B.steps[0] : null);
+        $('#bxCrestM').addEventListener('change', e => { const s = crestStep(); if (s) { s.crestMethod = e.target.value; updateExport(); } });
+        $('#bxCrestEwin').addEventListener('input', e => { const s = crestStep(); if (s) { s.ewin = parseFloat(e.target.value) || 6; updateExport(); } });
+        $('#bxCrestAlpb').addEventListener('change', e => { const s = crestStep(); if (s) { s.alpb = e.target.value; updateExport(); } });
+        $('#bxCrestThreads').addEventListener('input', e => { const s = crestStep(); if (s) { s.threads = Math.max(1, Math.floor(parseFloat(e.target.value) || 8)); updateExport(); } });
         $('#bxScan').addEventListener('input', e => {
             if (e.target.id === 'bxStep') { B.exp.step = parseFloat(e.target.value) || 0; }
             else if (e.target.id === 'bxN') { B.exp.n = Math.max(1, Math.floor(parseFloat(e.target.value) || 1)); }
